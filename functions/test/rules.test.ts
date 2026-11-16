@@ -255,7 +255,7 @@ describe('firestore.rules', () => {
       await assertSucceeds(getDoc(doc(master(), path)));
       await assertFails(setDoc(doc(master(), path), { x: 1 }));
     }
-    for (const path of ['checkoutLocks/k', 'payoutRefs/r']) {
+    for (const path of ['checkoutLocks/k', 'checkoutStrikes/u1', 'payoutRefs/r']) {
       await assertFails(getDoc(doc(master(), path)));
       await assertFails(setDoc(doc(diner(), path), { x: 1 }));
     }

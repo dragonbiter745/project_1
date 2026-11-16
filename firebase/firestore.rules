@@ -244,6 +244,10 @@ service cloud.firestore {
     match /checkoutLocks/{id} {
       allow read, write: if false;
     }
+    // Abandoned-payment strikes per diner (sweeper writes, createCheckout reads): functions only.
+    match /checkoutStrikes/{id} {
+      allow read, write: if false;
+    }
     match /payoutRefs/{id} {
       allow read, write: if false;
     }

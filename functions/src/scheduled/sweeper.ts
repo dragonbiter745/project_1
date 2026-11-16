@@ -7,6 +7,7 @@ import { getCapturedPayment } from '../lib/razorpay';
 import { syncParentStatus } from '../lib/orders';
 import { settleCapture, sweepLateRefunds } from '../lib/payments';
 import { refundOwed, sweepRefunds } from '../lib/refunds';
+import { nextStrikes, strikesRef, type Strikes } from '../lib/strikes';
 
 // Shops' accept deadlines change rarely, so a minute-by-minute sweep must not re-read every shop each time.
 const SLA_TTL_MS = 10 * 60_000;
@@ -125,7 +126,11 @@ export async function reconcilePayments(now = Date.now()): Promise<{ paid: numbe
       const done = await db.runTransaction(async (tx) => {
         const fresh = (await tx.get(doc.ref)).data() as Order | undefined;
         if (!fresh || !canTransitionOrder(fresh.status, 'EXPIRED')) return false;
+        // An online payment opened and never finished is a strike against that diner (see lib/strikes).
+        const strikes = fresh.payment.mode === 'ONLINE' && fresh.uid ? strikesRef(fresh.uid) : null;
+        const prev = strikes ? ((await tx.get(strikes)).data() as Strikes | undefined) : undefined;
         tx.update(doc.ref, { status: 'EXPIRED', 'payment.status': 'FAILED', expiredAt: now, updatedAt: now });
+        if (strikes) tx.set(strikes, nextStrikes(prev, now));
         return true;
       });
       if (done) expired++;

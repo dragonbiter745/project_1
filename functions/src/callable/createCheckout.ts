@@ -11,6 +11,7 @@ import { discountForCheckout, holdCoupon, releaseHold } from '../lib/coupons';
 import { writeCustomerOrder } from '../lib/customers';
 import { isVerifiedMember } from './account';
 import { readForTickets, retryContention, writeTickets } from '../lib/orders';
+import { assertNotCoolingDown } from '../lib/strikes';
 
 const FALLBACK_CONFIG: GlobalConfig = {
   pointsPerRupee: 0.1,
@@ -297,6 +298,8 @@ export const createCheckout = onCall(
     if (prior) return awaitFirstCheckout(db.collection('orders').doc(prior.id), prior.id);
 
     try {
+      // Only a brand-new online payment waits out a cooldown; the open order for this cart was answered above.
+      if (config.flags.paymentsEnabled) await assertNotCoolingDown(uid, now);
       // Coupons are paid by the court and only work online: at the counter the shop holds the cash.
       let coupon: {
         code: string;
