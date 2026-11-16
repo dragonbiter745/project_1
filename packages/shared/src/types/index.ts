@@ -348,5 +348,7 @@ export interface GlobalConfig {
     paymentsEnabled: boolean;
     loyaltyEnabled: boolean;
     maintenance: boolean;
+    /** Refuse checkout for a shop whose kitchen screen has been silent for 4 minutes. Off until kitchens keep the screen open. */
+    kitchenScreenRequired?: boolean;
   };
 }

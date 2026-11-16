@@ -32,7 +32,13 @@ describe('kitchen screen heartbeat and auto-pause', () => {
     sessionId = await sessionFor(startSession, uid);
   });
 
+  it('ignores a quiet kitchen screen until the manager requires it', async () => {
+    await db.doc('presence/v-rm').set({ vendorId: 'v-rm', at: Timestamp.fromMillis(Date.now() - 10 * 60_000) });
+    expect((await call(createCheckout, { sessionId, checkoutKey: 'beat-off-0001', items: cart }, uid)).status).toBe('PAID');
+  });
+
   it('refuses a shop whose kitchen screen has gone quiet, and only once it has ever run one', async () => {
+    await db.doc('config/global').update({ 'flags.kitchenScreenRequired': true });
     // Never ran a screen: not checked (shops are not blocked before they start using the kitchen app).
     expect((await call(createCheckout, { sessionId, checkoutKey: 'beat-key-0001', items: cart }, uid)).status).toBe('PAID');
     await db.doc('presence/v-rm').set({ vendorId: 'v-rm', at: Timestamp.fromMillis(Date.now() - 10 * 60_000) });

@@ -62,6 +62,7 @@ export const setPrepMinutes = (vendorId: string, minutes: number) =>
 
 export const setPaymentsEnabled = (enabled: boolean) => write(() => updateDoc(doc(getDb(), 'config', 'global'), { 'flags.paymentsEnabled': enabled }));
 export const setMaintenance = (on: boolean) => write(() => updateDoc(doc(getDb(), 'config', 'global'), { 'flags.maintenance': on }));
+export const setKitchenScreenRequired = (on: boolean) => write(() => updateDoc(doc(getDb(), 'config', 'global'), { 'flags.kitchenScreenRequired': on }));
 
 /** Master: gives every table an unguessable QR token, or replaces one table's token. */
 export async function ensureQrTokens(): Promise<{ updated: number; total: number }> {

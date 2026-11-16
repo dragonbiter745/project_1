@@ -1,9 +1,9 @@
 import { useState } from 'react';
-import { setMaintenance, setPaymentsEnabled } from '@foodcourt/firebase-client/ops';
+import { setKitchenScreenRequired, setMaintenance, setPaymentsEnabled } from '@foodcourt/firebase-client/ops';
 import { Button, Sheet, cx, run } from '@foodcourt/ui';
 import { jsonEqual, useLocal } from '../../lib/store';
 
-type Pending = { flag: 'payments' | 'maintenance'; next: boolean } | null;
+type Pending = { flag: 'payments' | 'maintenance' | 'kitchen'; next: boolean } | null;
 
 const COPY = {
   payments: {
@@ -20,6 +20,13 @@ const COPY = {
         ? 'New orders stop in every shop and diners see a notice. Orders already placed carry on.'
         : 'Every shop that is not paused starts taking orders again.',
   },
+  kitchen: {
+    title: (on: boolean) => (on ? 'Require the kitchen screen?' : 'Stop requiring the kitchen screen?'),
+    body: (on: boolean) =>
+      on
+        ? 'A shop whose kitchen screen has been closed for 4 minutes stops taking orders until the screen is opened again. Turn on only once every kitchen keeps its tablet open.'
+        : 'Shops take orders whether or not their kitchen screen is open. A shop that misses two orders in a row is still paused automatically.',
+  },
 };
 
 export function Settings() {
@@ -28,7 +35,8 @@ export function Settings() {
 
   const apply = () => {
     if (!pending) return;
-    void run(pending.flag === 'payments' ? setPaymentsEnabled(pending.next) : setMaintenance(pending.next));
+    const action = { payments: setPaymentsEnabled, maintenance: setMaintenance, kitchen: setKitchenScreenRequired }[pending.flag];
+    void run(action(pending.next));
     setPending(null);
   };
 
@@ -51,6 +59,12 @@ export function Settings() {
             checked={config.flags.maintenance}
             danger
             onChange={(next) => setPending({ flag: 'maintenance', next })}
+          />
+          <ToggleRow
+            title="Require kitchen screen"
+            description={config.flags.kitchenScreenRequired ? 'Shops with a closed kitchen screen stop taking orders.' : 'Shops take orders even if their kitchen screen is closed.'}
+            checked={config.flags.kitchenScreenRequired === true}
+            onChange={(next) => setPending({ flag: 'kitchen', next })}
           />
         </ul>
       </section>

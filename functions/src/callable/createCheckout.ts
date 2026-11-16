@@ -1,5 +1,5 @@
 import * as crypto from 'crypto';
-import { HttpsError, onCall } from 'firebase-functions/v2/https';
+import { HttpsError, onCall, type CallableRequest } from 'firebase-functions/v2/https';
 import { logger } from 'firebase-functions/v2';
 import { Timestamp } from 'firebase-admin/firestore';
 import { CreateCheckoutSchema, computeOrderTotals, getIstDateKey, isOpenAt, withDiscount, type GlobalConfig, type Order, type Vendor, type VendorAvailability, type VendorMenu, PICKUP_TABLE_ID } from '@foodcourt/shared';
@@ -28,6 +28,16 @@ const FALLBACK_CONFIG: GlobalConfig = {
  */
 /** A kitchen whose screen has sent no heartbeat for this long is treated as away. Beats come once a minute. */
 const KITCHEN_SILENT_MS = 4 * 60_000;
+
+/** Every refusal is logged with its reason (no personal data), so a failed Pay press can be explained from the logs. */
+const logRefusals = <T>(fn: (req: CallableRequest) => Promise<T>) => async (req: CallableRequest): Promise<T> => {
+  try {
+    return await fn(req);
+  } catch (err) {
+    if (err instanceof HttpsError) logger.warn('Checkout refused', { code: err.code, reason: err.message });
+    throw err;
+  }
+};
 
 /** A just-paid cart pressed again within this long is shown its paid order instead of being charged again. */
 const REPEAT_GUARD_MS = 5 * 60_000;
@@ -95,7 +105,7 @@ export const createCheckout = onCall(
     timeoutSeconds: 30,
     memory: '512MiB',
   },
-  async (req) => {
+  logRefusals(async (req) => {
     const uid = requireUid(req);
     // A campus shares a few public addresses, so this stays generous: peak lunch is a few orders a second court-wide.
     limitLocal(`ip:${clientIp(req)}:checkout`, 300, 60);
@@ -177,9 +187,10 @@ export const createCheckout = onCall(
       // Outside its hours nobody is in the kitchen: taking the money would only mean a timeout and a refund.
       if (!isOpenAt(vendor.hours, new Date(now))) throw new HttpsError('failed-precondition', `${vendor.name} is closed right now. It opens at ${vendor.hours.open}.`);
       // The kitchen's screen has gone quiet (tablet asleep, Wi-Fi down, logged out): nobody would see the ticket,
-      // so the diner would pay, wait three minutes and be refunded. Shops that never ran a screen are not checked.
+      // so the diner would pay, wait three minutes and be refunded. Shops that never ran a screen are not checked,
+      // and nothing is checked until the manager switches it on (kitchens that do not keep the screen open yet).
       const beat = docs[k + 3]!.data()?.at as { toMillis?: () => number } | undefined;
-      if (beat?.toMillis && now - beat.toMillis() > KITCHEN_SILENT_MS) throw new HttpsError('failed-precondition', `${vendor.name} is not taking orders right now. Please try again in a few minutes.`);
+      if (config.flags.kitchenScreenRequired && beat?.toMillis && now - beat.toMillis() > KITCHEN_SILENT_MS) throw new HttpsError('failed-precondition', `${vendor.name} is not taking orders right now. Please try again in a few minutes.`);
       const category = menu.categories.find((c) => c.items.some((i) => i.id === line.itemId));
       const item = category?.items.find((i) => i.id === line.itemId);
       if (!category || !item) throw new HttpsError('not-found', `"${line.name}" is no longer on the menu.`);
@@ -408,5 +419,5 @@ export const createCheckout = onCall(
       await releaseCartLock(lockRef, orderId);
       throw err;
     }
-  },
+  }),
 );
