@@ -211,3 +211,47 @@ In the master console the nightly `reconciliationReports/{date}` document says `
 ### Things that must NOT be turned on
 `KILL_SWITCH_ENABLED` unlinks billing when a budget is hit. For a business taking real payments that would switch the whole service off in the middle of lunch. Keep it `false`, keep budget **alerts**, and decide manually.
 
+
+## 10. Edge firewall: Cloudflare Free in front of getqrave.in (ADR 029)
+
+Cloudflare Free proxies the five Hosting sites: DDoS absorption, HTTPS, one rate-limit rule on `/api/*`, and Bot Fight Mode. It does **not** see Firestore, Auth, the callables or `razorpayWebhook`; those go straight to Google and are guarded by App Check, Firestore rules and the webhook signature. `scripts/ops/edge-check.sh` is read-only and shows which edge answers each host; run it before and after every step.
+
+Baseline on 2026-11-25 (`EXPECT=firebase`, all passed): nameservers `nebula/aurora.dns-parking.com` (Hostinger), every host answered by Firebase, certificates Google Trust Services WR3 valid to 2027-01-29, security headers and no-cache intact, `/api/status` 200.
+
+### DNS records to carry over (public lookup 2026-11-25; check against Hostinger's DNS page, which also shows records a lookup cannot find)
+| Name | Type | Value | Cloudflare proxy |
+|---|---|---|---|
+| `getqrave.in` | A | 199.36.158.100 | DNS-only first, then proxied |
+| `getqrave.in` | TXT | Firebase ownership TXT (copy from Hostinger; must stay forever) | n/a |
+| `getqrave.in` | TXT | `v=spf1 include:_spf.mail.hostinger.com ~all` | n/a |
+| `www` | CNAME | getqrave.in | DNS-only first, then proxied |
+| `order` | CNAME | reva-nest-foodcourt.web.app | DNS-only first, then proxied |
+| `vendor` | CNAME | reva-nest-vendor.web.app | DNS-only first, then proxied |
+| `master` | CNAME | reva-nest-master.web.app | DNS-only first, then proxied |
+| `admin` | CNAME | reva-nest-admin.web.app | DNS-only first, then proxied |
+| `getqrave.in` | MX | 5 mx1.hostinger.com, 10 mx2.hostinger.com | always DNS-only |
+| `autodiscover` | CNAME | autodiscover.mail.hostinger.com | always DNS-only |
+| `_dmarc` | TXT | `v=DMARC1; p=none` | n/a |
+| `resend._domainkey` | TXT | the DKIM key (copy whole from Hostinger) | n/a |
+| `send` | MX / TXT | `10 feedback.forge.rmta.net`, SPF `v=spf1 ip4:52.3.252.119 ip4:44.222.39.36 ip4:199.249.231.0/24 ~all` (Resend sending domain) | always DNS-only |
+| any Hostinger mail DKIM (`hostingermail*._domainkey` or similar) | CNAME/TXT | copy from Hostinger | always DNS-only |
+
+Mail records must never be proxied: an orange-cloud MX target breaks the password-set emails from `accounts@getqrave.in`.
+
+### Steps (owner; about 2 hours plus DNS wait; not on a launch day)
+1. Cloudflare dashboard: Add a site `getqrave.in`, plan **Free**. Compare the imported records with the table above; add anything missing. Set **every** record to DNS-only (grey cloud).
+2. SSL/TLS: mode **Full (strict)** (never Flexible: redirect loop with Firebase). Edge certificates: Always Use HTTPS on, Minimum TLS 1.2, TLS 1.3 on, Automatic HTTPS Rewrites on.
+3. Caching: Caching level Standard, Browser Cache TTL **Respect existing headers**. No Cache Rules. Do not turn on Rocket Loader or any HTML/JS minify (they rewrite our scripts and break the CSP).
+4. Hostinger: change the domain's nameservers to the two Cloudflare names. Wait for Cloudflare to show **Active**. Then `bash scripts/ops/edge-check.sh`: nameservers say Cloudflare, every host still `answered by: firebase`, all ok. Send a test password-set email.
+5. Proxy one host at a time (orange cloud), starting with `getqrave.in` and `www`, then `order`, `vendor`, `master`, `admin`. After each: `HOSTS=<host> EXPECT=cloudflare bash scripts/ops/edge-check.sh`, then by hand: page loads on a phone, QR scan to menu, a sandbox payment (order), a ticket reaches the kitchen screen (vendor), sign-in works (master/admin).
+6. Security > Bots: **Bot Fight Mode** on. Then share an order link in WhatsApp and check the preview still renders; if it does not, turn Bot Fight Mode off (previews matter more than simple-bot filtering).
+7. Security > WAF > Rate limiting rules (Free allows one): name `api-flood`; if *URI Path* starts with `/api/`; same IP; more than **300 requests per 10 seconds**; action Block for 10 seconds. The threshold is high on purpose: hundreds of diners on campus Wi-Fi share one public IP. Lower it only after a week of Security > Analytics shows real per-IP rates.
+8. Run `EXPECT=cloudflare bash scripts/ops/edge-check.sh`; all ok. Record the date and result here.
+
+### Rollback (Cloudflare outage or anything odd after a step)
+Cloudflare DNS: set the affected records to **DNS-only**. Traffic goes straight to Firebase within the record TTL (Auto = 5 min). This keeps Cloudflare as DNS host, which is fine. Full exit: set the nameservers back to Hostinger's (`nebula.dns-parking.com`, `aurora.dns-parking.com`); Hostinger still holds the old records but propagation can take hours, so prefer DNS-only.
+
+### Watch afterwards
+- Certificates: Firebase renews its own. A month after step 5, open each custom domain in the Firebase console; if renewal shows an error, set that record DNS-only for a day and switch back.
+- `*.web.app` and `*.firebaseapp.com` addresses still answer and skip Cloudflare; emails still link to them (`VENDOR_URL`, `SHOP_ADMIN_URL`). Closing them is a separate change.
+- Upgrade to Pro (one click, same settings) when ADR 029's triggers are hit.
