@@ -218,6 +218,8 @@ Cloudflare Free proxies the five Hosting sites: DDoS absorption, HTTPS, one rate
 
 Baseline on 2026-11-25 (`EXPECT=firebase`, all passed): nameservers `nebula/aurora.dns-parking.com` (Hostinger), every host answered by Firebase, certificates Google Trust Services WR3 valid to 2027-01-29, security headers and no-cache intact, `/api/status` 200.
 
+**Live on 2026-11-25** (zone `ad03b1bf4451cbaf7f950c8333ce8499`, nameservers `carioca`/`sean.ns.cloudflare.com`): registry switched 15:42 IST, zone active 15:45, Cloudflare edge certificate (Let's Encrypt YE1) issued 15:48, all five hosts proxied by 15:51 and each answered 200 through Cloudflare with headers intact. `/api` rule burst test from one IP: 323 x 200, 77 x 429, unblocked after 12 s. `send` is a CNAME to `send.forge.rmta.net` (not MX/TXT). Open: `www` returns 526 (Firebase never had a certificate for it; add the "WWW to root" redirect rule); Bot Fight Mode needs the dashboard toggle (the API call was refused); delete the setup API token.
+
 ### DNS records to carry over (public lookup 2026-11-25; check against Hostinger's DNS page, which also shows records a lookup cannot find)
 | Name | Type | Value | Cloudflare proxy |
 |---|---|---|---|
