@@ -1,7 +1,7 @@
-import { memo, useState } from 'react';
-import { Heart, Plus } from 'lucide-react';
+import { memo, useEffect, useRef, useState } from 'react';
+import { Heart, Minus, Plus } from 'lucide-react';
 import { favouriteKey, formatPaise, thumbUrlOf, type MenuItem } from '@foodcourt/shared';
-import { Button, QtyStepper, VegDot } from '@foodcourt/ui';
+import { VegDot } from '@foodcourt/ui';
 import { useAuth } from '../../lib/authStore';
 import { cx, prefersReducedMotion } from '../../lib/format';
 import { useLocal } from '../../lib/store';
@@ -9,6 +9,9 @@ import { notifyError } from '../../lib/toast';
 import { toggleFavourite } from '../auth/account';
 import { useCart } from '../cart/cartStore';
 import { useUi } from '../ui/uiStore';
+import { openDish } from './DishSheet';
+import { buzz, flyToCart } from './flyToCart';
+import { Glyph, toneStyle, type Tone } from './tones';
 
 // One Set per favourites array, shared by every row, so a menu of hundreds of rows stays cheap.
 const sets = new WeakMap<string[], Set<string>>();
@@ -29,9 +32,9 @@ function DishPhoto({ url, soldOut }: { url: string; soldOut: boolean }) {
       alt=""
       loading="lazy"
       decoding="async"
-      width={76}
-      height={76}
-      className={cx('h-[76px] w-[76px] shrink-0 rounded-[14px] bg-surface-2 object-cover', soldOut && 'opacity-60 grayscale')}
+      width={64}
+      height={64}
+      className={cx('h-[64px] w-[64px] shrink-0 rounded-[16px] bg-surface-2 object-cover', soldOut && 'opacity-60 grayscale')}
     />
   );
 }
@@ -82,59 +85,98 @@ interface ItemRowProps {
   vendorId: string;
   soldOut: boolean;
   paused: boolean;
+  tone: Tone;
+  section: string;
 }
 
-// Each row subscribes to its own cart quantity, so adding one item re-renders one row.
-export const ItemRow = memo(function ItemRow({ item, vendorId, soldOut, paused }: ItemRowProps) {
+// Each card subscribes to its own cart quantity, so adding one item re-renders one card.
+export const ItemRow = memo(function ItemRow({ item, vendorId, soldOut, paused, tone, section }: ItemRowProps) {
   const qty = useCart((s) => s.items[item.id]?.qty ?? 0);
   const add = useCart((s) => s.add);
   const decrement = useCart((s) => s.decrement);
   const inCart = qty > 0;
-  // The stepper mounts on first add (then stays for the crossfade), keeping ~700 hidden
-  // nodes out of a full menu's DOM.
+  const qtyRef = useRef<HTMLSpanElement>(null);
+  const shown = useRef(qty);
+  // The stepper mounts on first add (then stays for the crossfade), keeping hidden nodes out of a full menu.
   const [stepperMounted, setStepperMounted] = useState(inCart);
   if (inCart && !stepperMounted) setStepperMounted(true);
 
+  // The number rolls up on more and down on fewer.
+  useEffect(() => {
+    const dir = qty > shown.current ? 1 : -1;
+    if (qty > 0 && shown.current > 0 && qty !== shown.current && !prefersReducedMotion()) {
+      qtyRef.current?.animate([{ transform: `translateY(${dir * 70}%)`, opacity: 0 }, { transform: 'none', opacity: 1 }], { duration: 220, easing: 'cubic-bezier(0.23, 1, 0.32, 1)' });
+    }
+    shown.current = qty;
+  }, [qty]);
+
+  const addOne = (e: React.MouseEvent<HTMLButtonElement>) => {
+    e.stopPropagation();
+    const first = Object.keys(useCart.getState().items).length === 0;
+    add(item, vendorId);
+    buzz();
+    flyToCart(e.currentTarget.getBoundingClientRect(), tone.c, first);
+  };
+  const open = () => openDish({ item, vendorId, section, tone, blocked: paused || soldOut });
+
   return (
-    <li className="flex items-start gap-3 px-4 py-3.5">
-      {/* Shops add photos from Shop admin; rows without one stay text-first. */}
-      {item.imageUrl && <DishPhoto key={item.imageUrl} url={item.imageUrl} soldOut={soldOut} />}
+    <li
+      className={cx('dish-card', inCart && 'is-in', soldOut && 'is-out')}
+      style={toneStyle(tone)}
+      onClick={open}
+      onKeyDown={(e) => {
+        if ((e.key === 'Enter' || e.key === ' ') && e.target === e.currentTarget) {
+          e.preventDefault();
+          open();
+        }
+      }}
+      tabIndex={0}
+      aria-label={`${item.name}, ${formatPaise(item.pricePaise)}. Open for details`}
+    >
+      {item.imageUrl ? (
+        <DishPhoto key={item.imageUrl} url={item.imageUrl} soldOut={soldOut} />
+      ) : (
+        <span className="dish-glyph" aria-hidden>
+          <Glyph name={tone.glyph} className="h-[38px] w-[38px]" />
+        </span>
+      )}
       <div className="min-w-0 flex-1">
-        <div className="flex items-start gap-2.5">
-          <VegDot veg={item.veg} size="sm" className="mt-[3px] shrink-0" />
-          <h3 className={cx('text-base font-medium leading-snug [overflow-wrap:anywhere]', soldOut ? 'text-ink-3' : 'text-ink')}>{item.name}</h3>
+        <div className="flex items-start gap-2">
+          <VegDot veg={item.veg} size="sm" className="mt-[4px] shrink-0" />
+          <h3 className={cx('text-base font-semibold leading-snug [overflow-wrap:anywhere]', soldOut ? 'text-ink-3' : 'text-ink')}>{item.name}</h3>
         </div>
-        {item.desc && <p className="mt-1 line-clamp-2 pl-6 text-sm text-ink-3">{item.desc}</p>}
-        <div className="mt-0.5 flex items-center gap-1 pl-6">
-          <p className={cx('text-base font-semibold tabular-nums', soldOut ? 'text-ink-3' : 'text-ink')}>{formatPaise(item.pricePaise)}</p>
-          <FavouriteButton vendorId={vendorId} itemId={item.id} name={item.name} />
-        </div>
+        {item.desc && <p className="mt-0.5 line-clamp-2 pl-[22px] text-sm text-ink-3">{item.desc}</p>}
+        <p className={cx('mt-0.5 pl-[22px] text-base font-bold tabular-nums', soldOut ? 'text-ink-3' : 'text-ink')}>{formatPaise(item.pricePaise)}</p>
       </div>
 
       {soldOut ? (
-        <span className="mt-2.5 shrink-0 text-sm font-medium text-ink-3">Sold out</span>
+        <span className="shrink-0 rounded-full bg-surface-2 px-3 py-1.5 text-sm font-semibold text-ink-3">Sold out</span>
       ) : (
-        <div className="relative h-11 w-[108px] shrink-0">
-          <div className="swap-layer absolute inset-0" data-active={!inCart} inert={inCart}>
-            <Button
-              variant="tint"
-              block
-              disabled={paused}
-              onClick={() => add(item, vendorId)}
-              aria-label={`Add ${item.name}`}
-              icon={<Plus className="h-4 w-4" strokeWidth={2.25} />}
-            >
-              Add
-            </Button>
-          </div>
+        <div className="relative h-11 w-[100px] shrink-0" onClick={(e) => e.stopPropagation()}>
+          <button
+            type="button"
+            className="dish-add-btn pressable absolute inset-0"
+            data-active={!inCart}
+            inert={inCart}
+            disabled={paused}
+            onClick={addOne}
+            aria-label={`Add ${item.name}`}
+          >
+            Add
+          </button>
           {stepperMounted && (
-            <div className="swap-layer absolute inset-0" data-active={inCart} inert={!inCart}>
-              <QtyStepper
-                qty={Math.max(qty, 1)}
-                itemName={item.name}
-                onIncrement={() => add(item, vendorId)}
-                onDecrement={() => decrement(item.id)}
-              />
+            <div className="dish-stepper absolute inset-0" data-active={inCart} inert={!inCart}>
+              <button type="button" className="pressable grid h-11 place-items-center" onClick={() => decrement(item.id)} aria-label={`One less ${item.name}`}>
+                <Minus className="h-4 w-4" strokeWidth={2.75} />
+              </button>
+              <span className="overflow-hidden text-center">
+                <span ref={qtyRef} className="block tabular-nums" aria-live="polite">
+                  {Math.max(qty, 1)}
+                </span>
+              </span>
+              <button type="button" className="pressable grid h-11 place-items-center" onClick={addOne} aria-label={`One more ${item.name}`}>
+                <Plus className="h-4 w-4" strokeWidth={2.75} />
+              </button>
             </div>
           )}
         </div>

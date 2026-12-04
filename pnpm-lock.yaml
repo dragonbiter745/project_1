@@ -255,6 +255,9 @@ importers:
       '@fontsource-variable/geist-mono':
         specifier: ^5.3.0
         version: 5.3.0
+      '@fontsource/baloo-2':
+        specifier: ^5.3.0
+        version: 5.3.0
       '@foodcourt/firebase-client':
         specifier: workspace:*
         version: link:../../packages/firebase-client
@@ -1164,6 +1167,9 @@ packages:
 
   '@fontsource-variable/geist@5.3.0':
     resolution: {integrity: sha512-j0m+vLQuG5XAYoHtGCVu0spvlGreR3EzpECUVzkFmI1mTVnAO38l/NEPDCFgZ177JxzYJCLSmTQibIiYPilGrA==}
+
+  '@fontsource/baloo-2@5.3.0':
+    resolution: {integrity: sha512-CBuxZ27jvMmD5+KaaPkMWv/yjdRNppVAd5/002yAyvyQyLNL3aZCbkx6gbAT/bjxPd1A0VMdDQjfcELI8chccQ==}
 
   '@foodcourt/shared@file:functions/foodcourt-shared-0.1.0.tgz':
     resolution: {integrity: sha512-GiMWgw0jfzyPlE1JRKJ+Qiy5bUpJRVop99nu2pXS+ueftf6LpuSv1tlywLItxlIoQmPX6AxvPb+xdWB/anJw4A==, tarball: file:functions/foodcourt-shared-0.1.0.tgz}
@@ -3843,6 +3849,8 @@ snapshots:
   '@fontsource-variable/geist-mono@5.3.0': {}
 
   '@fontsource-variable/geist@5.3.0': {}
+
+  '@fontsource/baloo-2@5.3.0': {}
 
   '@foodcourt/shared@file:functions/foodcourt-shared-0.1.0.tgz':
     dependencies:

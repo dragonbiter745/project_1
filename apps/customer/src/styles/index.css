@@ -1,8 +1,34 @@
 @import '@fontsource-variable/geist/wght.css';
 @import '@fontsource-variable/geist-mono/wght.css';
 @import '@fontsource-variable/bricolage-grotesque/wght.css';
+@import '@fontsource/baloo-2/latin-700.css';
+@import '@fontsource/baloo-2/latin-800.css';
 @import '../../../../packages/ui/src/kit/kit.css';
 @import '../../../../packages/design/tokens.css';
+
+/*
+ * Diner colour system (2026-12 redesign, customer app only: vendor and master keep packages/design).
+ * White ground, turmeric shop band, lotus magenta for the actions that spend money, and a food colour per
+ * menu section (features/menu/tones.tsx) carried as --tn / --tn-t (tint) / --tn-k (ink on tint) / --tn-o.
+ */
+:root {
+  --bg: 255 255 255;
+  --surface-2: 247 243 236;
+  --line: 238 232 223;
+  --ink: 29 26 22;
+  --ink-2: 74 69 62;
+  --ink-3: 98 92 84;
+  --accent: 214 36 110;
+  --accent-ink: 176 26 89;
+  --accent-tint: 255 228 238;
+  --accent-line: 255 196 218;
+  --sun: 255 216 77;
+  --font-display: 'Baloo 2', 'Geist Variable', system-ui, sans-serif;
+  --tn: #f5b800;
+  --tn-t: #fff6d6;
+  --tn-k: #6b4a00;
+  --tn-o: #2a1b00;
+}
 
 @tailwind base;
 @tailwind components;
@@ -36,6 +62,235 @@
   ::selection {
     background: rgb(var(--accent-tint));
     color: rgb(var(--ink));
+  }
+}
+
+/* Baloo has its own generous spacing; the old -0.035em was tuned for Bricolage. */
+.font-display {
+  letter-spacing: -0.01em;
+}
+
+/* ── Shop band ───────────────────────────────────────────────────────────── */
+.shop-hero {
+  background: rgb(var(--sun));
+  color: #2a1b00;
+  overflow: hidden;
+}
+.hero-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  height: 32px;
+  padding: 0 12px;
+  border-radius: 999px;
+  background: #fff;
+  font-size: 14px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+.live-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: #2f9e44;
+  animation: live-dot 2s ease-out infinite;
+}
+.live-dot.is-off {
+  background: #b5ada2;
+  animation: none;
+}
+@keyframes live-dot {
+  from {
+    box-shadow: 0 0 0 0 rgb(47 158 68 / 0.45);
+  }
+  to {
+    box-shadow: 0 0 0 8px rgb(47 158 68 / 0);
+  }
+}
+
+/* ── Rail: its underline and search button take the colour of the section you are reading ── */
+.menu-rail {
+  border-bottom: 3px solid var(--tn);
+  transition: border-color 300ms ease;
+}
+.rail-search {
+  background: var(--tn-t);
+  color: var(--tn-k);
+  transition: background-color 300ms ease, color 300ms ease, transform 140ms var(--ease-out);
+}
+.tone-chip {
+  background: color-mix(in srgb, var(--tn) 12%, #fff);
+  color: var(--tn-k);
+  transition: background-color 220ms ease, color 220ms ease, transform 140ms var(--ease-out);
+}
+.tone-chip.is-active {
+  background: var(--tn);
+  color: var(--tn-o);
+}
+
+/* ── Sections and dish cards ─────────────────────────────────────────────── */
+.section-head {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  overflow: hidden;
+  border-radius: 22px;
+  background: var(--tn-t);
+  color: var(--tn-k);
+  padding: 16px 18px;
+}
+.section-glyph {
+  width: 72px;
+  height: 72px;
+  flex: none;
+  margin: -10px -4px -14px 0;
+  color: var(--tn);
+  transform: rotate(-8deg);
+}
+.dish-card {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 12px;
+  border-radius: 18px;
+  background: #fff;
+  border: 1.5px solid rgb(var(--line));
+  cursor: pointer;
+  transition: border-color 200ms ease, background-color 200ms ease, transform 140ms var(--ease-out);
+}
+.dish-card:active {
+  transform: scale(0.985);
+}
+.dish-card:focus-visible {
+  outline: 2px solid var(--tn);
+  outline-offset: 2px;
+}
+@media (hover: hover) and (pointer: fine) {
+  .dish-card:hover {
+    border-color: color-mix(in srgb, var(--tn) 45%, #fff);
+  }
+}
+.dish-card.is-in {
+  border-color: var(--tn);
+  background: color-mix(in srgb, var(--tn-t) 55%, #fff);
+}
+.dish-glyph {
+  display: grid;
+  place-items: center;
+  width: 56px;
+  height: 56px;
+  flex: none;
+  border-radius: 16px;
+  background: var(--tn-t);
+  color: var(--tn);
+}
+.dish-card.is-out .dish-glyph {
+  filter: grayscale(1);
+  opacity: 0.6;
+}
+.dish-add-btn,
+.dish-stepper {
+  border-radius: 999px;
+  transition: opacity 200ms var(--ease-out), transform 260ms var(--ease-out), filter 200ms ease;
+}
+.dish-add-btn {
+  background: #fff;
+  border: 2px solid var(--tn);
+  color: var(--tn-k);
+  font-size: 15px;
+  font-weight: 700;
+}
+.dish-add-btn:disabled {
+  opacity: 0.45;
+}
+@media (hover: hover) and (pointer: fine) {
+  .dish-add-btn:hover:not(:disabled) {
+    background: var(--tn-t);
+  }
+}
+.dish-stepper {
+  display: grid;
+  grid-template-columns: 34px 1fr 34px;
+  align-items: center;
+  background: var(--tn);
+  color: var(--tn-o);
+  font-weight: 800;
+  font-size: 16px;
+}
+.dish-add-btn[data-active='false'] {
+  opacity: 0;
+  transform: scale(1.1);
+  filter: blur(3px);
+  pointer-events: none;
+}
+.dish-stepper[data-active='false'] {
+  opacity: 0;
+  transform: scale(0.8);
+  filter: blur(3px);
+  pointer-events: none;
+}
+
+/* ── Dish sheet ──────────────────────────────────────────────────────────── */
+.dish-hero {
+  background: var(--tn-t);
+  color: var(--tn);
+}
+.dish-note {
+  border: 1.5px solid rgb(var(--line));
+  background: #fff;
+}
+.dish-note:focus {
+  outline: 2px solid var(--tn);
+  border-color: transparent;
+}
+.dish-qty {
+  background: var(--tn-t);
+  color: var(--tn-k);
+}
+.dish-add {
+  background: var(--tn);
+  color: var(--tn-o);
+}
+
+/* ── Cart bar and the dot that flies into it ─────────────────────────────── */
+.cart-bar {
+  background: rgb(var(--accent));
+  box-shadow: 0 14px 30px -12px rgb(214 36 110 / 0.6);
+}
+.cart-count {
+  background: rgb(var(--sun));
+  color: #2a1b00;
+}
+.fly-dot {
+  position: fixed;
+  z-index: 80;
+  width: 0;
+  height: 0;
+  pointer-events: none;
+}
+.fly-dot i {
+  position: absolute;
+  left: -9px;
+  top: -9px;
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  box-shadow: 0 0 0 3px #fff;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .live-dot {
+    animation: none;
+  }
+  .dish-add-btn,
+  .dish-stepper,
+  .dish-card,
+  .menu-rail,
+  .tone-chip,
+  .rail-search {
+    transition-duration: 1ms;
   }
 }
 

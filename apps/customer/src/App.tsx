@@ -8,6 +8,7 @@ import { CartBar } from './features/cart/CartBar';
 import { CartSheet } from './features/cart/CartSheet';
 import { useCheckoutRecovery } from './features/checkout/useCheckout';
 import { CouponSheet } from './features/coupons/CouponSheet';
+import { DishSheet } from './features/menu/DishSheet';
 import { MenuScreen } from './features/menu/MenuScreen';
 import { useAuth } from './lib/authStore';
 import { startPush } from './features/notifications/push';
@@ -97,6 +98,7 @@ function Layers({ session }: { session: TableSession | null }) {
       <ActiveOrderBar />
       <CartBar />
       <CartSheet session={session} />
+      <DishSheet />
       <TrackingSheet session={session} />
       <LoginSheet session={session} />
       <DetailsSheet session={session} />

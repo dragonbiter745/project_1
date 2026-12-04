@@ -2,9 +2,11 @@ import { useEffect, useRef } from 'react';
 import { Search } from 'lucide-react';
 import { VegDot } from '@foodcourt/ui';
 import { cleanLabel, cx, prefersReducedMotion } from '../../lib/format';
+import { toneStyle, type Tone } from './tones';
 
 interface CategoryRailProps {
   categories: Array<{ id: string; name: string }>;
+  tones: Map<string, Tone>;
   activeId: string;
   onSelect: (id: string) => void;
   vegOnly: boolean;
@@ -15,7 +17,7 @@ interface CategoryRailProps {
 const chipBase =
   "pressable relative h-9 shrink-0 rounded-full px-3.5 text-sm font-medium transition-colors duration-150 after:absolute after:-inset-y-1 after:inset-x-0 after:content-['']";
 
-export function CategoryRail({ categories, activeId, onSelect, vegOnly, onVegToggle, onSearch }: CategoryRailProps) {
+export function CategoryRail({ categories, tones, activeId, onSelect, vegOnly, onVegToggle, onSearch }: CategoryRailProps) {
   const railRef = useRef<HTMLDivElement>(null);
 
   // Keep the active chip centred as the diner scrolls through sections.
@@ -33,15 +35,15 @@ export function CategoryRail({ categories, activeId, onSelect, vegOnly, onVegTog
     <nav
       ref={railRef}
       aria-label="Menu sections"
-      className="no-scrollbar relative flex items-center gap-2 overflow-x-auto px-4 pb-3"
+      className="no-scrollbar relative mx-auto flex max-w-5xl items-center gap-2 overflow-x-auto px-4 pb-3"
     >
       {/* Pinned to the rail's left edge so search stays one tap away mid-scroll. */}
-      <span className="sticky -left-4 z-[1] -ml-4 flex shrink-0 items-center self-stretch bg-bg pl-4 pr-1 after:pointer-events-none after:absolute after:inset-y-0 after:-right-3 after:w-3 after:bg-gradient-to-r after:from-bg after:to-transparent after:content-['']">
+      <span className="sticky -left-4 z-[1] -ml-4 flex shrink-0 items-center self-stretch bg-white pl-4 pr-1 after:pointer-events-none after:absolute after:inset-y-0 after:-right-3 after:w-3 after:bg-gradient-to-r after:from-white after:to-transparent after:content-['']">
         <button
           type="button"
           onClick={onSearch}
           aria-label="Search all shops"
-          className={cx(chipBase, 'grid w-9 place-items-center bg-accent-tint px-0 text-accent-ink ring-1 ring-inset ring-accent-line')}
+          className={cx(chipBase, 'rail-search grid h-10 w-10 place-items-center px-0')}
         >
           <Search className="h-4 w-4" strokeWidth={2} />
         </button>
@@ -62,14 +64,16 @@ export function CategoryRail({ categories, activeId, onSelect, vegOnly, onVegTog
       <span aria-hidden className="h-5 w-px shrink-0 bg-line-strong" />
       {categories.map((cat) => {
         const active = cat.id === activeId;
+        const tone = tones.get(cat.id);
         return (
           <button
             key={cat.id}
+            style={tone ? toneStyle(tone) : undefined}
             type="button"
             data-cat={cat.id}
             aria-current={active ? 'true' : undefined}
             onClick={() => onSelect(cat.id)}
-            className={cx(chipBase, active ? 'bg-ink text-white' : 'bg-surface text-ink-2 ring-1 ring-inset ring-line')}
+            className={cx(chipBase, 'tone-chip h-10 font-semibold', active && 'is-active')}
           >
             {cleanLabel(cat.name)}
           </button>

@@ -16,6 +16,8 @@ import { useUi } from '../ui/uiStore';
 import { CategoryRail } from './CategoryRail';
 import { ItemRow } from './ItemRow';
 import { ShopSwitcher } from './ShopSwitcher';
+import { ShopHero } from './ShopHero';
+import { Glyph, tonesFor, toneStyle } from './tones';
 import { MENU_END_ID, sectionDomId, useScrollSpy } from './useScrollSpy';
 import { BrandMark, Button, Skeleton } from '@foodcourt/ui';
 
@@ -90,6 +92,14 @@ export function MenuScreen({ session, web }: MenuScreenProps) {
   );
   const sectionIds = useMemo(() => sections.map((s) => s.id), [sections]);
   const { active, jumpTo } = useScrollSpy(sectionIds);
+  // Colours come from the full menu so a section keeps its colour when the Veg filter hides others.
+  const toneById = useMemo(() => {
+    const cats = menu?.categories ?? [];
+    const list = tonesFor(cats.map((c) => cleanLabel(c.name)));
+    return new Map(cats.map((c, i) => [c.id, list[i]!]));
+  }, [menu]);
+  const heroTones = useMemo(() => [...toneById.values()], [toneById]);
+  const activeTone = toneById.get(active) ?? heroTones[0];
 
   const switchVendor = (id: string) => {
     if (id === vendorId) return;
@@ -108,19 +118,23 @@ export function MenuScreen({ session, web }: MenuScreenProps) {
     <>
       {/* Everything above the sticky header is measured as one block for the pin-on-switch logic. */}
       <div ref={identityRef}>
-        <IdentityRow session={session} web={web} />
+        <ShopHero vendor={vendor} menu={menu} tones={heroTones} top={<IdentityRow session={session} web={web} />} />
       </div>
 
       <header
         ref={headerRef}
-        className="sticky top-0 z-header border-b border-line/70 bg-bg/85 pt-2 backdrop-blur-xl backdrop-saturate-150"
+        className="menu-rail sticky top-0 z-header bg-white/95 pt-2.5 backdrop-blur-xl backdrop-saturate-150"
+        style={activeTone ? toneStyle(activeTone) : undefined}
       >
-        <div className="px-4 pb-3">
-          <ShopSwitcher vendors={vendors} activeId={vendorId} onChange={switchVendor} />
-        </div>
+        {vendors.length > 1 && (
+          <div className="mx-auto max-w-5xl px-4 pb-3">
+            <ShopSwitcher vendors={vendors} activeId={vendorId} onChange={switchVendor} />
+          </div>
+        )}
         {menu && (
           <CategoryRail
             categories={sections}
+            tones={toneById}
             activeId={active}
             onSelect={jumpTo}
             vegOnly={vegOnly}
@@ -130,7 +144,7 @@ export function MenuScreen({ session, web }: MenuScreenProps) {
         )}
       </header>
 
-      <main className="px-4 pb-44">
+      <main className="mx-auto max-w-5xl px-4 pb-44">
         <SignInNudge place="menu" className="mt-4" />
         {maintenance && (
           <div role="status" className="mt-4 rounded-card bg-danger-tint p-4 text-sm text-ink-2 ring-1 ring-inset ring-danger/20">
@@ -165,33 +179,44 @@ export function MenuScreen({ session, web }: MenuScreenProps) {
             </Button>
           </div>
         ) : (
-          sections.map((cat, index) => (
-            <section
-              key={cat.id}
-              id={sectionDomId(cat.id)}
-              aria-labelledby={`cat-${cat.id}`}
-              className={cx('scroll-mt-[calc(var(--sticky-h)+4px)]', playEntrance && index < 4 && 'enter-up')}
-              style={{ '--i': index } as CSSProperties}
-            >
-              <div className="flex items-baseline justify-between px-1 pb-2.5 pt-6">
-                <h2 id={`cat-${cat.id}`} className="font-display text-xl font-bold text-ink">
-                  {cleanLabel(cat.name)}
-                </h2>
-                <span className="text-sm tabular-nums text-ink-3">{cat.items.length}</span>
-              </div>
-              <ul className="divide-y divide-line overflow-hidden rounded-card bg-surface ring-1 ring-inset ring-line/70">
-                {cat.items.map((item) => (
-                  <ItemRow
-                    key={item.id}
-                    item={item}
-                    vendorId={vendorId}
-                    soldOut={Boolean(unavailable[item.id])}
-                    paused={paused}
-                  />
-                ))}
-              </ul>
-            </section>
-          ))
+          sections.map((cat, index) => {
+            const tone = toneById.get(cat.id)!;
+            const label = cleanLabel(cat.name);
+            return (
+              <section
+                key={cat.id}
+                id={sectionDomId(cat.id)}
+                aria-labelledby={`cat-${cat.id}`}
+                className={cx('scroll-mt-[calc(var(--sticky-h)+4px)] pt-7', playEntrance && index < 4 && 'enter-up')}
+                style={{ '--i': index, ...toneStyle(tone) } as CSSProperties}
+              >
+                <div className="section-head">
+                  <div className="min-w-0">
+                    <h2 id={`cat-${cat.id}`} className="font-display text-[clamp(26px,6vw,34px)] font-extrabold leading-none">
+                      {label}
+                    </h2>
+                    <p className="mt-1 text-sm font-semibold tabular-nums">
+                      {cat.items.length} {cat.items.length === 1 ? 'dish' : 'dishes'}
+                    </p>
+                  </div>
+                  <Glyph name={tone.glyph} className="section-glyph" />
+                </div>
+                <ul className="mt-2.5 grid grid-cols-1 gap-2.5 md:grid-cols-2">
+                  {cat.items.map((item) => (
+                    <ItemRow
+                      key={item.id}
+                      item={item}
+                      vendorId={vendorId}
+                      soldOut={Boolean(unavailable[item.id])}
+                      paused={paused}
+                      tone={tone}
+                      section={label}
+                    />
+                  ))}
+                </ul>
+              </section>
+            );
+          })
         )}
         <div id={MENU_END_ID} aria-hidden className="h-px" />
         <LegalLinks className="mt-10" />
@@ -222,14 +247,14 @@ function IdentityRow({ session, web }: IdentityRowProps) {
   const name = (member ? profile?.name || user?.name : null) ?? session?.displayName ?? 'Guest';
   const unread = useLocal((s) => Object.values(s.inbox).filter((m) => m.uid === user?.uid && !m.readAt).length);
   return (
-    <div className="flex h-16 items-center justify-between gap-3 pl-4 pr-2 pt-1">
+    <div className="mx-auto flex h-16 max-w-5xl items-center justify-between gap-3 pl-4 pr-2 pt-1">
       {web ? (
         <div className="min-w-0">
           <a href={LANDING_URL} className="block" aria-label="Qrave, home">
             {/* This app is light-only (color-scheme: light), so it always uses the dark-ink wordmark. */}
             <img src="/qrave-wordmark.png" alt="Qrave" width="420" height="149" className="block h-8 w-auto select-none" draggable={false} />
           </a>
-          <p className="truncate text-sm text-ink-3">Order online. Pickup at the counter.</p>
+          
         </div>
       ) : (
         <div className="flex min-w-0 items-center gap-3">
@@ -264,7 +289,7 @@ function IdentityRow({ session, web }: IdentityRowProps) {
               )}
             </span>
           ) : (
-            <span className="grid h-9 w-9 place-items-center rounded-full bg-surface-2 text-ink-2">
+            <span className="grid h-9 w-9 place-items-center rounded-full bg-white/70 text-[#2a1b00]">
               <UserRound className="h-[18px] w-[18px]" strokeWidth={1.75} />
             </span>
           )}

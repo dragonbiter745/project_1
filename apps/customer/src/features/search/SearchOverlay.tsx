@@ -4,6 +4,7 @@ import { Search, SearchX, X } from 'lucide-react';
 import { Button, lockScroll, unlockScroll, useBackDismiss, VegDot } from '@foodcourt/ui';
 import { cx, pluralize } from '../../lib/format';
 import { jsonEqual, useLocal } from '../../lib/store';
+import { toneOfItem } from '../menu/tones';
 import { ItemRow } from '../menu/ItemRow';
 import { searchMenu } from './searchMenu';
 
@@ -182,7 +183,7 @@ export function SearchOverlay({ open, onClose, inputRef, vegOnly, onVegToggle }:
                   <h2 className="text-lg font-semibold tracking-tight text-ink">{vendor.name}</h2>
                   <span className="text-sm tabular-nums text-ink-3">{hits.length}</span>
                 </div>
-                <ul className="divide-y divide-line overflow-hidden rounded-card bg-surface ring-1 ring-inset ring-line/70">
+                <ul className="grid gap-2.5">
                   {hits.map(({ item }) => (
                     <ItemRow
                       key={item.id}
@@ -190,6 +191,7 @@ export function SearchOverlay({ open, onClose, inputRef, vegOnly, onVegToggle }:
                       vendorId={vendor.id}
                       soldOut={Boolean(availability[vendor.id]?.unavailable[item.id])}
                       paused={!vendor.acceptingOrders}
+                      {...toneOfItem(menus[vendor.id]?.categories, item.id)}
                     />
                   ))}
                 </ul>

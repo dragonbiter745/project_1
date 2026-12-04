@@ -10,6 +10,7 @@ import { accountCall, rememberDetails, signOutToGuest, type AccountProfile } fro
 import { renameTableSession } from '../session/useTableSession';
 import { CouponTicket, applyPreview, couponTerms, useScopeText } from '../coupons/CouponSheet';
 import { previewCoupon, walletCoupons, type WalletCoupon } from '../coupons/couponStore';
+import { toneOfItem } from '../menu/tones';
 import { ItemRow } from '../menu/ItemRow';
 import { disablePush, enablePush, usePushState, type PushState } from '../notifications/push';
 import { useUi } from '../ui/uiStore';
@@ -164,9 +165,9 @@ export function FavouritesScreen() {
             <h3 className="text-base font-semibold text-ink">{vendor.name}</h3>
             {!vendor.acceptingOrders && <span className="text-sm text-ink-3">Not taking orders</span>}
           </div>
-          <ul className="divide-y divide-line overflow-hidden rounded-card bg-surface ring-1 ring-inset ring-line/70">
+          <ul className="grid gap-2.5">
             {items.map((item) => (
-              <ItemRow key={item.id} item={item} vendorId={vendor.id} soldOut={Boolean(availability[vendor.id]?.unavailable?.[item.id])} paused={!vendor.acceptingOrders} />
+              <ItemRow key={item.id} item={item} vendorId={vendor.id} soldOut={Boolean(availability[vendor.id]?.unavailable?.[item.id])} paused={!vendor.acceptingOrders} {...toneOfItem(menus[vendor.id]?.categories, item.id)} />
             ))}
           </ul>
         </section>

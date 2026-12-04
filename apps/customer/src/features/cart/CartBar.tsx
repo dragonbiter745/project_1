@@ -1,7 +1,9 @@
 import { useEffect, useMemo, useRef } from 'react';
-import { ArrowRight } from 'lucide-react';
+import { ShoppingBag } from 'lucide-react';
 import { computeOrderTotals, formatPaise } from '@foodcourt/shared';
-import { pluralize, prefersReducedMotion } from '../../lib/format';
+import { cleanLabel, pluralize, prefersReducedMotion } from '../../lib/format';
+import { CART_TARGET_ID } from '../menu/flyToCart';
+import { tonesFor } from '../menu/tones';
 import { jsonEqual, useLocal } from '../../lib/store';
 import { useUi } from '../ui/uiStore';
 import { selectCartCount, useCart } from './cartStore';
@@ -30,6 +32,20 @@ export function CartBar() {
   }, [count]);
 
   const visible = count > 0;
+  const menus = useLocal((s) => s.menus);
+  // One dot per section colour in the cart, so the bar shows what kind of food is in it.
+  const dots = useMemo(() => {
+    const seen: string[] = [];
+    for (const line of Object.values(items)) {
+      const cats = menus[line.vendorId]?.categories ?? [];
+      const index = cats.findIndex((c) => c.items.some((i) => i.id === line.itemId));
+      if (index < 0) continue;
+      const colour = tonesFor(cats.map((c) => cleanLabel(c.name)))[index]!.c;
+      if (!seen.includes(colour)) seen.push(colour);
+      if (seen.length === 4) break;
+    }
+    return seen;
+  }, [items, menus]);
 
   return (
     <div className="safe-bottom pointer-events-none fixed inset-x-0 bottom-0 z-float px-3">
@@ -38,23 +54,30 @@ export function CartBar() {
           ref={buttonRef}
           type="button"
           onClick={() => show('cart')}
-          className="pressable flex h-14 w-full items-center justify-between rounded-full bg-ink pl-5 pr-1.5 text-white shadow-float"
+          className="cart-bar pressable flex h-16 w-full items-center gap-3 rounded-[22px] pl-2.5 pr-2.5 text-left text-white"
         >
-          <span className="flex items-center gap-2 text-base font-semibold tabular-nums">
-            <span>{pluralize(count, 'item')}</span>
-            <span className="text-white/40" aria-hidden>
-              ·
-            </span>
-            <span className="overflow-hidden">
-              <span key={total} className="tick inline-block">
-                {formatPaise(total)}
+          <span id={CART_TARGET_ID} className="relative grid h-11 w-11 shrink-0 place-items-center rounded-full bg-white text-[rgb(var(--accent))]">
+            <ShoppingBag className="h-5 w-5" strokeWidth={2.25} />
+            <span className="cart-count absolute -right-1.5 -top-1.5 grid h-5 min-w-5 place-items-center overflow-hidden rounded-full px-1 text-xs font-extrabold tabular-nums">
+              <span key={count} className="tick inline-block">
+                {count}
               </span>
             </span>
           </span>
-          <span className="inline-flex h-11 items-center gap-1.5 rounded-full bg-accent px-4 text-sm font-semibold text-on-accent">
-            View cart
-            <ArrowRight className="h-4 w-4" strokeWidth={2.25} />
+          <span className="flex min-w-0 flex-1 items-center gap-2.5 text-base font-bold">
+            View order
+            <span className="flex pl-1" aria-hidden>
+              {dots.map((c) => (
+                <i key={c} className="-ml-1.5 h-3.5 w-3.5 rounded-full ring-2 ring-[rgb(var(--accent))]" style={{ background: c }} />
+              ))}
+            </span>
           </span>
+          <span className="overflow-hidden rounded-[14px] bg-white/20 px-3 py-2 text-lg font-extrabold tabular-nums">
+            <span key={total} className="tick inline-block">
+              {formatPaise(total)}
+            </span>
+          </span>
+          <span className="sr-only">{pluralize(count, 'item')}</span>
         </button>
       </div>
     </div>
