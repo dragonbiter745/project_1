@@ -103,7 +103,7 @@ export function ShopFinance({ vendorId, range, onLoaded }: { vendorId: string; r
       allShopTickets(vendorId, range.from, range.to).then((list) =>
         downloadCsv(
           `${figures?.code || 'shop'}-orders-${range.from}_to_${range.to}.csv`,
-          ['Placed at', 'Token', 'Table', 'Items', 'Paid', 'Amount (Rs)', 'Court commission (Rs)', 'Your share (Rs)', 'Status', 'Refund (Rs)'],
+          ['Placed at', 'Token', 'Table', 'Items', 'Source', 'Paid', 'Amount (Rs)', 'Court commission (Rs)', 'Your share (Rs)', 'Status', 'Refund (Rs)'],
           list.map((t) => {
             const failed = FAILED.has(t.status);
             const commission = failed ? 0 : t.commissionPaise ?? 0;
@@ -112,7 +112,8 @@ export function ShopFinance({ vendorId, range, onLoaded }: { vendorId: string; r
               t.token,
               t.tableLabel,
               t.items.map((i) => `${i.qty} x ${i.name}`).join('; '),
-              t.paymentMode === 'COUNTER' ? 'At counter' : 'Online',
+              t.source === 'counter' ? 'Counter' : 'App',
+              t.paymentMode === 'COUNTER' ? (t.paymentMethod === 'upi_direct' ? 'Counter (UPI)' : 'Counter (Cash)') : 'Online',
               rupees(t.subtotalPaise),
               rupees(commission),
               rupees(failed ? 0 : t.paymentMode === 'COUNTER' ? -commission : t.subtotalPaise - commission),
@@ -178,6 +179,7 @@ export function ShopFinance({ vendorId, range, onLoaded }: { vendorId: string; r
           <dl className="mt-4 divide-y divide-line/80 border-y border-line/80 text-sm">
             <Line label="Paid to you this period" value={money(f.paidOutPaise)} />
             <Line label={`Court commission (${rateText(f)})`} value={`− ${money(f.commissionPaise)}`} />
+            <Line label={`Paid online (App) · ${Math.max(0, f.orders - f.counterOrders)}`} value={money(f.salesPaise)} />
             <Line label={`Paid at your counter · ${f.counterOrders}`} value={money(f.counterSalesPaise)} />
           </dl>
           <p className="mt-auto pt-4 text-xs text-ink-3">You already hold counter cash, so the court's commission on it is taken from what it pays you.</p>

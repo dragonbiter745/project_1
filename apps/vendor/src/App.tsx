@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { LogOut, ShieldAlert } from 'lucide-react';
+import type { SubOrder } from '@foodcourt/shared';
 import { VENDOR_LOGIN_LABEL } from '@foodcourt/shared';
 import { ActionToast, Button, PauseSheet, SetPassword, StaffLogin, run, useNow, useWakeLock } from '@foodcourt/ui';
 import { finishInvite, lookupInvite } from '@foodcourt/firebase-client/vendor-access';
@@ -13,6 +14,8 @@ import { Board } from './features/board/Board';
 import { MoreSheet } from './features/controls/MoreSheet';
 import { StockSheet } from './features/controls/StockSheet';
 import { TodaySheet } from './features/controls/TodaySheet';
+import { CounterOrderSheet } from './features/controls/CounterOrderSheet';
+import { PrintBill } from './features/print/PrintBill';
 import { TopBar } from './features/controls/TopBar';
 import { ShopPicker } from './features/shop/ShopPicker';
 import { StartOverlay } from './features/shop/StartOverlay';
@@ -102,9 +105,15 @@ function Kitchen({ staff }: { staff: StaffUser }) {
   const sync = useSyncStatus();
   const [started, setStarted] = useState(false);
   const [alarmOn, setAlarmOn] = useState(true);
-  const [sheet, setSheet] = useState<'stock' | 'pause' | 'today' | 'more' | null>(null);
+  const [sheet, setSheet] = useState<'stock' | 'pause' | 'today' | 'more' | 'counter' | null>(null);
+  const [printSub, setPrintSub] = useState<SubOrder | null>(null);
   const phone = useIsPhone();
   const now = useNow(15_000, Boolean(vendor && !vendor.acceptingOrders));
+
+  const triggerPrint = (sub: SubOrder) => {
+    setPrintSub(sub);
+    requestAnimationFrame(() => requestAnimationFrame(() => window.print()));
+  };
 
   useWakeLock(started && Boolean(vendor));
 
@@ -167,6 +176,7 @@ function Kitchen({ staff }: { staff: StaffUser }) {
         onToggleAlarm={() => setAlarmOn((on) => !on)}
         onOpenStock={() => setSheet('stock')}
         onOpenToday={() => setSheet('today')}
+        onOpenCounterOrder={() => setSheet('counter')}
         onPause={() => setSheet('pause')}
         onResume={() => void run(resumeOrders(vendor.id))}
         onSwitchShop={switchShop}
@@ -178,6 +188,7 @@ function Kitchen({ staff }: { staff: StaffUser }) {
         alarmOn={started && alarmOn}
         phone={phone}
         onMore={() => setSheet('more')}
+        onPrint={triggerPrint}
         moreAlert={!vendor.acceptingOrders || !alarmOn || soldOutCount > 0}
       />
 
@@ -188,6 +199,7 @@ function Kitchen({ staff }: { staff: StaffUser }) {
         soldOutCount={soldOutCount}
         onClose={() => setSheet(null)}
         onToday={() => setSheet('today')}
+        onCounterOrder={() => setSheet('counter')}
         onStock={() => setSheet('stock')}
         onPause={() => setSheet('pause')}
         onResume={() => void run(resumeOrders(vendor.id))}
@@ -197,7 +209,8 @@ function Kitchen({ staff }: { staff: StaffUser }) {
       />
 
       <StockSheet vendorId={vendor.id} open={sheet === 'stock'} onClose={() => setSheet(null)} />
-      <TodaySheet vendor={vendor} open={sheet === 'today'} onClose={() => setSheet(null)} />
+      <TodaySheet vendor={vendor} open={sheet === 'today'} onClose={() => setSheet(null)} onPrint={triggerPrint} />
+      <CounterOrderSheet vendor={vendor} open={sheet === 'counter'} onClose={() => setSheet(null)} onPrint={triggerPrint} />
       <PauseSheet
         shopName={vendor.name}
         open={sheet === 'pause'}
@@ -218,6 +231,7 @@ function Kitchen({ staff }: { staff: StaffUser }) {
         />
       )}
       <ActionToast />
+      <PrintBill sub={printSub} vendor={vendor} />
     </div>
   );
 }

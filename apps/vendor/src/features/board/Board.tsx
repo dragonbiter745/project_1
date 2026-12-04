@@ -33,11 +33,12 @@ interface BoardProps {
   alarmOn: boolean;
   phone: boolean;
   onMore: () => void;
+  onPrint?: (sub: SubOrder) => void;
   /** Shows a dot on the phone More tab (paused, muted or sold-out dishes). */
   moreAlert: boolean;
 }
 
-export function Board({ vendorId, alarmOn, phone, onMore, moreAlert }: BoardProps) {
+export function Board({ vendorId, alarmOn, phone, onMore, onPrint, moreAlert }: BoardProps) {
   const tickets = useLocal(
     (s) =>
       Object.values(s.subOrders)
@@ -174,7 +175,7 @@ export function Board({ vendorId, alarmOn, phone, onMore, moreAlert }: BoardProp
     return (
       <div className="space-y-3">
         {list.map((sub) => (
-          <Ticket key={sub.id} sub={sub} now={now} onAccept={onAccept} onReject={onReject} onReady={onReady} onCollect={onCollect} />
+          <Ticket key={sub.id} sub={sub} now={now} onAccept={onAccept} onReject={onReject} onReady={onReady} onCollect={onCollect} onPrint={onPrint} />
         ))}
       </div>
     );

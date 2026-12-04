@@ -124,3 +124,23 @@
     animation: none;
   }
 }
+
+/* Thermal long-coupon receipt printing */
+@media print {
+  @page {
+    margin: 2mm 0;
+  }
+  html,
+  body {
+    background: #fff !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    height: auto !important;
+  }
+  body > *:not(#print-bill-root) {
+    display: none !important;
+  }
+  #print-bill-root {
+    display: block !important;
+  }
+}

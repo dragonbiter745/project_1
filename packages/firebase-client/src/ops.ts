@@ -73,3 +73,39 @@ export async function rotateQr(tableId: string): Promise<string> {
   const res = await httpsCallable<unknown, { qrToken: string }>(getFunctionsClient(), 'adminAction')({ action: 'ROTATE_QR', tableId });
   return res.data.qrToken;
 }
+
+export interface CreateCounterOrderInput {
+  vendorId: string;
+  items: Array<{
+    itemId: string;
+    vendorId: string;
+    name: string;
+    pricePaise: number;
+    veg: boolean;
+    qty: number;
+    note?: string;
+  }>;
+  paymentMethod: 'cash' | 'upi_direct';
+  customerName?: string;
+  customerPhone?: string;
+}
+
+export async function createCounterOrder(input: CreateCounterOrderInput): Promise<{ orderId: string }> {
+  try {
+    const fn = httpsCallable<unknown, { orderId: string }>(getFunctionsClient(), 'createCheckout');
+    const now = Date.now();
+    const checkoutKey = `counter_${now}_${Math.random().toString(36).slice(2, 10)}`;
+    const res = await fn({
+      sessionId: `counter_${input.vendorId}_${now}`,
+      checkoutKey,
+      items: input.items,
+      source: 'counter',
+      paymentMethod: input.paymentMethod,
+      customerName: input.customerName?.trim() || undefined,
+      customerPhone: input.customerPhone?.trim() || undefined,
+    });
+    return res.data;
+  } catch (err) {
+    throw new ActionError(message(err));
+  }
+}

@@ -6,7 +6,7 @@ import { CreateCheckoutSchema, computeOrderTotals, getIstDateKey, isOpenAt, with
 import { PAYMENT_WINDOW_MS, RAZORPAY_KEY_ID, RAZORPAY_SECRETS, REGION, APP_CHECK_ENFORCE } from '../config';
 import { db } from '../db';
 import { createOrder, MIN_AMOUNT_PAISE, RazorpayError } from '../lib/razorpay';
-import { clientIp, limitLocal, limitShared, requireUid } from '../lib/guard';
+import { clientIp, limitLocal, limitShared, requireUid, roleOf } from '../lib/guard';
 import { discountForCheckout, holdCoupon, releaseHold } from '../lib/coupons';
 import { writeCustomerOrder } from '../lib/customers';
 import { isVerifiedMember } from './account';
@@ -102,29 +102,66 @@ export const createCheckout = onCall(
 
     const parsed = CreateCheckoutSchema.safeParse(req.data);
     if (!parsed.success) throw new HttpsError('invalid-argument', parsed.error.issues[0]?.message ?? 'Invalid order.');
-    const { sessionId, checkoutKey, items, customerPhone, couponCode, allowRepeat } = parsed.data;
+    const { sessionId, checkoutKey, items, customerPhone, couponCode, allowRepeat, source, paymentMethod, customerName } = parsed.data;
+    const isCounter = source === 'counter';
+
+    if (isCounter) {
+      const { role, vendorId: staffVendorId } = roleOf(req);
+      const targetVendorId = items[0]?.vendorId;
+      const isShopStaff = role === 'master' || ((role === 'vendorAdmin' || role === 'vendorStaff') && staffVendorId === targetVendorId);
+      if (!isShopStaff) {
+        throw new HttpsError('permission-denied', 'Only authenticated staff of that shop can create orders with source "counter".');
+      }
+      if (!items.every((i) => i.vendorId === targetVendorId)) {
+        throw new HttpsError('invalid-argument', 'Counter orders can only contain items from your own shop.');
+      }
+    }
 
     const orderId = 'o' + crypto.createHash('sha256').update(`${uid}:${checkoutKey}`).digest('hex').slice(0, 24);
     const orderRef = db.collection('orders').doc(orderId);
-    const [sessionSnap, configSnap, existingSnap] = await Promise.all([db.collection('sessions').doc(sessionId).get(), db.collection('config').doc('global').get(), orderRef.get()]);
+    const [sessionSnap, configSnap, existingSnap] = await Promise.all([
+      sessionId ? db.collection('sessions').doc(sessionId).get() : Promise.resolve(null),
+      db.collection('config').doc('global').get(),
+      orderRef.get(),
+    ]);
 
     // A retry of an order that already exists is answered first: it creates nothing, so it must not spend the allowance below.
     if (existingSnap.exists) return respond(orderId, existingSnap.data() as Order);
 
     // A diner places one or two orders; six new ones in ten minutes is generous, and each can create a gateway order.
-    await limitShared(`checkout:${uid}`, 6, 600);
+    if (!isCounter) {
+      await limitShared(`checkout:${uid}`, 6, 600);
+    }
 
     const now = Date.now();
-    const session = sessionSnap.data();
-    const pickup = session?.tableId === PICKUP_TABLE_ID;
-    if (!session || session.uid !== uid || (session.expiresAt as number) < now) {
-      throw new HttpsError('failed-precondition', pickup ? 'Your order session ended. Refresh the page and try again.' : 'Your table session ended. Scan the QR on your table again.');
-    }
     const member = isVerifiedMember(req);
     const config = (configSnap.exists ? configSnap.data() : FALLBACK_CONFIG) as GlobalConfig;
     if (config.flags.maintenance) throw new HttpsError('unavailable', 'Ordering is paused for a few minutes. Please try again shortly.');
-    // Pickup orders come from people who are not at a table yet, signed in or not: paid up front only.
-    if (pickup && !config.flags.paymentsEnabled) throw new HttpsError('failed-precondition', 'Online orders are paused. Scan the QR on a table at the court to order.');
+
+    let tableId: string;
+    let tableLabel: string;
+    let displayName: string;
+    let effectiveSessionId: string;
+
+    if (isCounter) {
+      tableId = 'counter';
+      tableLabel = 'Counter';
+      displayName = customerName ? customerName : customerPhone ? customerPhone : 'Counter';
+      effectiveSessionId = sessionId || `counter_${items[0]!.vendorId}_${now}`;
+    } else {
+      if (!sessionId) throw new HttpsError('invalid-argument', 'Session ID is required.');
+      const session = sessionSnap?.data();
+      const pickup = session?.tableId === PICKUP_TABLE_ID;
+      if (!session || session.uid !== uid || (session.expiresAt as number) < now) {
+        throw new HttpsError('failed-precondition', pickup ? 'Your order session ended. Refresh the page and try again.' : 'Your table session ended. Scan the QR on your table again.');
+      }
+      tableId = session.tableId as string;
+      tableLabel = session.tableLabel as string;
+      displayName = session.displayName as string;
+      effectiveSessionId = sessionId;
+      // Pickup orders come from people who are not at a table yet, signed in or not: paid up front only.
+      if (pickup && !config.flags.paymentsEnabled) throw new HttpsError('failed-precondition', 'Online orders are paused. Scan the QR on a table at the court to order.');
+    }
 
     // Read every shop's menu, stock and status in parallel.
     const vendorIds = [...new Set(items.map((i) => i.vendorId))];
@@ -162,10 +199,65 @@ export const createCheckout = onCall(
     const fullTotals = computeOrderTotals({ items: verified, config });
     if (fullTotals.totalPaise < 100) throw new HttpsError('invalid-argument', 'That order is too small.');
 
+    if (isCounter) {
+      const method = paymentMethod ?? 'cash';
+      const base = {
+        sessionId: effectiveSessionId,
+        uid,
+        tableId,
+        tableLabel,
+        displayName,
+        dateKey: getIstDateKey(),
+        items: verified,
+        totals: fullTotals,
+        checkoutKey,
+        createdAt: now,
+        commissionTerms: Object.fromEntries(
+          vendorIds.map((v, i) => {
+            const shop = docs[i * 4 + 2]!.data() as Vendor;
+            return [v, { feePct: shop.feePct ?? 0, perOrderFeePaise: shop.perOrderFeePaise ?? 0 }];
+          })
+        ),
+        source: 'counter' as const,
+        paymentMethod: method,
+        createdBy: uid,
+        vendorId: items[0]!.vendorId,
+      };
+
+      await retryContention(() =>
+        db.runTransaction(async (tx) => {
+          const fresh = await tx.get(orderRef);
+          if (fresh.exists) return;
+          const reads = await readForTickets(tx, orderId, base);
+          tx.set(orderRef, {
+            ...base,
+            status: 'PAID',
+            payment: {
+              status: 'SUCCESS',
+              mode: 'COUNTER',
+              method,
+              paidAt: now,
+            },
+            ...(customerPhone ? { customerPhone } : {}),
+          });
+          writeTickets(tx, orderId, base, reads, now, 'COUNTER');
+        })
+      );
+
+      return {
+        orderId,
+        status: 'PAID',
+        razorpayOrderId: null,
+        razorpayKeyId: null,
+        totalPaise: fullTotals.totalPaise,
+        expiresAt: null,
+      };
+    }
+
     // One order at a time per diner, session and cart. A second Pay press for the same cart (a new key after
     // a failed attempt, a reload, a second tab) gets the order that is already open, with the same Razorpay
     // order, and Razorpay takes only one successful payment per order: the same cart cannot be charged twice.
-    const lockRef = db.collection('checkoutLocks').doc(cartFingerprint(uid, sessionId, verified, couponCode));
+    const lockRef = db.collection('checkoutLocks').doc(cartFingerprint(uid, effectiveSessionId, verified, couponCode));
     const prior = await db.runTransaction(async (tx) => {
       const lock = (await tx.get(lockRef)).data() as { orderId: string; createdAt: number } | undefined;
       if (lock && lock.orderId !== orderId) {
@@ -212,11 +304,12 @@ export const createCheckout = onCall(
       const totals = withDiscount(fullTotals, coupon?.discountPaise ?? 0);
 
       const base = {
-        sessionId,
+        sessionId: effectiveSessionId,
         uid,
-        tableId: session.tableId as string,
-        tableLabel: session.tableLabel as string,
-        displayName: session.displayName as string,
+        tableId,
+        tableLabel,
+        displayName,
+        source: 'app' as const,
         dateKey: getIstDateKey(),
         items: verified,
         totals,
@@ -238,7 +331,7 @@ export const createCheckout = onCall(
         // Nothing is paid here to slow a prankster down, so each session and each table gets a small allowance
         // (a table of six ordering twice each fits well inside it). Retries of the same order never reach this line.
         await limitShared(`counter:session:${sessionId}`, 3, 900);
-        await limitShared(`counter:table:${session.tableId as string}`, 30, 900);
+        await limitShared(`counter:table:${tableId}`, 30, 900);
         await retryContention(() =>
           db.runTransaction(async (tx) => {
             const fresh = await tx.get(orderRef);

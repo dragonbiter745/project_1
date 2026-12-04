@@ -1,4 +1,4 @@
-import { ArrowLeftRight, BarChart3, ChevronRight, PackageX, PauseCircle, PlayCircle, Volume2, VolumeX, type LucideIcon } from 'lucide-react';
+import { ArrowLeftRight, BarChart3, ChevronRight, PackageX, PauseCircle, PlayCircle, PlusCircle, Volume2, VolumeX, type LucideIcon } from 'lucide-react';
 import type { Vendor } from '@foodcourt/shared';
 import { Sheet, cx } from '@foodcourt/ui';
 
@@ -8,6 +8,7 @@ interface MoreSheetProps {
   alarmOn: boolean;
   soldOutCount: number;
   onClose: () => void;
+  onCounterOrder: () => void;
   onToday: () => void;
   onStock: () => void;
   onPause: () => void;
@@ -24,6 +25,7 @@ export function MoreSheet(props: MoreSheetProps) {
   return (
     <Sheet open={props.open} onClose={props.onClose} title="Kitchen controls" description={vendor.name}>
       <ul className="space-y-2">
+        <Row icon={PlusCircle} tone="bg-ready-tint text-ready" label="Counter Order" hint="Create a new counter order and mark paid" onClick={props.onCounterOrder} />
         <Row icon={BarChart3} tone="bg-accent-tint text-accent-ink" label="Today" hint="Sales, speed and finished orders" onClick={props.onToday} />
         <Row
           icon={PackageX}

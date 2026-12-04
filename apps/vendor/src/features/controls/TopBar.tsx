@@ -1,4 +1,4 @@
-import { ArrowLeftRight, BarChart3, Loader2, PackageX, PauseCircle, PlayCircle, Volume2, VolumeX, WifiOff } from 'lucide-react';
+import { ArrowLeftRight, BarChart3, Loader2, PackageX, PauseCircle, PlayCircle, PlusCircle, Volume2, VolumeX, WifiOff } from 'lucide-react';
 import type { Vendor } from '@foodcourt/shared';
 import type { SyncStatus } from '../../lib/store';
 import { BrandMark, Button, IconButton, Monogram, cx, useNow } from '@foodcourt/ui';
@@ -13,6 +13,7 @@ interface TopBarProps {
   onToggleAlarm: () => void;
   onOpenStock: () => void;
   onOpenToday: () => void;
+  onOpenCounterOrder: () => void;
   onPause: () => void;
   onResume: () => void;
   onSwitchShop: () => void;
@@ -66,6 +67,9 @@ export function TopBar(props: TopBarProps) {
           </IconButton>
           {!phone && (
           <>
+          <Button variant="accent" onClick={props.onOpenCounterOrder} icon={<PlusCircle className="h-4 w-4" strokeWidth={2} />}>
+            Counter Order
+          </Button>
           <div className="flex items-center gap-1 rounded-full bg-surface-2 p-1">
             <Button variant="ghost" onClick={props.onOpenToday} icon={<BarChart3 className="h-4 w-4" strokeWidth={2} />} className="hover:bg-surface">
               Today

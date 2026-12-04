@@ -38,7 +38,12 @@ export async function readForTickets(tx: Transaction, orderId: string, order: Pi
 export function writeTickets(
   tx: Transaction,
   orderId: string,
-  order: Pick<Order, 'items' | 'dateKey' | 'uid' | 'sessionId' | 'tableId' | 'tableLabel' | 'commissionTerms'> & { displayName?: string },
+  order: Pick<Order, 'items' | 'dateKey' | 'uid' | 'sessionId' | 'tableId' | 'tableLabel' | 'commissionTerms'> & {
+    displayName?: string;
+    source?: 'app' | 'counter';
+    paymentMethod?: 'cash' | 'upi_direct';
+    createdBy?: string;
+  },
   reads: TicketReads,
   now: number,
   paymentMode: 'ONLINE' | 'COUNTER',
@@ -73,6 +78,9 @@ export function writeTickets(
       commissionPaise: commissionFor(subtotalPaise, order.commissionTerms?.[vendorId] ?? vendor ?? {}),
       status: 'NEW',
       ts: { placed: now },
+      ...(order.source ? { source: order.source } : {}),
+      ...(order.paymentMethod ? { paymentMethod: order.paymentMethod } : {}),
+      ...(order.createdBy ? { createdBy: order.createdBy } : {}),
     };
     tx.set(db.collection('subOrders').doc(subOrderId(orderId, vendorId)), ticket);
   }

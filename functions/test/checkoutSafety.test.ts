@@ -202,4 +202,51 @@ describe('checkout safety', () => {
     expect(after.status).toBe('EXPIRED');
     expect(after.expiredAt).toBeTypeOf('number');
   });
+
+  it('creates counter orders: skips Razorpay, sets status straight to PAID, and records staff creator', async () => {
+    const staffUid = uniqueUid('staff');
+    const res = await call(
+      createCheckout,
+      {
+        checkoutKey: 'counter-key-001',
+        items: cart,
+        source: 'counter',
+        paymentMethod: 'cash',
+        customerName: 'Aarav',
+      },
+      staffUid,
+      { role: 'vendorStaff', vendorId: 'v-rm' }
+    );
+    expect(res.status).toBe('PAID');
+    expect(res.razorpayOrderId).toBeNull();
+    const created = await order(res.orderId);
+    expect(created.status).toBe('PAID');
+    expect(created.source).toBe('counter');
+    expect(created.paymentMethod).toBe('cash');
+    expect(created.createdBy).toBe(staffUid);
+
+    const tickets = await db.collection('subOrders').where('orderId', '==', res.orderId).get();
+    expect(tickets.size).toBe(1);
+    const ticket = tickets.docs[0]!.data();
+    expect(ticket.source).toBe('counter');
+    expect(ticket.paymentMethod).toBe('cash');
+    expect(ticket.status).toBe('NEW');
+    expect(ticket.tableLabel).toBe('Counter');
+
+    // Staff of another vendor cannot create counter orders for v-rm
+    const otherStaffUid = uniqueUid('other');
+    await expect(
+      call(
+        createCheckout,
+        {
+          checkoutKey: 'counter-key-002',
+          items: cart,
+          source: 'counter',
+          paymentMethod: 'cash',
+        },
+        otherStaffUid,
+        { role: 'vendorStaff', vendorId: 'v-sv' }
+      )
+    ).rejects.toMatchObject({ code: 'permission-denied' });
+  });
 });

@@ -1,5 +1,5 @@
 import { memo, useState } from 'react';
-import { MessageSquareText } from 'lucide-react';
+import { MessageSquareText, Printer } from 'lucide-react';
 import type { SubOrder } from '@foodcourt/shared';
 import { Button, cx } from '@foodcourt/ui';
 
@@ -12,6 +12,7 @@ export interface TicketCardProps {
   onReject: (sub: SubOrder) => void;
   onReady: (sub: SubOrder) => void;
   onCollect: (sub: SubOrder) => void;
+  onPrint?: (sub: SubOrder) => void;
 }
 
 // PRD FR-V1: colour escalates at 2 / 5 / 10 minutes since the order was placed.
@@ -26,7 +27,7 @@ const EDGE = { NEW: 'bg-accent', COOKING: 'bg-ink', READY: 'bg-ready' } as const
 
 const FOLD_AFTER = 3;
 
-export const TicketCard = memo(function TicketCard({ sub, now, compact, onAccept, onReject, onReady, onCollect }: TicketCardProps) {
+export const TicketCard = memo(function TicketCard({ sub, now, compact, onAccept, onReject, onReady, onCollect, onPrint }: TicketCardProps) {
   const [expanded, setExpanded] = useState(false);
   const items = compact && !expanded ? sub.items.slice(0, FOLD_AFTER) : sub.items;
   const folded = sub.items.length - items.length;
@@ -54,18 +55,36 @@ export const TicketCard = memo(function TicketCard({ sub, now, compact, onAccept
             <span className="inline-flex h-6 items-center rounded-[7px] bg-ink px-2 font-mono text-xs font-semibold text-surface">
               {sub.tableLabel}
             </span>
+            {sub.source === 'counter' && (
+              <span className="inline-flex h-6 items-center rounded-[7px] bg-prep-tint px-2 font-mono text-xs font-semibold text-prep ring-1 ring-inset ring-prep/20">
+                Counter
+              </span>
+            )}
             {sub.customerDisplay && <span className="truncate text-sm text-ink-3">{sub.customerDisplay}</span>}
           </div>
         </div>
-        <span
-          aria-label={`Placed ${minutes} minutes ago`}
-          className={cx(
-            'shrink-0 rounded-full px-2.5 py-1 font-mono text-sm font-semibold tabular-nums transition-colors duration-500',
-            urgency(minutes)
+        <div className="flex shrink-0 items-center gap-1.5">
+          {onPrint && (
+            <button
+              type="button"
+              onClick={() => onPrint(sub)}
+              aria-label={`Print bill for ${sub.token}`}
+              title="Print bill / coupon"
+              className="pressable grid h-8 w-8 place-items-center rounded-full bg-surface-2 text-ink-2 transition-colors hover:bg-line/60 hover:text-ink"
+            >
+              <Printer className="h-4 w-4" strokeWidth={2} />
+            </button>
           )}
-        >
-          {minutes}m
-        </span>
+          <span
+            aria-label={`Placed ${minutes} minutes ago`}
+            className={cx(
+              'shrink-0 rounded-full px-2.5 py-1 font-mono text-sm font-semibold tabular-nums transition-colors duration-500',
+              urgency(minutes)
+            )}
+          >
+            {minutes}m
+          </span>
+        </div>
       </header>
 
       <ul className="space-y-3 border-t border-line/70 py-3.5 pl-5 pr-4">

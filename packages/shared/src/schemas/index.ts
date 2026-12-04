@@ -25,7 +25,7 @@ export const CartItemSchema = z.object({
 });
 
 export const CreateCheckoutSchema = z.object({
-  sessionId: z.string().min(1).max(200),
+  sessionId: z.string().min(1).max(200).optional(),
   checkoutKey: z.string().min(8).max(80),
   items: z.array(CartItemSchema).min(1, 'Cart cannot be empty').max(40, 'That is too many dishes for one order'),
   // Required by the payment gateway for online payments; the server enforces it when payments are on.
@@ -34,6 +34,9 @@ export const CreateCheckoutSchema = z.object({
   couponCode: z.string().trim().max(24).nullish(),
   // The diner confirmed they want the same cart again minutes after paying for it (see createCheckout).
   allowRepeat: z.boolean().optional(),
+  source: z.enum(['app', 'counter']).optional(),
+  paymentMethod: z.enum(['cash', 'upi_direct']).optional(),
+  customerName: z.string().trim().max(100).optional(),
 });
 
 export type CreateCheckoutInput = z.infer<typeof CreateCheckoutSchema>;

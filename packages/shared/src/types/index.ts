@@ -207,6 +207,10 @@ export interface Order {
     updatedAt?: number;
   };
   coupon?: OrderCoupon;
+  source?: 'app' | 'counter';
+  paymentMethod?: 'cash' | 'upi_direct';
+  createdBy?: string;
+  vendorId?: string;
 }
 
 export interface SubOrderTimeline {
@@ -261,6 +265,9 @@ export interface SubOrder {
     failReason?: string;
     updatedAt?: number;
   };
+  source?: 'app' | 'counter';
+  paymentMethod?: 'cash' | 'upi_direct';
+  createdBy?: string;
 }
 
 // User & Loyalty

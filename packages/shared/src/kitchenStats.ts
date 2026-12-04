@@ -9,6 +9,10 @@ export interface TodayStats {
   medianReadyMin: number | null;
   rejected: number;
   finished: SubOrder[];
+  appOrders: number;
+  appSalesPaise: number;
+  counterOrders: number;
+  counterSalesPaise: number;
 }
 
 // Accept-to-ready is the kitchen's own speed (the pitch's core metric, PRD §9).
@@ -16,6 +20,8 @@ export function todayStats(subs: SubOrder[], now: number): TodayStats {
   const today = getIstDateKey(new Date(now));
   const mine = subs.filter((s) => getIstDateKey(new Date(s.ts.placed)) === today);
   const collected = mine.filter((s) => s.status === 'COLLECTED');
+  const appCollected = collected.filter((s) => s.source !== 'counter');
+  const counterCollected = collected.filter((s) => s.source === 'counter');
   const durations = mine
     .filter((s) => s.ts.accepted && s.ts.ready)
     .map((s) => (s.ts.ready! - s.ts.accepted!) / 60_000)
@@ -34,5 +40,9 @@ export function todayStats(subs: SubOrder[], now: number): TodayStats {
     medianReadyMin: median,
     rejected: mine.filter((s) => s.status === 'REJECTED' || s.status === 'TIMED_OUT').length,
     finished: mine.filter((s) => FINISHED.has(s.status)).sort((a, b) => b.ts.placed - a.ts.placed),
+    appOrders: appCollected.length,
+    appSalesPaise: appCollected.reduce((sum, s) => sum + s.subtotalPaise, 0),
+    counterOrders: counterCollected.length,
+    counterSalesPaise: counterCollected.reduce((sum, s) => sum + s.subtotalPaise, 0),
   };
 }
