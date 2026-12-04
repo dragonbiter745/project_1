@@ -98,8 +98,7 @@ export function MenuScreen({ session, web }: MenuScreenProps) {
     const list = tonesFor(cats.map((c) => cleanLabel(c.name)));
     return new Map(cats.map((c, i) => [c.id, list[i]!]));
   }, [menu]);
-  const heroTones = useMemo(() => [...toneById.values()], [toneById]);
-  const activeTone = toneById.get(active) ?? heroTones[0];
+  const activeTone = toneById.get(active) ?? toneById.values().next().value;
 
   const switchVendor = (id: string) => {
     if (id === vendorId) return;
@@ -118,7 +117,7 @@ export function MenuScreen({ session, web }: MenuScreenProps) {
     <>
       {/* Everything above the sticky header is measured as one block for the pin-on-switch logic. */}
       <div ref={identityRef}>
-        <ShopHero vendor={vendor} menu={menu} tones={heroTones} top={<IdentityRow session={session} web={web} />} />
+        <ShopHero vendor={vendor} menu={menu} top={<IdentityRow session={session} web={web} />} />
       </div>
 
       <header
@@ -289,7 +288,7 @@ function IdentityRow({ session, web }: IdentityRowProps) {
               )}
             </span>
           ) : (
-            <span className="grid h-9 w-9 place-items-center rounded-full bg-white/70 text-[#2a1b00]">
+            <span className="grid h-9 w-9 place-items-center rounded-full bg-white/80 text-[#4a1405]">
               <UserRound className="h-[18px] w-[18px]" strokeWidth={1.75} />
             </span>
           )}

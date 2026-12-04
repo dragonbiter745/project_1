@@ -22,19 +22,24 @@ function asSet(list: string[]): Set<string> {
   return set;
 }
 
-/** Loads the small copy of a dish photo (about 10 KB); a photo that has none yet falls back to the full one. */
-function DishPhoto({ url, soldOut }: { url: string; soldOut: boolean }) {
+/**
+ * Loads the small copy of a dish photo (about 10 KB); a photo that has none yet falls back to the full one,
+ * and a photo that will not load at all falls back to the dish's painted tile, never a broken image.
+ */
+function DishPhoto({ url, soldOut, fallback }: { url: string; soldOut: boolean; fallback: React.ReactNode }) {
   const [src, setSrc] = useState(() => thumbUrlOf(url) ?? url);
+  const [failed, setFailed] = useState(false);
+  if (failed) return <>{fallback}</>;
   return (
     <img
       src={src}
-      onError={() => setSrc(url)}
+      onError={() => (src === url ? setFailed(true) : setSrc(url))}
       alt=""
       loading="lazy"
       decoding="async"
-      width={64}
-      height={64}
-      className={cx('h-[64px] w-[64px] shrink-0 rounded-[16px] bg-surface-2 object-cover', soldOut && 'opacity-60 grayscale')}
+      width={68}
+      height={68}
+      className={cx('block h-[68px] w-[68px] rounded-[18px] bg-surface-2 object-cover', soldOut && 'opacity-60 grayscale')}
     />
   );
 }
@@ -89,6 +94,16 @@ interface ItemRowProps {
   section: string;
 }
 
+/** "Ghee Pudi Idli (2)" → "GP": the first letters of the first two words, ignoring counts and slashes. */
+const initials = (name: string): string =>
+  name
+    .replace(/\(.*?\)/g, '')
+    .split(/[\s/+&-]+/)
+    .filter((w) => /^[a-z]/i.test(w))
+    .slice(0, 2)
+    .map((w) => w[0]!.toUpperCase())
+    .join('');
+
 // Each card subscribes to its own cart quantity, so adding one item re-renders one card.
 export const ItemRow = memo(function ItemRow({ item, vendorId, soldOut, paused, tone, section }: ItemRowProps) {
   const qty = useCart((s) => s.items[item.id]?.qty ?? 0);
@@ -118,6 +133,13 @@ export const ItemRow = memo(function ItemRow({ item, vendorId, soldOut, paused, 
     flyToCart(e.currentTarget.getBoundingClientRect(), tone.c, first);
   };
   const open = () => openDish({ item, vendorId, section, tone, blocked: paused || soldOut });
+  // No photo yet: a painted tile in the section's colour, with the dish's initials stamped on it.
+  const tile = (
+    <span className="dish-tile" aria-hidden>
+      <Glyph name={tone.glyph} className="dish-tile-glyph" />
+      <span className="dish-tile-mark">{initials(item.name)}</span>
+    </span>
+  );
 
   return (
     <li
@@ -133,13 +155,14 @@ export const ItemRow = memo(function ItemRow({ item, vendorId, soldOut, paused, 
       tabIndex={0}
       aria-label={`${item.name}, ${formatPaise(item.pricePaise)}. Open for details`}
     >
-      {item.imageUrl ? (
-        <DishPhoto key={item.imageUrl} url={item.imageUrl} soldOut={soldOut} />
-      ) : (
-        <span className="dish-glyph" aria-hidden>
-          <Glyph name={tone.glyph} className="h-[38px] w-[38px]" />
-        </span>
-      )}
+      <span className="relative shrink-0">
+        {item.imageUrl ? <DishPhoto key={item.imageUrl} url={item.imageUrl} soldOut={soldOut} fallback={tile} /> : tile}
+        {inCart && (
+          <span className="dish-count" aria-hidden>
+            {qty}
+          </span>
+        )}
+      </span>
       <div className="min-w-0 flex-1">
         <div className="flex items-start gap-2">
           <VegDot veg={item.veg} size="sm" className="mt-[4px] shrink-0" />

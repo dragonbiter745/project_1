@@ -22,7 +22,8 @@
   --accent-ink: 176 26 89;
   --accent-tint: 255 228 238;
   --accent-line: 255 196 218;
-  --sun: 255 216 77;
+  --sun: 255 122 47;
+  --sun-ink: 74 20 5;
   --font-display: 'Baloo 2', 'Geist Variable', system-ui, sans-serif;
   --tn: #f5b800;
   --tn-t: #fff6d6;
@@ -72,9 +73,13 @@
 
 /* ── Shop band ───────────────────────────────────────────────────────────── */
 .shop-hero {
-  background: rgb(var(--sun));
-  color: #2a1b00;
+  /* Taamara's lotus orange, deepening toward the petal red at the edge; maroon type like its wordmark. */
+  background: linear-gradient(160deg, #ff8a3d 0%, #ff6a2b 70%, #f4511e 100%);
+  color: rgb(var(--sun-ink));
   overflow: hidden;
+}
+.hero-sub {
+  color: #5c1f0c;
 }
 .hero-pill {
   display: inline-flex;
@@ -84,6 +89,7 @@
   padding: 0 12px;
   border-radius: 999px;
   background: #fff;
+  color: rgb(var(--sun-ink));
   font-size: 14px;
   font-weight: 600;
   white-space: nowrap;
@@ -176,19 +182,67 @@
   border-color: var(--tn);
   background: color-mix(in srgb, var(--tn-t) 55%, #fff);
 }
-.dish-glyph {
+/* The tile a dish wears until the shop uploads a photo: its section colour, a soft dotted plate, the
+   painted glyph tilted, and the dish's initials stamped in the corner, so every row looks finished. */
+.dish-tile {
+  position: relative;
   display: grid;
   place-items: center;
-  width: 56px;
-  height: 56px;
-  flex: none;
-  border-radius: 16px;
-  background: var(--tn-t);
+  width: 68px;
+  height: 68px;
+  overflow: hidden;
+  border-radius: 18px;
   color: var(--tn);
+  background:
+    radial-gradient(circle at 30% 25%, rgb(255 255 255 / 0.9) 0 18%, transparent 19%),
+    radial-gradient(color-mix(in srgb, var(--tn) 22%, transparent) 1.2px, transparent 1.6px) 0 0 / 9px 9px,
+    linear-gradient(145deg, var(--tn-t), color-mix(in srgb, var(--tn) 26%, var(--tn-t)));
 }
-.dish-card.is-out .dish-glyph {
+.dish-tile-glyph {
+  width: 44px;
+  height: 44px;
+  transform: rotate(-8deg);
+  transition: transform 320ms var(--ease-out);
+}
+.dish-tile-mark {
+  position: absolute;
+  right: 5px;
+  bottom: 3px;
+  font-family: var(--font-display);
+  font-size: 13px;
+  font-weight: 800;
+  line-height: 1;
+  color: var(--tn-k);
+  opacity: 0.75;
+}
+.dish-card.is-in .dish-tile-glyph {
+  transform: rotate(6deg) scale(1.08);
+}
+@media (hover: hover) and (pointer: fine) {
+  .dish-card:hover .dish-tile-glyph {
+    transform: rotate(4deg) scale(1.06);
+  }
+}
+.dish-card.is-out .dish-tile {
   filter: grayscale(1);
   opacity: 0.6;
+}
+/* How many are in the cart, pinned to the tile or photo. */
+.dish-count {
+  position: absolute;
+  top: -6px;
+  right: -6px;
+  display: grid;
+  place-items: center;
+  min-width: 22px;
+  height: 22px;
+  padding: 0 6px;
+  border-radius: 999px;
+  background: var(--tn);
+  color: var(--tn-o);
+  font-size: 12px;
+  font-weight: 800;
+  box-shadow: 0 0 0 2px #fff;
 }
 .dish-add-btn,
 .dish-stepper {
@@ -234,8 +288,10 @@
 
 /* ── Dish sheet ──────────────────────────────────────────────────────────── */
 .dish-hero {
-  background: var(--tn-t);
   color: var(--tn);
+  background:
+    radial-gradient(color-mix(in srgb, var(--tn) 22%, transparent) 1.5px, transparent 2px) 0 0 / 14px 14px,
+    linear-gradient(145deg, var(--tn-t), color-mix(in srgb, var(--tn) 26%, var(--tn-t)));
 }
 .dish-note {
   border: 1.5px solid rgb(var(--line));
@@ -260,8 +316,8 @@
   box-shadow: 0 14px 30px -12px rgb(214 36 110 / 0.6);
 }
 .cart-count {
-  background: rgb(var(--sun));
-  color: #2a1b00;
+  background: #ff7a2f;
+  color: #fff;
 }
 .fly-dot {
   position: fixed;
