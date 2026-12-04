@@ -95,11 +95,9 @@ service cloud.firestore {
       allow read: if isOwner(resource.data.uid)
         || isMaster()
         || (isStaff() && resource.data.source == 'counter' && isVendor(resource.data.vendorId));
-      allow create: if isStaff()
-        && request.resource.data.source == 'counter'
-        && request.resource.data.createdBy == request.auth.uid
-        && (isMaster() || isVendor(request.resource.data.vendorId));
-      allow update, delete: if false;
+      // Counter orders are created by createCheckout (source: 'counter'), which re-prices them and checks the
+      // staff member's shop. A client-side create would let a kitchen login write any status or total.
+      allow write: if false;
     }
 
     match /subOrders/{subOrderId} {

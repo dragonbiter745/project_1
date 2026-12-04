@@ -64,7 +64,7 @@ describe('firestore.rules', () => {
     await assertFails(getDocs(query(collection(staff('v-sv'), 'subOrders'), where('vendorId', '==', 'v-rm'))));
   });
 
-  it('never lets a client write tickets, sessions or issues directly', async () => {
+  it('never lets a client write orders, tickets, sessions or issues', async () => {
     await assertFails(setDoc(doc(diner(), 'orders/o2'), { uid: 'alice' }));
     await assertFails(updateDoc(doc(diner(), 'subOrders/o1__v-rm'), { status: 'COLLECTED' }));
     await assertFails(updateDoc(doc(staff(), 'subOrders/o1__v-rm'), { status: 'COLLECTED' }));
@@ -73,38 +73,19 @@ describe('firestore.rules', () => {
     await assertFails(setDoc(doc(diner(), 'rateLimits/x'), { n: 0 }));
   });
 
-  it('allows authenticated staff to create orders with source "counter" only for their own shop', async () => {
-    await assertSucceeds(
+  it('never lets staff write orders directly, counter orders included (createCheckout makes them)', async () => {
+    await assertFails(
       setDoc(doc(staff('v-rm'), 'orders/counter-1'), {
         source: 'counter',
         vendorId: 'v-rm',
         createdBy: 'staff-v-rm',
         paymentMethod: 'cash',
+        status: 'PAID',
         totals: { totalPaise: 500 },
       })
     );
-    await assertFails(
-      setDoc(doc(staff('v-sv'), 'orders/counter-2'), {
-        source: 'counter',
-        vendorId: 'v-rm',
-        createdBy: 'staff-v-sv',
-        paymentMethod: 'cash',
-      })
-    );
-    await assertFails(
-      setDoc(doc(diner(), 'orders/counter-3'), {
-        source: 'counter',
-        vendorId: 'v-rm',
-        createdBy: 'alice',
-      })
-    );
-    await assertFails(
-      setDoc(doc(staff('v-rm'), 'orders/counter-4'), {
-        source: 'counter',
-        vendorId: 'v-rm',
-        createdBy: 'someone-else',
-      })
-    );
+    await assertFails(setDoc(doc(staff('v-sv'), 'orders/counter-2'), { source: 'counter', vendorId: 'v-rm', createdBy: 'staff-v-sv' }));
+    await assertFails(setDoc(doc(diner(), 'orders/counter-3'), { source: 'counter', vendorId: 'v-rm', createdBy: 'alice' }));
   });
 
   it('lets a kitchen toggle its own stock and pause, nothing more', async () => {
