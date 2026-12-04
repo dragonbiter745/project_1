@@ -95,14 +95,16 @@ export async function createCounterOrder(input: CreateCounterOrderInput): Promis
     const fn = httpsCallable<unknown, { orderId: string }>(getFunctionsClient(), 'createCheckout');
     const now = Date.now();
     const checkoutKey = `counter_${now}_${Math.random().toString(36).slice(2, 10)}`;
+    const name = input.customerName?.trim();
+    const phone = input.customerPhone?.trim();
     const res = await fn({
       sessionId: `counter_${input.vendorId}_${now}`,
       checkoutKey,
       items: input.items,
       source: 'counter',
       paymentMethod: input.paymentMethod,
-      customerName: input.customerName?.trim() || undefined,
-      customerPhone: input.customerPhone?.trim() || undefined,
+      ...(name ? { customerName: name } : {}),
+      ...(phone ? { customerPhone: phone } : {}),
     });
     return res.data;
   } catch (err) {

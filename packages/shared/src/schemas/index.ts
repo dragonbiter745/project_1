@@ -34,9 +34,9 @@ export const CreateCheckoutSchema = z.object({
   couponCode: z.string().trim().max(24).nullish(),
   // The diner confirmed they want the same cart again minutes after paying for it (see createCheckout).
   allowRepeat: z.boolean().optional(),
-  source: z.enum(['app', 'counter']).optional(),
-  paymentMethod: z.enum(['cash', 'upi_direct']).optional(),
-  customerName: z.string().trim().max(100).optional(),
+  source: z.enum(['app', 'counter']).nullish(),
+  paymentMethod: z.enum(['cash', 'upi_direct']).nullish(),
+  customerName: z.string().trim().max(100).nullish(),
 });
 
 export type CreateCheckoutInput = z.infer<typeof CreateCheckoutSchema>;
