@@ -84,13 +84,24 @@ export async function claimRefund(subOrderId: string): Promise<Claim> {
  * replayed notification can never move it back. A failure opens an issue for the manager and logs at
  * ERROR (an alert watches for it), so a failed refund is never silent.
  */
-export async function settleRefund(subOrderId: string, status: 'PENDING' | 'PROCESSED' | 'FAILED', gatewayRefundId?: string, failReason?: string): Promise<boolean> {
+/** Which refund attempt an answer is about. An answer for any other attempt changes nothing. */
+export interface RefundAttempt {
+  refundId?: string;
+  gatewayRefundId?: string;
+}
+
+export async function settleRefund(subOrderId: string, status: 'PENDING' | 'PROCESSED' | 'FAILED', gatewayRefundId?: string, failReason?: string, expect?: RefundAttempt): Promise<boolean> {
   const ref = db.collection('subOrders').doc(subOrderId);
   const now = Date.now();
   const changed = await retryContention(() => db.runTransaction(async (tx) => {
     const t = (await tx.get(ref)).data() as SubOrder | undefined;
     const r = t?.refund;
     if (!t || !r || r.status === 'PROCESSED' || r.status === 'NOT_REQUIRED' || r.status === 'REQUIRED') return null;
+    // A slow poll or a late answer for an earlier attempt must not overwrite the attempt that is live now:
+    // the manager would see FAILED while Razorpay is still paying, and a second retry would pay twice.
+    if (expect?.refundId && r.refundId !== expect.refundId) return null;
+    if (expect?.gatewayRefundId && r.gatewayRefundId !== expect.gatewayRefundId) return null;
+    if (gatewayRefundId && r.gatewayRefundId && r.gatewayRefundId !== gatewayRefundId) return null;
     const updates: Record<string, unknown> = { 'refund.updatedAt': now };
     if (gatewayRefundId) updates['refund.gatewayRefundId'] = gatewayRefundId;
     if (r.status !== status) updates['refund.status'] = status;
@@ -124,11 +135,11 @@ async function sendRefund(subOrderId: string, claim: Extract<Claim, { refund: Re
   if (!paymentId || !refund.refundId) return;
   try {
     const r = await createRefund(paymentId, refund.refundId, refund.amountPaise, `${claim.token} ${claim.ticketStatus.toLowerCase()}`);
-    await settleRefund(subOrderId, r.status === 'processed' ? 'PROCESSED' : r.status === 'failed' ? 'FAILED' : 'PENDING', r.id);
+    await settleRefund(subOrderId, r.status === 'processed' ? 'PROCESSED' : r.status === 'failed' ? 'FAILED' : 'PENDING', r.id, undefined, { refundId: refund.refundId });
   } catch (err) {
     const message = (err as Error).message;
     if (permanent(err)) {
-      await settleRefund(subOrderId, 'FAILED', undefined, message);
+      await settleRefund(subOrderId, 'FAILED', undefined, message, { refundId: refund.refundId });
       return;
     }
     // Stays PENDING with its refund id; the sweeper sends it again every minute until Razorpay answers.
@@ -178,7 +189,8 @@ export async function sweepRefunds(): Promise<{ sent: number; settled: number }>
       }
       const r = await getRefund(t.refund.gatewayRefundId);
       if (r.status === 'pending') return;
-      if (await settleRefund(doc.id, r.status === 'processed' ? 'PROCESSED' : 'FAILED', r.id)) settled++;
+      const attempt = { refundId: t.refund.refundId, gatewayRefundId: t.refund.gatewayRefundId };
+      if (await settleRefund(doc.id, r.status === 'processed' ? 'PROCESSED' : 'FAILED', r.id, undefined, attempt)) settled++;
     } catch (err) {
       logger.warn('Refund status check failed', { subOrderId: doc.id, err: (err as Error).message });
     }
@@ -191,23 +203,38 @@ export async function sweepRefunds(): Promise<{ sent: number; settled: number }>
  * processed instead, so a retry can never pay twice. A new attempt gets a new refund id, because Razorpay
  * answers a repeated id with the original (failed) refund.
  */
+type RefundWithHistory = Refund & { pastRefundIds?: string[]; pastGatewayRefundIds?: string[] };
+
 export async function retryRefund(subOrderId: string): Promise<'retried' | 'already-processed'> {
   const ref = db.collection('subOrders').doc(subOrderId);
   const current = (await ref.get()).data() as SubOrder | undefined;
-  if (!current?.refund || current.refund.status !== 'FAILED') throw new Error('not-failed');
-  if (current.refund.gatewayRefundId) {
-    const r = await getRefund(current.refund.gatewayRefundId).catch(() => null);
-    if (r?.status === 'processed') {
-      await ref.update({ 'refund.status': 'PROCESSED', 'refund.updatedAt': Date.now() });
+  const refund = current?.refund as RefundWithHistory | undefined;
+  if (!refund || refund.status !== 'FAILED') throw new Error('not-failed');
+  // Every earlier attempt Razorpay accepted is asked again, not just the latest: if any of them is paying or
+  // has paid, a new attempt would refund the diner twice. A failed lookup stops the retry (fail closed).
+  const gatewayIds = [...new Set([...(refund.pastGatewayRefundIds ?? []), ...(refund.gatewayRefundId ? [refund.gatewayRefundId] : [])])];
+  for (const id of gatewayIds) {
+    let r: Awaited<ReturnType<typeof getRefund>>;
+    try {
+      r = await getRefund(id);
+    } catch {
+      throw new Error('unverified');
+    }
+    if (r.status === 'processed') {
+      await ref.update({ 'refund.status': 'PROCESSED', 'refund.gatewayRefundId': id, 'refund.updatedAt': Date.now() });
       await db.collection('issues').doc(`refund_${subOrderId}`).set({ status: 'resolved', resolvedAt: Date.now() }, { merge: true });
       return 'already-processed';
     }
+    if (r.status === 'pending') throw new Error('still-pending');
   }
   await db.runTransaction(async (tx) => {
     const t = (await tx.get(ref)).data() as SubOrder | undefined;
     if (!t?.refund || t.refund.status !== 'FAILED') throw new Error('not-failed');
+    if (t.refund.gatewayRefundId !== refund.gatewayRefundId || t.refund.refundId !== refund.refundId) throw new Error('unverified');
     const attempt = (t.refund.attempt ?? 0) + 1;
     tx.update(ref, {
+      ...(t.refund.refundId ? { 'refund.pastRefundIds': FieldValue.arrayUnion(t.refund.refundId) } : {}),
+      ...(t.refund.gatewayRefundId ? { 'refund.pastGatewayRefundIds': FieldValue.arrayUnion(t.refund.gatewayRefundId) } : {}),
       'refund.status': 'PENDING',
       'refund.refundId': refundIdFor(subOrderId, attempt),
       'refund.attempt': attempt,

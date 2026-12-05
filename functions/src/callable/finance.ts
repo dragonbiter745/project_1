@@ -447,6 +447,8 @@ export const financeAction = onCall({ region: REGION, secrets: RAZORPAY_SECRETS,
       outcome = await retryRefund(input.subOrderId);
     } catch (err) {
       if ((err as Error).message === 'not-failed') throw new HttpsError('failed-precondition', 'Only a failed refund can be sent again.');
+      if ((err as Error).message === 'still-pending') throw new HttpsError('failed-precondition', 'An earlier refund for this ticket is still being processed by Razorpay. Wait for it before retrying.');
+      if ((err as Error).message === 'unverified') throw new HttpsError('unavailable', 'Could not confirm earlier refund attempts with Razorpay. Try again in a minute.');
       throw err;
     }
     await audit({ action: 'RETRY_REFUND', subOrderId: input.subOrderId, outcome });

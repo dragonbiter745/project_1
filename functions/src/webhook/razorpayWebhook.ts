@@ -70,7 +70,7 @@ export const razorpayWebhook = onRequest({ region: REGION, secrets: RAZORPAY_SEC
       const doc = ticket.docs[0];
       // settleRefund never moves a PROCESSED refund back, and a failure opens an issue for the manager.
       const status = event.event === 'refund.processed' ? 'PROCESSED' : 'FAILED';
-      if (doc) await settleRefund(doc.id, status, refund.id || undefined);
+      if (doc) await settleRefund(doc.id, status, refund.id || undefined, undefined, { refundId: refund.receipt });
       // Not a ticket's refund: it may be the full refund of a payment that arrived after its order closed.
       else await settleLateRefundByReceipt(refund.receipt, status, refund.id || undefined);
       res.status(200).json({ ok: true });
