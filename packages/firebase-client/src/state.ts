@@ -17,6 +17,8 @@ export interface FoodCourtDataState {
   vendorCounters: Record<string, number>;
   /** A signed-in diner's messages from the court. */
   inbox: Record<string, InboxMessage>;
+  /** Per shop, how much each dish is ordered (catalogue status); the menu lists the highest first. */
+  popular?: Record<string, Record<string, number>>;
 }
 
 export const DEFAULT_CONFIG: GlobalConfig = {

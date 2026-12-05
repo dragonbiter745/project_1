@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from 'react';
+import { useEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
 import { flushSync } from 'react-dom';
 import { Store, UserRound, UtensilsCrossed } from 'lucide-react';
 import { formatDailyCustomerNo, placeName } from '@foodcourt/shared';
@@ -13,16 +13,17 @@ import { SearchOverlay } from '../search/SearchOverlay';
 import { LANDING_URL } from '../session/orderMode';
 import type { TableSession } from '../session/useTableSession';
 import { useUi } from '../ui/uiStore';
-import { CategoryRail } from './CategoryRail';
 import { ItemRow } from './ItemRow';
 import { ShopSwitcher } from './ShopSwitcher';
 import { ShopHero } from './ShopHero';
 import { Glyph, tonesFor, toneStyle } from './tones';
-import { mealRank, orderForMeal, useMealtime } from './mealtime';
-import { MENU_END_ID, sectionDomId, useScrollSpy } from './useScrollSpy';
-import { BrandMark, Button, Skeleton } from '@foodcourt/ui';
+import { MealBar } from './MealBar';
+import { MEALS, byPopularity, sectionsForMeal, type Meal } from './meals';
+import { BrandMark, Button, Skeleton, VegDot } from '@foodcourt/ui';
 
 const NONE_UNAVAILABLE: Record<string, boolean> = {};
+/** The rail's underline before a meal is picked: Qrave orange. */
+const RAIL_DEFAULT = { '--tn': '#ff7a2f' } as CSSProperties;
 let entrancePlayed = false;
 
 interface MenuScreenProps {
@@ -37,9 +38,9 @@ export function MenuScreen({ session, web }: MenuScreenProps) {
   const [vendorId, setVendorId] = useState(() => vendors[0]?.id ?? '');
   const [vegOnly, setVegOnly] = useState(false);
   const [searchOpen, setSearchOpen] = useState(false);
+  const [mealKey, setMealKey] = useState<Meal['key'] | null>(null);
   const [playEntrance] = useState(() => !entrancePlayed);
   const identityRef = useRef<HTMLDivElement>(null);
-  const headerRef = useRef<HTMLElement>(null);
   const searchInputRef = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
@@ -64,54 +65,53 @@ export function MenuScreen({ session, web }: MenuScreenProps) {
     if (vendors.length > 0 && !vendors.some((v) => v.id === vendorId)) setVendorId(vendors[0]!.id);
   }, [vendors, vendorId]);
 
-  // Section jumps land just below the sticky header, whatever height it renders at.
-  useLayoutEffect(() => {
-    const header = headerRef.current;
-    if (!header) return;
-    const apply = () =>
-      document.documentElement.style.setProperty('--sticky-h', `${header.getBoundingClientRect().height}px`);
-    apply();
-    const observer = new ResizeObserver(apply);
-    observer.observe(header);
-    return () => observer.disconnect();
-  }, []);
-
   const vendor = vendors.find((v) => v.id === vendorId);
   const menu = useLocal((s) => s.menus[vendorId]);
   const unavailable = useLocal((s) => s.availability[vendorId]?.unavailable ?? NONE_UNAVAILABLE, jsonEqual);
   const paused = vendor ? !vendor.acceptingOrders : false;
   const maintenance = useLocal((s) => s.config.flags.maintenance);
 
-  const meal = useMealtime();
-  // What fits the time of day comes first: breakfast in the morning, rice at lunch, snacks in the evening.
+  const popular = useLocal((s) => s.popular?.[vendorId], jsonEqual);
   const sections = useMemo(
     () =>
       menu
-        ? orderForMeal(
-            menu.categories
-              .map((cat) => ({ ...cat, items: vegOnly ? cat.items.filter((i) => i.veg) : cat.items }))
-              .filter((cat) => cat.items.length > 0),
-            meal
-          )
+        ? menu.categories
+            .map((cat) => ({ ...cat, items: vegOnly ? cat.items.filter((i) => i.veg) : cat.items }))
+            .filter((cat) => cat.items.length > 0)
         : [],
-    [menu, vegOnly, meal]
+    [menu, vegOnly]
   );
-  const sectionIds = useMemo(() => sections.map((s) => s.id), [sections]);
-  const { active, jumpTo } = useScrollSpy(sectionIds);
   // Colours come from the full menu so a section keeps its colour when the Veg filter hides others.
   const toneById = useMemo(() => {
     const cats = menu?.categories ?? [];
     const list = tonesFor(cats.map((c) => cleanLabel(c.name)));
     return new Map(cats.map((c, i) => [c.id, list[i]!]));
   }, [menu]);
-  const activeTone = toneById.get(active) ?? toneById.values().next().value;
+  const meal = MEALS.find((m) => m.key === mealKey);
+  // No box picked: every dish, most ordered first. A box picked: that meal's sections, each most ordered first.
+  const ranked = useMemo(
+    () => byPopularity(sections.flatMap((cat) => cat.items.map((item) => ({ id: item.id, item, cat }))), popular),
+    [sections, popular]
+  );
+  const mealSections = useMemo(
+    () => (meal ? sectionsForMeal(sections, meal).map((cat) => ({ ...cat, items: byPopularity(cat.items, popular) })) : []),
+    [sections, meal, popular]
+  );
+
+  /** Keep the boxes pinned if they already are, so the list starts right under them. */
+  const toListTop = () => {
+    const pinnedAt = identityRef.current?.offsetHeight ?? 0;
+    if (window.scrollY > pinnedAt) window.scrollTo({ top: pinnedAt, behavior: 'instant' });
+  };
+  const pickMeal = (key: Meal['key'] | null) => {
+    setMealKey(key);
+    toListTop();
+  };
 
   const switchVendor = (id: string) => {
     if (id === vendorId) return;
     setVendorId(id);
-    // Keep the header pinned if it already is; otherwise leave the page where it is.
-    const pinnedAt = identityRef.current?.offsetHeight ?? 0;
-    if (window.scrollY > pinnedAt) window.scrollTo({ top: pinnedAt, behavior: 'instant' });
+    toListTop();
   };
 
   const openSearch = () => {
@@ -123,30 +123,19 @@ export function MenuScreen({ session, web }: MenuScreenProps) {
     <>
       {/* Everything above the sticky header is measured as one block for the pin-on-switch logic. */}
       <div ref={identityRef}>
-        <ShopHero vendor={vendor} menu={menu} meal={meal} sections={sections} top={<IdentityRow session={session} web={web} />} />
+        <ShopHero vendor={vendor} menu={menu} top={<IdentityRow session={session} web={web} />} />
       </div>
 
       <header
-        ref={headerRef}
         className="menu-rail sticky top-0 z-header bg-white/95 pt-2 backdrop-blur-xl backdrop-saturate-150"
-        style={activeTone ? toneStyle(activeTone) : undefined}
+        style={meal ? toneStyle(meal.tone) : RAIL_DEFAULT}
       >
         {vendors.length > 1 && (
           <div className="mx-auto max-w-5xl px-4 pb-3">
             <ShopSwitcher vendors={vendors} activeId={vendorId} onChange={switchVendor} />
           </div>
         )}
-        {menu && (
-          <CategoryRail
-            categories={sections}
-            tones={toneById}
-            activeId={active}
-            onSelect={jumpTo}
-            vegOnly={vegOnly}
-            onVegToggle={() => setVegOnly((v) => !v)}
-            onSearch={openSearch}
-          />
-        )}
+        <MealBar selected={mealKey} onSelect={pickMeal} onSearch={openSearch} />
       </header>
 
       <main className="mx-auto max-w-5xl px-4 pb-44">
@@ -170,6 +159,27 @@ export function MenuScreen({ session, web }: MenuScreenProps) {
           </div>
         )}
 
+        {menu && (
+          <div className="mt-5 flex items-end justify-between gap-3">
+            <div className="min-w-0">
+              <h2 className="font-display text-[26px] font-extrabold leading-none text-ink">{meal ? meal.label : 'Most ordered'}</h2>
+              <p className="mt-1 text-sm text-ink-3">{meal ? 'Most ordered first in each section' : 'What students order most, first'}</p>
+            </div>
+            <button
+              type="button"
+              aria-pressed={vegOnly}
+              onClick={() => setVegOnly((v) => !v)}
+              className={cx(
+                'pressable inline-flex h-9 shrink-0 items-center gap-1.5 rounded-full px-3.5 text-sm font-semibold ring-1 ring-inset',
+                vegOnly ? 'bg-ready-tint text-veg ring-veg/40' : 'bg-surface text-ink-2 ring-line'
+              )}
+            >
+              <VegDot veg size="sm" />
+              Veg only
+            </button>
+          </div>
+        )}
+
         {!menu ? (
           <MenuSkeleton />
         ) : sections.length === 0 ? (
@@ -183,26 +193,42 @@ export function MenuScreen({ session, web }: MenuScreenProps) {
               Show all dishes
             </Button>
           </div>
+        ) : !meal ? (
+          <ul className={cx('mt-3 grid grid-cols-1 gap-2.5 md:grid-cols-2', playEntrance && 'enter-up')}>
+            {ranked.map(({ item, cat }) => (
+              <ItemRow
+                key={item.id}
+                item={item}
+                vendorId={vendorId}
+                soldOut={Boolean(unavailable[item.id])}
+                paused={paused}
+                tone={toneById.get(cat.id)!}
+                section={cleanLabel(cat.name)}
+              />
+            ))}
+          </ul>
+        ) : mealSections.length === 0 ? (
+          <div className="px-6 py-16 text-center">
+            <p className="text-base font-semibold text-ink">
+              No {meal.label.toLowerCase()} dishes at {vendor?.name}
+            </p>
+            <Button variant="outline" className="mt-5" onClick={() => pickMeal(null)}>
+              Show all dishes
+            </Button>
+          </div>
         ) : (
-          sections.map((cat, index) => {
+          mealSections.map((cat) => {
             const tone = toneById.get(cat.id)!;
             const label = cleanLabel(cat.name);
             return (
-              <section
-                key={cat.id}
-                id={sectionDomId(cat.id)}
-                aria-labelledby={`cat-${cat.id}`}
-                className={cx('scroll-mt-[calc(var(--sticky-h)+4px)] pt-7', playEntrance && index < 4 && 'enter-up')}
-                style={{ '--i': index, ...toneStyle(tone) } as CSSProperties}
-              >
+              <section key={cat.id} aria-labelledby={`cat-${cat.id}`} className="pt-6" style={toneStyle(tone)}>
                 <div className="section-head">
                   <div className="min-w-0">
-                    <h2 id={`cat-${cat.id}`} className="font-display text-[clamp(26px,6vw,34px)] font-extrabold leading-none">
+                    <h3 id={`cat-${cat.id}`} className="font-display text-[clamp(24px,5.5vw,30px)] font-extrabold leading-none">
                       {label}
-                    </h2>
-                    <p className="mt-1 flex flex-wrap items-center gap-2 text-sm font-semibold tabular-nums">
+                    </h3>
+                    <p className="mt-1 text-sm font-semibold tabular-nums">
                       {cat.items.length} {cat.items.length === 1 ? 'dish' : 'dishes'}
-                      {mealRank(meal, cat.name) >= 0 && <span className="meal-tag">{meal.label}</span>}
                     </p>
                   </div>
                   <Glyph name={tone.glyph} className="section-glyph" />
@@ -224,7 +250,6 @@ export function MenuScreen({ session, web }: MenuScreenProps) {
             );
           })
         )}
-        <div id={MENU_END_ID} aria-hidden className="h-px" />
         <LegalLinks className="mt-10" />
       </main>
 

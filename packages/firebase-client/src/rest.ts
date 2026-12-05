@@ -152,6 +152,7 @@ async function loadCatalogViaFunction(store: LiveStore): Promise<void> {
       draft.availability[v.id] = { updatedAt: 0, ...(stock ?? {}), vendorId: v.id, unavailable: stock?.unavailable ?? {} } as import('@foodcourt/shared').VendorAvailability;
     }
     if (status.config) draft.config = { ...draft.config, ...status.config, flags: { ...draft.config.flags, ...(status.config.flags ?? {}) } };
+    draft.popular = status.popular ?? {};
   });
   store.markLoaded('catalog');
 }
@@ -176,6 +177,7 @@ export async function loadCatalog(store: LiveStore = liveStore): Promise<void> {
       draft.availability[v.id] = { updatedAt: 0, ...(stock ?? {}), vendorId: v.id, unavailable: stock?.unavailable ?? {} } as VendorAvailability;
     }
     if (status.config) draft.config = { ...draft.config, ...status.config, flags: { ...draft.config.flags, ...(status.config.flags ?? {}) } };
+    draft.popular = status.popular ?? {};
   });
   store.markLoaded('catalog');
 }

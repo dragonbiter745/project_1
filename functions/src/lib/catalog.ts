@@ -56,10 +56,11 @@ export async function buildData(): Promise<CatalogData> {
 }
 
 export async function buildStatus(v: string): Promise<CatalogStatus> {
-  const [vendors, availability, config] = await Promise.all([
+  const [vendors, availability, config, popularity] = await Promise.all([
     db.collection('vendors').where('status', '==', 'active').get(),
     db.collection('availability').get(),
     db.collection('config').doc('global').get(),
+    db.collection('popularity').get(),
   ]);
   return {
     v,
@@ -67,6 +68,7 @@ export async function buildStatus(v: string): Promise<CatalogStatus> {
     vendors: Object.fromEntries(vendors.docs.map((d) => [d.id, volatileVendor(d.data())])),
     availability: Object.fromEntries(availability.docs.map((d) => [d.id, availabilityOf(d.id, d.data())])),
     config: (config.data() as GlobalConfig | undefined) ?? null,
+    popular: Object.fromEntries(popularity.docs.map((d) => [d.id, scoresOf(d.data())])),
   };
 }
 
@@ -87,6 +89,21 @@ export const availabilityOf = (id: string, data: Fields) => {
   }
   return { vendorId: id, unavailable, updatedAt: typeof data.updatedAt === 'number' ? data.updatedAt : 0 };
 };
+
+/**
+ * popularity/{vendorId} holds `counts` (portions ordered, kept by triggers/popularity.ts) and `seed` (a
+ * starting score for the dishes students usually order, set by hand). A dish's score is the two added up.
+ */
+export function scoresOf(data: Fields): Record<string, number> {
+  const out: Record<string, number> = {};
+  for (const part of [data.seed, data.counts]) {
+    if (!part || typeof part !== 'object') continue;
+    for (const [id, n] of Object.entries(part as Fields)) {
+      if (ITEM_ID.test(id) && typeof n === 'number' && Number.isFinite(n) && n > 0) out[id] = (out[id] ?? 0) + n;
+    }
+  }
+  return out;
+}
 
 /** Writes both documents from scratch. Used the first time and whenever the status document is missing. */
 export async function rebuildAll(): Promise<CatalogData> {

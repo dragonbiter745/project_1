@@ -81,22 +81,6 @@
 .hero-sub {
   color: rgb(var(--ink-2));
 }
-.hero-sub strong {
-  color: #c2410c;
-}
-.hero-pill {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  height: 28px;
-  padding: 0 10px;
-  border-radius: 999px;
-  background: #fff;
-  color: rgb(var(--sun-ink));
-  font-size: 13px;
-  font-weight: 600;
-  white-space: nowrap;
-}
 .live-dot {
   width: 8px;
   height: 8px;
@@ -117,25 +101,10 @@
   }
 }
 
-/* The chip strip scrolls only sideways and fades at its right edge to say there is more. */
-.rail-strip {
-  mask-image: linear-gradient(to right, #000 calc(100% - 28px), transparent);
-}
 /* Nothing on the page may push it wider than the phone. */
 html,
 body {
   overflow-x: clip;
-}
-.meal-tag {
-  display: inline-flex;
-  align-items: center;
-  height: 22px;
-  padding: 0 8px;
-  border-radius: 999px;
-  background: #ff7a2f;
-  color: #fff;
-  font-size: 12px;
-  font-weight: 700;
 }
 
 /* ── Rail: its underline and search button take the colour of the section you are reading ── */
@@ -143,19 +112,30 @@ body {
   border-bottom: 3px solid var(--tn);
   transition: border-color 300ms ease;
 }
-.rail-search {
+/* The four meal boxes: tinted in their own colour, filled when picked. */
+.meal-box {
+  border-radius: 16px;
   background: var(--tn-t);
   color: var(--tn-k);
-  transition: background-color 300ms ease, color 300ms ease, transform 140ms var(--ease-out);
+  box-shadow: inset 0 0 0 1.5px color-mix(in srgb, var(--tn) 35%, transparent);
+  transition: background-color 200ms ease, color 200ms ease, box-shadow 200ms ease, transform 140ms var(--ease-out);
 }
-.tone-chip {
-  background: color-mix(in srgb, var(--tn) 12%, #fff);
-  color: var(--tn-k);
-  transition: background-color 220ms ease, color 220ms ease, transform 140ms var(--ease-out);
+.meal-box svg {
+  color: var(--tn);
+  transition: color 200ms ease;
 }
-.tone-chip.is-active {
+.meal-box.is-on {
   background: var(--tn);
   color: var(--tn-o);
+  box-shadow: 0 6px 14px -8px var(--tn);
+}
+.meal-box.is-on svg {
+  color: var(--tn-o);
+}
+.meal-search {
+  background: #fff;
+  color: rgb(var(--ink));
+  box-shadow: inset 0 0 0 1.5px #e2d9ce;
 }
 
 /* ── Sections and dish cards ─────────────────────────────────────────────── */
@@ -368,8 +348,7 @@ body {
   .dish-stepper,
   .dish-card,
   .menu-rail,
-  .tone-chip,
-  .rail-search {
+  .meal-box {
     transition-duration: 1ms;
   }
 }

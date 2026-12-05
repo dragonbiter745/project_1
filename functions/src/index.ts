@@ -15,6 +15,7 @@ export { customerInsights } from './callable/customers';
 export { couponAdmin, dinerCoupons } from './callable/coupons';
 export { campaignAction, campaignSweeper, pushAction } from './callable/messages';
 export { onTicketNotify } from './triggers/notify';
+export { onPopularityChanged, onTicketCounted } from './triggers/popularity';
 export { razorpayWebhook } from './webhook/razorpayWebhook';
 export { verifyPayment } from './callable/verifyPayment';
 export { nightlyClose, sweeper } from './scheduled/sweeper';

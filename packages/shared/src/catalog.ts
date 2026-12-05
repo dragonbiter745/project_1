@@ -21,4 +21,10 @@ export interface CatalogStatus {
   vendors: Record<string, { acceptingOrders?: boolean; pausedUntil?: number | null }>;
   availability: Record<string, { vendorId: string; unavailable: Record<string, boolean>; updatedAt?: number }>;
   config: GlobalConfig | null;
+  /**
+   * How much each dish is ordered, per shop: dishes ordered so far plus a small starting score for the
+   * usual favourites, so a new shop's list is not in random order (see functions/src/triggers/popularity.ts).
+   * The diner's menu lists the highest first.
+   */
+  popular?: Record<string, Record<string, number>>;
 }
