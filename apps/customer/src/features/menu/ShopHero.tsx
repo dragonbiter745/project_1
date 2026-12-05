@@ -30,30 +30,33 @@ function mealLine(meal: Mealtime, sections: Array<{ name: string }>): string {
   return `${names.join(' and ')} up first`;
 }
 
-/** The shop's band, kept short so the dishes start on the first screen. */
-export function ShopHero({ vendor, menu, meal, sections, top }: ShopHeroProps) {
+/** The shop's name and whether it is open, on the same row as the account button. */
+export function ShopTitle({ vendor }: { vendor: Vendor | undefined }) {
   const open = vendor ? vendor.acceptingOrders && isOpenAt(vendor.hours) : false;
-  const allVeg = Boolean(menu?.categories.length) && (menu?.categories ?? []).every((c) => c.items.every((i) => i.veg));
+  return (
+    <div className="flex min-w-0 items-center gap-2">
+      <h1 className="min-w-0 truncate font-display text-[24px] font-extrabold leading-none">{vendor?.name ?? ' '}</h1>
+      {vendor && (
+        <span className="hero-pill shrink-0">
+          <i className={open ? 'live-dot' : 'live-dot is-off'} aria-hidden />
+          {open ? `Till ${clock(vendor.hours.close)}` : vendor.acceptingOrders ? `Opens ${clock(vendor.hours.open)}` : 'Closed'}
+        </span>
+      )}
+    </div>
+  );
+}
 
+/** The shop's band: one row with the name and account, one short line on what is up first. */
+export function ShopHero({ vendor, menu, meal, sections, top }: ShopHeroProps) {
+  const allVeg = Boolean(menu?.categories.length) && (menu?.categories ?? []).every((c) => c.items.every((i) => i.veg));
   return (
     <div className="shop-hero">
       {top}
-      <div className="mx-auto max-w-5xl px-4 pb-3">
-        <div className="flex items-center gap-2.5">
-          <h1 className="min-w-0 truncate font-display text-[28px] font-extrabold leading-none">{vendor?.name ?? ' '}</h1>
-          {vendor && (
-            <span className="hero-pill shrink-0">
-              <i className={open ? 'live-dot' : 'live-dot is-off'} aria-hidden />
-              {open ? `Open till ${clock(vendor.hours.close)}` : vendor.acceptingOrders ? `Opens ${clock(vendor.hours.open)}` : 'Not taking orders'}
-            </span>
-          )}
-        </div>
-        <p className="hero-sub mt-1 truncate text-sm">
-          <strong className="font-bold">{meal.label}</strong> · {mealLine(meal, sections)}
-          {vendor && ` · ~${vendor.defaultPrepMin} min`}
-          {allVeg && ' · 100% veg'}
-        </p>
-      </div>
+      <p className="hero-sub mx-auto max-w-5xl truncate px-4 pb-2.5 text-[13px]">
+        <strong className="font-bold">{meal.label}</strong> · {mealLine(meal, sections)}
+        {vendor && ` · ~${vendor.defaultPrepMin} min`}
+        {allVeg && ' · 100% veg'}
+      </p>
     </div>
   );
 }
