@@ -24,7 +24,7 @@ const clock = (hhmm: string): string => {
 function mealLine(meal: Mealtime, sections: Array<{ name: string }>): string {
   const names = sections
     .filter((s) => mealRank(meal, s.name) >= 0)
-    .slice(0, 2)
+    .slice(0, 1)
     .map((s) => cleanLabel(s.name).toLowerCase());
   if (names.length === 0) return 'order here, collect at the counter';
   return `${names.join(' and ')} up first`;
@@ -38,21 +38,21 @@ export function ShopHero({ vendor, menu, meal, sections, top }: ShopHeroProps) {
   return (
     <div className="shop-hero">
       {top}
-      <div className="mx-auto max-w-5xl px-4 pb-4">
-        <h1 className="font-display text-[clamp(30px,8vw,44px)] font-extrabold leading-none [overflow-wrap:anywhere]">{vendor?.name ?? ' '}</h1>
-        <p className="hero-sub mt-1 truncate text-sm">
-          <strong className="font-bold">{meal.label}</strong> · {mealLine(meal, sections)}
-        </p>
-        {vendor && (
-          <div className="mt-2.5 flex flex-wrap gap-1.5">
-            <span className="hero-pill">
+      <div className="mx-auto max-w-5xl px-4 pb-3">
+        <div className="flex items-center gap-2.5">
+          <h1 className="min-w-0 truncate font-display text-[28px] font-extrabold leading-none">{vendor?.name ?? ' '}</h1>
+          {vendor && (
+            <span className="hero-pill shrink-0">
               <i className={open ? 'live-dot' : 'live-dot is-off'} aria-hidden />
               {open ? `Open till ${clock(vendor.hours.close)}` : vendor.acceptingOrders ? `Opens ${clock(vendor.hours.open)}` : 'Not taking orders'}
             </span>
-            <span className="hero-pill">~{vendor.defaultPrepMin} min</span>
-            {allVeg && <span className="hero-pill">100% veg</span>}
-          </div>
-        )}
+          )}
+        </div>
+        <p className="hero-sub mt-1 truncate text-sm">
+          <strong className="font-bold">{meal.label}</strong> · {mealLine(meal, sections)}
+          {vendor && ` · ~${vendor.defaultPrepMin} min`}
+          {allVeg && ' · 100% veg'}
+        </p>
       </div>
     </div>
   );

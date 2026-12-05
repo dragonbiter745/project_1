@@ -128,7 +128,7 @@ export function MenuScreen({ session, web }: MenuScreenProps) {
 
       <header
         ref={headerRef}
-        className="menu-rail sticky top-0 z-header bg-white/95 pt-2.5 backdrop-blur-xl backdrop-saturate-150"
+        className="menu-rail sticky top-0 z-header bg-white/95 pt-2 backdrop-blur-xl backdrop-saturate-150"
         style={activeTone ? toneStyle(activeTone) : undefined}
       >
         {vendors.length > 1 && (
@@ -253,12 +253,12 @@ function IdentityRow({ session, web }: IdentityRowProps) {
   const name = (member ? profile?.name || user?.name : null) ?? session?.displayName ?? 'Guest';
   const unread = useLocal((s) => Object.values(s.inbox).filter((m) => m.uid === user?.uid && !m.readAt).length);
   return (
-    <div className="mx-auto flex h-14 max-w-5xl items-center justify-between gap-3 pl-4 pr-2 pt-1">
+    <div className="mx-auto flex h-12 max-w-5xl items-center justify-between gap-3 pl-4 pr-2 pt-1">
       {web ? (
         <div className="min-w-0">
           <a href={LANDING_URL} className="block" aria-label="Qrave, home">
             {/* This app is light-only (color-scheme: light), so it always uses the dark-ink wordmark. */}
-            <img src="/qrave-wordmark.png" alt="Qrave" width="420" height="149" className="block h-8 w-auto select-none" draggable={false} />
+            <img src="/qrave-wordmark.png" alt="Qrave" width="420" height="149" className="block h-7 w-auto select-none" draggable={false} />
           </a>
           
         </div>

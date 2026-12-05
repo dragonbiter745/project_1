@@ -32,13 +32,13 @@ export function CategoryRail({ categories, tones, activeId, onSelect, vegOnly, o
   }, [activeId]);
 
   return (
-    <div className="mx-auto flex max-w-5xl items-center gap-2 pb-2.5 pl-4">
+    <div className="mx-auto flex max-w-5xl items-center gap-2 pb-2 pl-4">
       {/* Search sits outside the scrolling strip, so it never slides away or drags the page sideways. */}
       <button
         type="button"
         onClick={onSearch}
         aria-label="Search all shops"
-        className={cx(chipBase, 'rail-search grid h-10 w-10 place-items-center px-0')}
+        className={cx(chipBase, 'rail-search grid h-9 w-9 place-items-center px-0')}
       >
         <Search className="h-4 w-4" strokeWidth={2} />
       </button>
@@ -72,7 +72,7 @@ export function CategoryRail({ categories, tones, activeId, onSelect, vegOnly, o
             data-cat={cat.id}
             aria-current={active ? 'true' : undefined}
             onClick={() => onSelect(cat.id)}
-            className={cx(chipBase, 'tone-chip h-10 font-semibold', active && 'is-active')}
+            className={cx(chipBase, 'tone-chip font-semibold', active && 'is-active')}
           >
             {cleanLabel(cat.name)}
           </button>
