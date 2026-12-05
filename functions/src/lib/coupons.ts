@@ -8,7 +8,14 @@ import { db } from '../db';
 
 export const couponRef = (code: string) => db.collection('coupons').doc(code);
 const useRef = (code: string, uid: string) => db.collection('couponUses').doc(`${code}_${uid}`);
-const holdRef = (code: string, uid: string) => db.collection('couponHolds').doc(`${code}_${uid}`);
+export const holdRef = (code: string, uid: string) => db.collection('couponHolds').doc(`${code}_${uid}`);
+
+/**
+ * A coupon stays held past the payment window: the order is still payable until the sweeper expires it
+ * (window + 5 minutes, later if Razorpay is slow to answer). A coupon order paid after this grace is treated as
+ * late and refunded (lib/orders.ts), so the coupon can never be used by two orders at once.
+ */
+export const COUPON_HOLD_GRACE_MS = 10 * 60_000;
 
 export interface DinerContext {
   member: boolean;
@@ -70,9 +77,9 @@ export async function holdCoupon(code: string, uid: string, orderId: string, exp
     if (coupon && coupon.totalLimit != null) {
       const pending = Object.fromEntries(Object.entries(coupon.pending ?? {}).filter(([id, until]) => until > now && id !== orderId));
       if ((coupon.usedCount ?? 0) + Object.keys(pending).length >= coupon.totalLimit) throw new HttpsError('failed-precondition', 'This coupon has been fully used.');
-      tx.update(couponRef(code), { pending: { ...pending, [orderId]: expiresAt } });
+      tx.update(couponRef(code), { pending: { ...pending, [orderId]: expiresAt + COUPON_HOLD_GRACE_MS } });
     }
-    tx.set(ref, { orderId, expiresAt, code, uid });
+    tx.set(ref, { orderId, expiresAt: expiresAt + COUPON_HOLD_GRACE_MS, code, uid });
   });
 }
 
@@ -83,13 +90,14 @@ export async function releaseHold(code: string, uid: string, orderId?: string): 
 }
 
 /** Counts a coupon use when its order is paid. Writes only, so it fits after the payment transaction's reads. */
-export function writeCouponUse(tx: Transaction, order: Pick<Order, 'uid' | 'coupon'>, now: number, orderId?: string): void {
+export function writeCouponUse(tx: Transaction, order: Pick<Order, 'uid' | 'coupon'>, now: number, orderId?: string, holdOwner?: string | null): void {
   const c = order.coupon;
   if (!c || !order.uid) return;
   // The reservation made at checkout turns into a use.
   tx.set(couponRef(c.code), { usedCount: FieldValue.increment(1), discountGivenPaise: FieldValue.increment(c.discountPaise), lastUsedAt: now, ...(orderId ? { pending: { [orderId]: FieldValue.delete() } } : {}) }, { merge: true });
   tx.set(useRef(c.code, order.uid), { code: c.code, uid: order.uid, count: FieldValue.increment(1), lastUsedAt: now }, { merge: true });
-  tx.delete(holdRef(c.code, order.uid));
+  // Only this order's own hold is freed: another open payment holding the coupon keeps it.
+  if (holdOwner === undefined || holdOwner === orderId) tx.delete(holdRef(c.code, order.uid));
 }
 
 /** Every shop's part of a paid order failed and was refunded: the diner gets their coupon use back, once. */

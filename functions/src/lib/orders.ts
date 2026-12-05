@@ -1,7 +1,7 @@
 import { FieldValue, Timestamp, type DocumentReference, type DocumentSnapshot, type Transaction } from 'firebase-admin/firestore';
 import { REFUNDABLE_STATUSES, commissionFor, deriveParentOrderStatus, formatVendorToken, type Order, type SubOrder, type Vendor } from '@foodcourt/shared';
 import { db } from '../db';
-import { releaseCouponUse, writeCouponUse } from './coupons';
+import { COUPON_HOLD_GRACE_MS, holdRef as couponHoldRef, releaseCouponUse, writeCouponUse } from './coupons';
 import { writeCustomerOrder } from './customers';
 
 /** One ticket per shop per order; the id is deterministic so retries never duplicate tickets. */
@@ -121,6 +121,9 @@ export async function retryContention<T>(fn: () => Promise<T>, attempts = 8): Pr
 
 const DONE = new Set(['PAID', 'COMPLETED', 'PARTIALLY_REFUNDED', 'REFUNDED']);
 
+/** A coupon order paid after its coupon hold ran out: another order may hold the coupon now, so it is refunded. */
+const couponLapsed = (order: Pick<Order, 'coupon' | 'expiresAt'>) => Boolean(order.coupon) && typeof order.expiresAt === 'number' && Date.now() > order.expiresAt + COUPON_HOLD_GRACE_MS;
+
 /**
  * Only an online order that createCheckout opened can be paid, settled or refunded through the gateway.
  * Counter orders took no online money. Checked by every path that moves money, so no orders document
@@ -181,6 +184,7 @@ export async function materializePaidOrder(orderId: string, payment: { amountPai
   if (!isOnlineOrder(first)) return 'missing';
   if (DONE.has(first.status)) return 'already';
   if (first.status !== 'PENDING_PAYMENT') return 'late';
+  if (couponLapsed(first)) return 'late';
   if (payment.amountPaise !== first.totals.totalPaise) return 'amount-mismatch';
   const tokens = await reserveTokens(orderId, first);
   return retryContention(() => db.runTransaction(async (tx): Promise<Materialized> => {
@@ -190,8 +194,10 @@ export async function materializePaidOrder(orderId: string, payment: { amountPai
     if (!isOnlineOrder(order)) return 'missing';
     if (DONE.has(order.status)) return 'already';
     if (order.status !== 'PENDING_PAYMENT') return 'late';
+    if (couponLapsed(order)) return 'late';
     if (payment.amountPaise !== order.totals.totalPaise) return 'amount-mismatch';
     const reads = await readForTickets(tx, orderId, order, { counters: false });
+    const holdOwner = order.coupon && order.uid ? (((await tx.get(couponHoldRef(order.coupon.code, order.uid))).data()?.orderId as string | undefined) ?? null) : null;
     const now = Date.now();
     tx.update(orderRef, {
       status: 'PAID',
@@ -203,7 +209,7 @@ export async function materializePaidOrder(orderId: string, payment: { amountPai
     });
     writeTickets(tx, orderId, order, reads, now, 'ONLINE', tokens);
     writeCustomerOrder(tx, order, now);
-    writeCouponUse(tx, order, now, orderId);
+    writeCouponUse(tx, order, now, orderId, holdOwner);
     return 'created';
   }));
 }
