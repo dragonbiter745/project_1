@@ -73,7 +73,7 @@
 
 /* ── Shop band ───────────────────────────────────────────────────────────── */
 .shop-hero {
-  /* Taamara's lotus orange, deepening toward the petal red at the edge; maroon type like its wordmark. */
+  /* Warm orange band, deepening toward red at the edge. The same for every shop: it is Qrave's, not the shop's. */
   background: linear-gradient(160deg, #ff8a3d 0%, #ff6a2b 70%, #f4511e 100%);
   color: rgb(var(--sun-ink));
   overflow: hidden;

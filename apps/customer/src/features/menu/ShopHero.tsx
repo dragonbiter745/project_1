@@ -30,33 +30,27 @@ function mealLine(meal: Mealtime, sections: Array<{ name: string }>): string {
   return `${names.join(' and ')} up first`;
 }
 
-/** The shop's name and whether it is open, on the same row as the account button. */
-export function ShopTitle({ vendor }: { vendor: Vendor | undefined }) {
-  const open = vendor ? vendor.acceptingOrders && isOpenAt(vendor.hours) : false;
-  return (
-    <div className="flex min-w-0 items-center gap-2">
-      <h1 className="min-w-0 truncate font-display text-[24px] font-extrabold leading-none">{vendor?.name ?? ' '}</h1>
-      {vendor && (
-        <span className="hero-pill shrink-0">
-          <i className={open ? 'live-dot' : 'live-dot is-off'} aria-hidden />
-          {open ? `Till ${clock(vendor.hours.close)}` : vendor.acceptingOrders ? `Opens ${clock(vendor.hours.open)}` : 'Closed'}
-        </span>
-      )}
-    </div>
-  );
-}
-
-/** The shop's band: one row with the name and account, one short line on what is up first. */
+/** The band: Qrave's row, then one short line naming the shop, whether it is open, and what is up first. */
 export function ShopHero({ vendor, menu, meal, sections, top }: ShopHeroProps) {
   const allVeg = Boolean(menu?.categories.length) && (menu?.categories ?? []).every((c) => c.items.every((i) => i.veg));
+  const open = vendor ? vendor.acceptingOrders && isOpenAt(vendor.hours) : false;
+  const status = !vendor ? '' : open ? `till ${clock(vendor.hours.close)}` : vendor.acceptingOrders ? `opens ${clock(vendor.hours.open)}` : 'closed now';
   return (
     <div className="shop-hero">
       {top}
-      <p className="hero-sub mx-auto max-w-5xl truncate px-4 pb-2.5 text-[13px]">
-        <strong className="font-bold">{meal.label}</strong> · {mealLine(meal, sections)}
-        {vendor && ` · ~${vendor.defaultPrepMin} min`}
-        {allVeg && ' · 100% veg'}
-      </p>
+      <div className="hero-sub mx-auto flex max-w-5xl items-center gap-1.5 px-4 pb-2.5 text-[13px]">
+        {vendor && <i className={open ? 'live-dot shrink-0' : 'live-dot is-off shrink-0'} aria-hidden />}
+        <div className="min-w-0 truncate">
+          {vendor && (
+            <>
+              <h1 className="inline font-semibold">{vendor.name}</h1> {status} ·{' '}
+            </>
+          )}
+          <strong className="font-bold">{meal.label}</strong> · {mealLine(meal, sections)}
+          {vendor && ` · ~${vendor.defaultPrepMin} min`}
+          {allVeg && ' · 100% veg'}
+        </div>
+      </div>
     </div>
   );
 }

@@ -16,7 +16,7 @@ import { useUi } from '../ui/uiStore';
 import { CategoryRail } from './CategoryRail';
 import { ItemRow } from './ItemRow';
 import { ShopSwitcher } from './ShopSwitcher';
-import { ShopHero, ShopTitle } from './ShopHero';
+import { ShopHero } from './ShopHero';
 import { Glyph, tonesFor, toneStyle } from './tones';
 import { mealRank, orderForMeal, useMealtime } from './mealtime';
 import { MENU_END_ID, sectionDomId, useScrollSpy } from './useScrollSpy';
@@ -123,7 +123,7 @@ export function MenuScreen({ session, web }: MenuScreenProps) {
     <>
       {/* Everything above the sticky header is measured as one block for the pin-on-switch logic. */}
       <div ref={identityRef}>
-        <ShopHero vendor={vendor} menu={menu} meal={meal} sections={sections} top={<IdentityRow session={session} web={web} title={<ShopTitle vendor={vendor} />} />} />
+        <ShopHero vendor={vendor} menu={menu} meal={meal} sections={sections} top={<IdentityRow session={session} web={web} />} />
       </div>
 
       <header
@@ -242,11 +242,9 @@ export function MenuScreen({ session, web }: MenuScreenProps) {
 interface IdentityRowProps {
   session: TableSession | null;
   web?: boolean;
-  /** On the website the shop's name takes the row, keeping the band to one line. */
-  title?: ReactNode;
 }
 
-function IdentityRow({ session, web, title }: IdentityRowProps) {
+function IdentityRow({ session, web }: IdentityRowProps) {
   const profile = useProfile((s) => s.profile);
   const user = useAuth((s) => s.user);
   const show = useUi((s) => s.show);
@@ -256,9 +254,7 @@ function IdentityRow({ session, web, title }: IdentityRowProps) {
   const unread = useLocal((s) => Object.values(s.inbox).filter((m) => m.uid === user?.uid && !m.readAt).length);
   return (
     <div className="mx-auto flex h-12 max-w-5xl items-center justify-between gap-3 pl-4 pr-2 pt-1">
-      {web && title ? (
-        title
-      ) : web ? (
+      {web ? (
         <div className="min-w-0">
           <a href={LANDING_URL} className="block" aria-label="Qrave, home">
             {/* This app is light-only (color-scheme: light), so it always uses the dark-ink wordmark. */}
