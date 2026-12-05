@@ -14,7 +14,6 @@ export const dataRef = () => collection().doc('data');
 export const statusRef = () => collection().doc('status');
 
 /** Shop fields that change during service; they travel in `status` so a pause never re-sends every menu. */
-const VOLATILE = ['acceptingOrders', 'pausedUntil', 'updatedAt'] as const;
 
 type Fields = Record<string, unknown>;
 
@@ -24,10 +23,16 @@ const sortKeys = (_key: string, value: unknown): unknown =>
 /** A short fingerprint of some JSON; equal content always gives the same version. */
 export const versionOf = (value: unknown): string => crypto.createHash('sha1').update(JSON.stringify(value, sortKeys)).digest('hex').slice(0, 12);
 
+/**
+ * What a diner's phone may know about a shop. An allowlist, not a denylist: commission terms, payout
+ * accounts and any field added later stay out of the public catalogue unless they are listed here.
+ */
+const PUBLIC_VENDOR_FIELDS = ['name', 'code', 'logoUrl', 'status', 'defaultPrepMin', 'fulfilmentMode', 'acceptSlaSec', 'hours'] as const;
+
 export function staticVendor(id: string, data: Fields): CatalogVendor {
-  const rest: Fields = { ...data };
-  for (const key of VOLATILE) delete rest[key];
-  return { ...rest, id } as unknown as CatalogVendor;
+  const out: Fields = {};
+  for (const key of PUBLIC_VENDOR_FIELDS) if (data[key] !== undefined) out[key] = data[key];
+  return { ...out, id } as unknown as CatalogVendor;
 }
 
 export function volatileVendor(data: Fields): { acceptingOrders?: boolean; pausedUntil?: number | null } {
@@ -65,11 +70,23 @@ export async function buildStatus(v: string): Promise<CatalogStatus> {
   };
 }
 
-export const availabilityOf = (id: string, data: Fields) => ({
-  vendorId: id,
-  unavailable: ((data.unavailable as Record<string, boolean> | undefined) ?? {}) as Record<string, boolean>,
-  updatedAt: typeof data.updatedAt === 'number' ? data.updatedAt : 0,
-});
+const ITEM_ID = /^[A-Za-z0-9_-]{1,64}$/;
+
+/**
+ * A shop's sold-out list as diners receive it. A kitchen login writes this map directly, so only item-id
+ * keys set to true pass (at most 500): nothing else it puts there reaches the shared status document.
+ */
+export const availabilityOf = (id: string, data: Fields) => {
+  const unavailable: Record<string, boolean> = {};
+  const raw = data.unavailable;
+  if (raw && typeof raw === 'object' && !Array.isArray(raw)) {
+    for (const [k, v] of Object.entries(raw as Fields)) {
+      if (v === true && ITEM_ID.test(k)) unavailable[k] = true;
+      if (Object.keys(unavailable).length >= 500) break;
+    }
+  }
+  return { vendorId: id, unavailable, updatedAt: typeof data.updatedAt === 'number' ? data.updatedAt : 0 };
+};
 
 /** Writes both documents from scratch. Used the first time and whenever the status document is missing. */
 export async function rebuildAll(): Promise<CatalogData> {
