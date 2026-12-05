@@ -153,8 +153,9 @@ describe('money: coupons, refunds, payouts, reconciliation', () => {
     const now = Date.now();
     const results = await Promise.allSettled(Array.from({ length: 8 }, (_, i) => holdCoupon('TRIO', `u${i}`, `o${i}`, now + 600_000, now)));
     expect(results.filter((r) => r.status === 'fulfilled')).toHaveLength(3);
-    // A reservation that lapsed frees its place.
-    expect(await holdCoupon('TRIO', 'late', 'o-late', now + 600_000, now + 700_000).then(() => 'ok')).toBe('ok');
+    // A reservation that lapsed (payment window plus the 10-minute grace) frees its place.
+    await expect(holdCoupon('TRIO', 'early', 'o-early', now + 600_000, now + 700_000)).rejects.toMatchObject({ code: 'failed-precondition' });
+    expect(await holdCoupon('TRIO', 'late', 'o-late', now + 600_000, now + 1_300_000).then(() => 'ok')).toBe('ok');
   });
 
   it("takes a refunded ticket's share of the coupon back off the order's coupon cost", async () => {
