@@ -10,7 +10,7 @@ const IST_OFFSET_MS = 5.5 * 3600_000;
 const DONE = new Set(['PAID', 'PREPARING', 'READY', 'COMPLETED', 'PARTIALLY_FULFILLED', 'CANCELLED', 'REFUNDED']);
 
 export interface Discrepancy {
-  kind: 'paid-at-gateway-not-in-books' | 'in-books-not-at-gateway' | 'amount-differs' | 'unknown-gateway-payment' | 'totals-differ';
+  kind: 'paid-at-gateway-not-in-books' | 'in-books-not-at-gateway' | 'amount-differs' | 'unknown-gateway-payment' | 'totals-differ' | 'extra-payment';
   rzpPaymentId?: string;
   orderId?: string;
   gatewayPaise?: number;
@@ -88,6 +88,13 @@ export async function reconcileDay(dateKey: string): Promise<ReconciliationRepor
     }
     gatewayCount++;
     gatewayPaise += p.amount;
+    // A second payment on an order the books settled with another one: money held for nothing (see flagExtraPayment).
+    const knownIds = [match.o.payment?.rzpPaymentId, match.o.lateRefund?.paymentId].filter(Boolean);
+    if (p.status === 'captured' && knownIds.length > 0 && !knownIds.includes(p.id)) {
+      flag({ kind: 'extra-payment', rzpPaymentId: p.id, orderId: match.id, gatewayPaise: p.amount });
+      await settleCapture(match.id, { amountPaise: p.amount, rzpPaymentId: p.id, method: 'RECONCILED' });
+      continue;
+    }
     if (!DONE.has(match.o.status) && match.o.payment?.status !== 'SUCCESS') {
       // A refunded payment took no money in the end: nothing to settle (and nothing left to refund).
       if (p.status === 'refunded') {

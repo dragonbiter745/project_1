@@ -22,7 +22,38 @@ const lateRefundId = (orderId: string) => `rl_${orderId}`.slice(0, 40);
 export async function settleCapture(orderId: string, payment: Capture): Promise<Materialized> {
   const outcome = await materializePaidOrder(orderId, payment);
   if (outcome === 'late' || outcome === 'amount-mismatch') await refundCapture(orderId, payment, outcome);
+  if (outcome === 'already' || outcome === 'late' || outcome === 'amount-mismatch') await flagExtraPayment(orderId, payment);
   return outcome;
+}
+
+/**
+ * A second captured payment on an order that is already settled (paid, or refunded with another payment)
+ * is money we hold for nothing. It is never cooked or silently kept: the manager gets an issue to refund it
+ * from the Razorpay dashboard, and the alert on ERROR logs fires. Once per payment id.
+ */
+async function flagExtraPayment(orderId: string, payment: Capture): Promise<void> {
+  const paymentId = payment.rzpPaymentId;
+  if (!paymentId) return;
+  const order = (await db.collection('orders').doc(orderId).get()).data() as Order | undefined;
+  if (!order || !isOnlineOrder(order)) return;
+  const known = [order.payment.rzpPaymentId, order.lateRefund?.paymentId].filter(Boolean);
+  if (known.length === 0 || known.includes(paymentId)) return;
+  const id = `extra_${paymentId.replace(/[^A-Za-z0-9_-]/g, '').slice(0, 80)}`;
+  try {
+    await db.collection('issues').doc(id).create({
+      orderId,
+      subOrderId: null,
+      vendorId: null,
+      reason: 'extra_payment',
+      text: `A second payment ${paymentId} of ${payment.amountPaise} paise arrived for an order that was already settled with ${known.join(', ')}. Refund ${paymentId} in full from the Razorpay dashboard.`,
+      uid: order.uid ?? null,
+      status: 'open',
+      createdAt: Date.now(),
+    });
+    logger.error('Extra payment on a settled order', { orderId, rzpPaymentId: paymentId, amountPaise: payment.amountPaise });
+  } catch (err) {
+    if ((err as { code?: number }).code !== 6) throw err; // already flagged
+  }
 }
 
 /** Records, exactly once, that this payment is owed back in full, then sends the refund. */
