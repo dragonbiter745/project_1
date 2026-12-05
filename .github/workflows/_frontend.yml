@@ -86,7 +86,8 @@ jobs:
       pull-requests: write
       checks: write
     env:
-      HAS_FIREBASE_SA: ${{ secrets.FIREBASE_SERVICE_ACCOUNT != '' }}
+      # Previews run code from a pull request, so they use their own Hosting-only key, never the deploy key.
+      HAS_FIREBASE_SA: ${{ secrets.FIREBASE_PREVIEW_SERVICE_ACCOUNT != '' }}
     steps:
       - uses: actions/checkout@v4
 
@@ -97,14 +98,14 @@ jobs:
 
       - name: Firebase credentials missing
         if: env.HAS_FIREBASE_SA != 'true'
-        run: echo "::notice::FIREBASE_SERVICE_ACCOUNT is not set, so the preview deploy was skipped. See docs/runbook.md."
+        run: echo "::notice::FIREBASE_PREVIEW_SERVICE_ACCOUNT is not set, so the preview deploy was skipped. See docs/runbook.md."
 
       - name: Deploy preview channel
         if: env.HAS_FIREBASE_SA == 'true'
         uses: FirebaseExtended/action-hosting-deploy@v0
         with:
           repoToken: ${{ secrets.GITHUB_TOKEN }}
-          firebaseServiceAccount: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
+          firebaseServiceAccount: ${{ secrets.FIREBASE_PREVIEW_SERVICE_ACCOUNT }}
           projectId: ${{ env.FIREBASE_PROJECT_ID }}
           target: ${{ inputs.app }}
           expires: 7d

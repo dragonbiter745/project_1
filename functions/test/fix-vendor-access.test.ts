@@ -100,7 +100,7 @@ describe('shop logins', () => {
   });
 });
 
-describe('kitchen password change by the owner (Auth emulator)', () => {
+describe.skipIf(!process.env.FIREBASE_AUTH_EMULATOR_HOST)('kitchen password change by the owner (Auth emulator)', () => {
   beforeEach(async () => {
     await resetDb();
     await seed({ paymentsEnabled: true });

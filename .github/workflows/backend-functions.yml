@@ -59,7 +59,7 @@ jobs:
 
       - name: Backend and rules tests (Firestore emulator)
         working-directory: functions
-        run: npx --yes firebase-tools@13 emulators:exec --only firestore --project demo-foodcourt "npx vitest run"
+        run: npx --yes firebase-tools@13 emulators:exec --only auth,firestore,storage --project demo-foodcourt "npx vitest run"
 
   deploy:
     name: Deploy
