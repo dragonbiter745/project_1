@@ -18,6 +18,10 @@ export function LegalLinks({ className }: { className?: string }) {
       {LEGAL_PAGES.map((page) => (
         <LegalLink key={page} page={page} />
       ))}
+      {/* Menu photos under Creative Commons licences name their photographers here. */}
+      <a href="/photo-credits.html" target="_blank" rel="noopener" className="font-medium text-ink-2 underline decoration-line underline-offset-4 hover:text-ink">
+        Photo credits<span className="sr-only"> (opens in a new tab)</span>
+      </a>
     </nav>
   );
 }
