@@ -1,4 +1,4 @@
-import { initializeApp, getApps, cert } from 'firebase-admin/app';
+import { initializeApp, getApps } from 'firebase-admin/app';
 import { getFirestore } from 'firebase-admin/firestore';
 import { getAuth } from 'firebase-admin/auth';
 import { generateFoodCourtTables, type Coupon } from '@foodcourt/shared';
@@ -10,17 +10,15 @@ import { fileURLToPath } from 'url';
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 
-const serviceAccountPath = path.resolve(__dirname, '../../service-account.json');
-let credentialOption;
-if (fs.existsSync(serviceAccountPath)) {
-  const sa = JSON.parse(fs.readFileSync(serviceAccountPath, 'utf8'));
-  credentialOption = cert(sa);
+// Seeds demo data and demo logins with a shared, published password. It must never reach a real project:
+// it runs only against the local emulators and a demo- project (which Firebase never connects to the cloud).
+const projectId = process.env.GCLOUD_PROJECT || 'demo-foodcourt';
+if (!process.env.FIRESTORE_EMULATOR_HOST || !process.env.FIREBASE_AUTH_EMULATOR_HOST || !projectId.startsWith('demo-')) {
+  console.error('seed: refusing to run. It needs FIRESTORE_EMULATOR_HOST and FIREBASE_AUTH_EMULATOR_HOST set and a demo- project id (got ' + projectId + ').');
+  process.exit(1);
 }
 
-const app = (getApps()[0] || initializeApp({
-  ...(credentialOption ? { credential: credentialOption } : {}),
-  projectId: process.env.GCLOUD_PROJECT || 'demo-foodcourt',
-}))!;
+const app = (getApps()[0] || initializeApp({ projectId }))!;
 
 const db = getFirestore(app, 'default');
 const auth = getAuth(app);
