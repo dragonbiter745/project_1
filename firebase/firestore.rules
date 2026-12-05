@@ -48,6 +48,10 @@ service cloud.firestore {
       allow update: if isMaster()
         || (isVendor(vendorId) && onlyChanges(['acceptingOrders', 'pausedUntil', 'defaultPrepMin', 'updatedAt'])
             && request.resource.data.acceptingOrders is bool
+            // Rendered by the master and kitchen screens: an ISO time or null, and a numeric stamp.
+            && (!('pausedUntil' in request.resource.data) || request.resource.data.pausedUntil == null
+                || (request.resource.data.pausedUntil is string && request.resource.data.pausedUntil.size() <= 40))
+            && (!('updatedAt' in request.resource.data) || request.resource.data.updatedAt is int)
             && (!('defaultPrepMin' in request.resource.data) || (request.resource.data.defaultPrepMin is int
                 && request.resource.data.defaultPrepMin >= 1 && request.resource.data.defaultPrepMin <= 120)));
     }

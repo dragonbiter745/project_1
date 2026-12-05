@@ -5,8 +5,11 @@ import { formatPaise, todayStats, type Vendor } from '@foodcourt/shared';
 import { Button, Monogram, PauseSheet, cx, run, useNow } from '@foodcourt/ui';
 import { jsonEqual, useLocal } from '../../lib/store';
 
-const formatTime = (iso: string) =>
-  new Intl.DateTimeFormat('en-IN', { hour: 'numeric', minute: '2-digit', timeZone: 'Asia/Kolkata' }).format(new Date(iso));
+// A bad value in a shop document must never crash the manager's Shops page.
+const formatTime = (iso: unknown) => {
+  const t = typeof iso === 'string' ? Date.parse(iso) : NaN;
+  return Number.isNaN(t) ? 'later' : new Intl.DateTimeFormat('en-IN', { hour: 'numeric', minute: '2-digit', timeZone: 'Asia/Kolkata' }).format(t);
+};
 
 export function Shops() {
   const vendors = useLocal((s) => s.vendors, jsonEqual);

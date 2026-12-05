@@ -21,7 +21,11 @@ interface TopBarProps {
 }
 
 const timeFormat = new Intl.DateTimeFormat('en-IN', { hour: 'numeric', minute: '2-digit', timeZone: 'Asia/Kolkata' });
-const formatTime = (iso: string) => timeFormat.format(new Date(iso));
+// A bad value in the shop document must never crash the kitchen screen.
+const formatTime = (iso: unknown) => {
+  const t = typeof iso === 'string' ? Date.parse(iso) : NaN;
+  return Number.isNaN(t) ? 'later' : timeFormat.format(t);
+};
 
 export function TopBar(props: TopBarProps) {
   const { vendor, sync, alarmOn, soldOutCount, phone } = props;

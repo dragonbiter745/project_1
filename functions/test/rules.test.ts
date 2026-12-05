@@ -95,6 +95,11 @@ describe('firestore.rules', () => {
     await assertSucceeds(updateDoc(doc(staff(), 'vendors/v-rm'), { acceptingOrders: false, pausedUntil: '2026-10-20T13:00:00Z' }));
     await assertFails(updateDoc(doc(staff(), 'vendors/v-rm'), { feePct: 0 }));
     await assertFails(updateDoc(doc(staff(), 'vendors/v-rm'), { defaultPrepMin: 999 }));
+    // pausedUntil and updatedAt are typed: the master and kitchen screens render them.
+    await assertSucceeds(updateDoc(doc(staff(), 'vendors/v-rm'), { acceptingOrders: true, pausedUntil: null, updatedAt: 5 }));
+    await assertFails(updateDoc(doc(staff(), 'vendors/v-rm'), { acceptingOrders: false, pausedUntil: { boom: 1 } }));
+    await assertFails(updateDoc(doc(staff(), 'vendors/v-rm'), { acceptingOrders: false, pausedUntil: 'x'.repeat(41) }));
+    await assertFails(updateDoc(doc(staff(), 'vendors/v-rm'), { acceptingOrders: false, updatedAt: 'soon' }));
   });
 
   it("lets a shop's finance login read its own money, nothing else, and write nothing", async () => {
