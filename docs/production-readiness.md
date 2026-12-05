@@ -323,7 +323,7 @@ Decisions taken (call out if you disagree):
 ```
 cd ~/Developer/qrave
 firebase deploy --only firestore:indexes --project reva-nest-foodcourt   # wait until every index shows Enabled
-firebase deploy --only firestore:rules --project reva-nest-foodcourt
+firebase deploy --only firestore --project reva-nest-foodcourt   # not firestore:rules: with the named database it uploads nothing and still says complete
 firebase deploy --only functions --project reva-nest-foodcourt
 firebase deploy --only hosting --project reva-nest-foodcourt
 ```
