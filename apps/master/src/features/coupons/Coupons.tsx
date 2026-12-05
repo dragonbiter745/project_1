@@ -519,11 +519,11 @@ function CouponEditor({ editing, catalog, onClose, onSaved }: { editing: Coupon 
           <p className="text-sm font-medium text-ink">Who can use it</p>
           <Segment label="Audience" value={form.audience} onChange={(v) => set('audience', v)} options={[{ key: 'EVERYONE', label: 'Everyone' }, { key: 'MEMBERS', label: 'Signed-in diners' }]} />
           <div className="grid gap-2 sm:grid-cols-2">
-            <Toggle checked={form.firstOrderOnly} onChange={(v) => set('firstOrderOnly', v)} label="First order only" hint="For diners who have never ordered." />
+            <Toggle checked={form.firstOrderOnly} onChange={(v) => set('firstOrderOnly', v)} label="First order only" hint={form.audience === 'MEMBERS' ? 'For diners who have never ordered.' : 'Guests are counted per browser, so a guest can reuse it from another browser. Choose Signed-in diners to make it strict.'} />
             <Toggle checked={form.showInWallet} onChange={(v) => set('showInWallet', v)} label="Show in diners' wallets" hint="Off: it only works by typing the code." />
           </div>
           <div className="grid gap-4 sm:grid-cols-2">
-            <Field label="Uses per diner">
+            <Field label="Uses per diner" hint={form.audience === 'MEMBERS' ? undefined : 'For guests this counts per browser; set Total uses to cap the cost.'}>
               <input inputMode="numeric" value={form.perCustomerLimit} onChange={(e) => set('perCustomerLimit', e.target.value.replace(/\D/g, ''))} className={inputClass} />
             </Field>
             <Field label="Total uses" hint="Leave empty for no limit.">
