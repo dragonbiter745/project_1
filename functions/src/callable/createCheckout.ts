@@ -141,6 +141,8 @@ export const createCheckout = onCall(
 
     // A diner places one or two orders; six new ones in ten minutes is generous, and each can create a gateway order.
     if (!isCounter) {
+      // A guest uid is free to make, so new orders are also capped per address (generous: a campus shares a few).
+      limitLocal(`ip:${clientIp(req)}:new-checkout`, 120, 60);
       await limitShared(`checkout:${uid}`, 6, 600);
     }
 
@@ -165,6 +167,13 @@ export const createCheckout = onCall(
       const pickup = session?.tableId === PICKUP_TABLE_ID;
       if (!session || session.uid !== uid || (session.expiresAt as number) < now) {
         throw new HttpsError('failed-precondition', pickup ? 'Your order session ended. Refresh the page and try again.' : 'Your table session ended. Scan the QR on your table again.');
+      }
+      // A table session is only as good as the QR it came from: a table switched off, or whose QR was
+      // replaced (a printed code that leaked), stops taking orders from sessions opened with the old code.
+      if (!pickup) {
+        const table = (await db.collection('tables').doc(session.tableId as string).get()).data() as { active?: boolean; qrToken?: string } | undefined;
+        const qrMatches = session.qrToken == null || table?.qrToken === session.qrToken;
+        if (!table?.active || !qrMatches) throw new HttpsError('failed-precondition', 'Your table session ended. Scan the QR on your table again.');
       }
       tableId = session.tableId as string;
       tableLabel = session.tableLabel as string;

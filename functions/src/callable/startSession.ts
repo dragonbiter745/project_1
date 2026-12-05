@@ -32,6 +32,8 @@ export const startSession = onCall({ region: REGION, enforceAppCheck: APP_CHECK_
   const uid = requireUid(req);
   limitLocal(`ip:${clientIp(req)}:session`, 900, 60);
   limitLocal(`session:${uid}`, 30, 600);
+  // Pickup sessions need no QR, and a fresh guest uid costs nothing: a per-address cap on top of the uid one.
+  if (StartPickupSessionSchema.safeParse(req.data).success) limitLocal(`ip:${clientIp(req)}:pickup`, 240, 60);
 
   // Website orders have no table: any diner, signed in or a guest, gets a pickup session and collects at the counter.
   const pickup = StartPickupSessionSchema.safeParse(req.data).success;
@@ -75,7 +77,7 @@ export const startSession = onCall({ region: REGION, enforceAppCheck: APP_CHECK_
         const s = existing.data()!;
         // A diner who signed in after scanning is called by their own name from now on.
         const displayName = memberName || (s.displayName as string);
-        tx.update(sessionRef, { lastActiveAt: now, expiresAt: now + SESSION_TTL_MS, expireAt: Timestamp.fromMillis(now + SESSION_TTL_MS + 86_400_000), displayName });
+        tx.update(sessionRef, { lastActiveAt: now, expiresAt: now + SESSION_TTL_MS, expireAt: Timestamp.fromMillis(now + SESSION_TTL_MS + 86_400_000), displayName, ...(qrToken ? { qrToken } : {}) });
         writeVisit(tx, customer, { uid, dateKey, now, displayName, member });
         return { sessionId: sessionRef.id, tableId, tableLabel: s.tableLabel, displayName, dailyNo: s.dailyNo };
       }
