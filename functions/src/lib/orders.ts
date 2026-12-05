@@ -122,6 +122,20 @@ export async function retryContention<T>(fn: () => Promise<T>, attempts = 8): Pr
 const DONE = new Set(['PAID', 'COMPLETED', 'PARTIALLY_REFUNDED', 'REFUNDED']);
 
 /**
+ * Only an online order that createCheckout opened can be paid, settled or refunded through the gateway.
+ * Counter orders took no online money. Checked by every path that moves money, so no orders document
+ * (whoever wrote it) can make the court pay out on someone else's payment.
+ */
+export function isOnlineOrder(order: Partial<Pick<Order, 'source' | 'payment'>> | undefined): boolean {
+  return Boolean(order) && order!.source !== 'counter' && order!.payment?.mode === 'ONLINE';
+}
+
+/** The online order among query matches (several can only exist if something wrote a bad document). */
+export function onlineMatch(snap: FirebaseFirestore.QuerySnapshot): FirebaseFirestore.QueryDocumentSnapshot | undefined {
+  return snap.docs.find((d) => isOnlineOrder(d.data() as Order));
+}
+
+/**
  * Takes this order's token at each of its shops, one tiny transaction per shop (that shop's counter and
  * this order's hold for it, nothing else). The hold keeps the token, so a retry or a duplicate webhook reuses it and
  * a number is never given out twice. Kept apart from the payment transaction so a burst of payments for one
@@ -164,6 +178,7 @@ export async function materializePaidOrder(orderId: string, payment: { amountPai
   const before = await orderRef.get();
   if (!before.exists) return 'missing';
   const first = before.data() as Order;
+  if (!isOnlineOrder(first)) return 'missing';
   if (DONE.has(first.status)) return 'already';
   if (first.status !== 'PENDING_PAYMENT') return 'late';
   if (payment.amountPaise !== first.totals.totalPaise) return 'amount-mismatch';
@@ -172,6 +187,7 @@ export async function materializePaidOrder(orderId: string, payment: { amountPai
     const snap = await tx.get(orderRef);
     if (!snap.exists) return 'missing';
     const order = snap.data() as Order & { displayName?: string };
+    if (!isOnlineOrder(order)) return 'missing';
     if (DONE.has(order.status)) return 'already';
     if (order.status !== 'PENDING_PAYMENT') return 'late';
     if (payment.amountPaise !== order.totals.totalPaise) return 'amount-mismatch';

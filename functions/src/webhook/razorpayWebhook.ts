@@ -5,6 +5,7 @@ import { db } from '../db';
 import { verifyWebhookSignature } from '../lib/razorpay';
 import { settleCapture, settleLateRefundByReceipt } from '../lib/payments';
 import { settleRefund } from '../lib/refunds';
+import { onlineMatch } from '../lib/orders';
 import * as crypto from 'crypto';
 import { recordPaymentEvent, setPaymentEventOutcome } from '../lib/ledger';
 
@@ -83,7 +84,7 @@ export const razorpayWebhook = onRequest({ region: REGION, secrets: RAZORPAY_SEC
     if (event.event?.startsWith('payment.dispute.') && dispute?.id) {
       const now = Date.now();
       const id = dispute.id.replace(/[^A-Za-z0-9_-]/g, '').slice(0, 100);
-      const order = dispute.payment_id ? (await db.collection('orders').where('payment.rzpPaymentId', '==', dispute.payment_id).limit(1).get()).docs[0] : undefined;
+      const order = dispute.payment_id ? onlineMatch(await db.collection('orders').where('payment.rzpPaymentId', '==', dispute.payment_id).limit(10).get()) : undefined;
       await db.collection('disputes').doc(id).set(
         { disputeId: dispute.id, paymentId: dispute.payment_id ?? null, orderId: order?.id ?? null, amountPaise: dispute.amount ?? 0, reasonCode: dispute.reason_code ?? null, status: dispute.status ?? event.event.slice('payment.dispute.'.length), phase: dispute.phase ?? null, respondBy: dispute.respond_by ? dispute.respond_by * 1000 : null, lastEvent: event.event, updatedAt: now },
         { merge: true }
@@ -108,8 +109,7 @@ export const razorpayWebhook = onRequest({ region: REGION, secrets: RAZORPAY_SEC
       res.status(200).json({ ok: true, ignored: true });
       return;
     }
-    const match = await db.collection('orders').where('payment.rzpOrderId', '==', payment.order_id).limit(1).get();
-    const orderDoc = match.docs[0];
+    const orderDoc = onlineMatch(await db.collection('orders').where('payment.rzpOrderId', '==', payment.order_id).limit(10).get());
     if (!orderDoc) {
       // Not one of ours (or created before we recorded the id): acknowledge, there is nothing to settle.
       logger.warn('Webhook for unknown Razorpay order', { rzpOrderId: payment.order_id });

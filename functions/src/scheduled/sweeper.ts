@@ -4,7 +4,7 @@ import { canTransitionOrder, canTransitionSubOrder, getIstDateKey, type Order, t
 import { DEFAULT_ACCEPT_SLA_SEC, RAZORPAY_SECRETS, REGION } from '../config';
 import { db } from '../db';
 import { getCapturedPayment } from '../lib/razorpay';
-import { syncParentStatus } from '../lib/orders';
+import { isOnlineOrder, syncParentStatus } from '../lib/orders';
 import { settleCapture, sweepLateRefunds } from '../lib/payments';
 import { refundOwed, sweepRefunds } from '../lib/refunds';
 import { nextStrikes, strikesRef, type Strikes } from '../lib/strikes';
@@ -99,6 +99,22 @@ const CHECK_AT_MIN = new Set([2, 3, 5, 8, 12, 16, 21, 26]);
 const CHECK_EVERY_AFTER_MIN = 26;
 const PAGE = 500;
 const SWEEP_BUDGET_MS = 75_000;
+// When Razorpay keeps failing (rate limit, outage) asking it about more orders only adds load: stop the pass.
+const GATEWAY_FAILURES_TO_STOP = 20;
+// An order this far past its payment window is expired even if Razorpay cannot be asked: the expired-order
+// recheck and the nightly reconcile still find, and refund, any payment that turns up for it later.
+const EXPIRE_WITHOUT_GATEWAY_AFTER_MS = 30 * 60_000;
+
+/** Shared by one pass: a wall-clock budget checked before every batch, and a breaker on consecutive gateway failures. */
+function passGuard(budgetMs = SWEEP_BUDGET_MS) {
+  const started = Date.now();
+  let failures = 0;
+  return {
+    over: () => Date.now() - started > budgetMs || failures >= GATEWAY_FAILURES_TO_STOP,
+    ok: () => void (failures = 0),
+    failed: () => void failures++,
+  };
+}
 
 /**
  * Catches payments whose webhook never arrived, and expires orders nobody paid for. Oldest first and up to 500 a
@@ -108,18 +124,30 @@ const SWEEP_BUDGET_MS = 75_000;
 export async function reconcilePayments(now = Date.now()): Promise<{ paid: number; expired: number }> {
   let paid = 0;
   let expired = 0;
+  const guard = passGuard();
   const check = async (doc: FirebaseFirestore.QueryDocumentSnapshot) => {
     const order = doc.data() as Order;
+    if (!isOnlineOrder(order)) return;
     const ageMin = Math.floor((now - order.createdAt) / 60_000);
     if (ageMin <= CHECK_EVERY_AFTER_MIN && !CHECK_AT_MIN.has(ageMin)) return;
+    const closesAt = (order.expiresAt ?? order.createdAt + 15 * 60_000) + 5 * 60_000;
     try {
-      const captured = order.payment.rzpOrderId ? await getCapturedPayment(order.payment.rzpOrderId) : undefined;
+      let captured: Awaited<ReturnType<typeof getCapturedPayment>>;
+      try {
+        captured = order.payment.rzpOrderId ? await getCapturedPayment(order.payment.rzpOrderId) : undefined;
+        guard.ok();
+      } catch (err) {
+        guard.failed();
+        // Razorpay cannot be asked. A long-overdue order is expired anyway (see EXPIRE_WITHOUT_GATEWAY_AFTER_MS).
+        if (now <= closesAt + EXPIRE_WITHOUT_GATEWAY_AFTER_MS) throw err;
+        captured = undefined;
+      }
       if (captured) {
         const outcome = await settleCapture(doc.id, { amountPaise: captured.amount, rzpPaymentId: captured.id, method: captured.method ?? 'RECONCILED' });
         if (outcome === 'created') paid++;
         return;
       }
-      const tooOld = now > (order.expiresAt ?? order.createdAt + 15 * 60_000) + 5 * 60_000;
+      const tooOld = now > closesAt;
       if (!tooOld) return;
       // In a transaction: a webhook can settle this order between the check above and this write, and an
       // order that has just been paid must never be stamped EXPIRED over the top.
@@ -140,14 +168,13 @@ export async function reconcilePayments(now = Date.now()): Promise<{ paid: numbe
   };
   // Every unpaid order, a page at a time, oldest first: however many carts a rush abandons, none is skipped.
   // The time budget keeps one sweep inside the function's limit; whatever is left is first in line next minute.
-  const started = Date.now();
   let last: FirebaseFirestore.QueryDocumentSnapshot | undefined;
   for (;;) {
     let q = db.collection('orders').where('status', '==', 'PENDING_PAYMENT').where('createdAt', '<', now - 2 * 60_000).orderBy('createdAt').limit(PAGE);
     if (last) q = q.startAfter(last);
     const page = await q.get();
-    for (let i = 0; i < page.docs.length; i += 10) await Promise.all(page.docs.slice(i, i + 10).map(check));
-    if (page.size < PAGE || Date.now() - started > SWEEP_BUDGET_MS) break;
+    for (let i = 0; i < page.docs.length && !guard.over(); i += 10) await Promise.all(page.docs.slice(i, i + 10).map(check));
+    if (page.size < PAGE || guard.over()) break;
     last = page.docs[page.docs.length - 1];
   }
   return { paid, expired };
@@ -159,21 +186,37 @@ export async function reconcilePayments(now = Date.now()): Promise<{ paid: numbe
 const RECHECK_EXPIRED_AT_MIN = new Set([0, 1, 2, 5, 15, 30, 60, 120]);
 
 export async function recheckExpired(now = Date.now()): Promise<number> {
-  const recent = await db.collection('orders').where('status', '==', 'EXPIRED').where('expiredAt', '>=', now - 121 * 60_000).orderBy('expiredAt').limit(PAGE).get();
   let refunded = 0;
+  const guard = passGuard();
   const check = async (doc: FirebaseFirestore.QueryDocumentSnapshot) => {
     const order = doc.data() as Order;
-    if (order.lateRefund || !order.payment.rzpOrderId || !order.expiredAt) return;
+    if (!isOnlineOrder(order) || order.lateRefund || !order.payment.rzpOrderId || !order.expiredAt) return;
     if (!RECHECK_EXPIRED_AT_MIN.has(Math.floor((now - order.expiredAt) / 60_000))) return;
     try {
-      const captured = await getCapturedPayment(order.payment.rzpOrderId);
+      let captured: Awaited<ReturnType<typeof getCapturedPayment>>;
+      try {
+        captured = await getCapturedPayment(order.payment.rzpOrderId);
+        guard.ok();
+      } catch (err) {
+        guard.failed();
+        throw err;
+      }
       if (!captured) return;
       if ((await settleCapture(doc.id, { amountPaise: captured.amount, rzpPaymentId: captured.id, method: captured.method ?? 'RECONCILED' })) === 'late') refunded++;
     } catch (err) {
       logger.warn('Reconcile failed for order', { orderId: doc.id, err: (err as Error).message });
     }
   };
-  for (let i = 0; i < recent.docs.length; i += 10) await Promise.all(recent.docs.slice(i, i + 10).map(check));
+  // Every expired order of the last two hours, a page at a time: a burst of expiries never hides the newest ones.
+  let last: FirebaseFirestore.QueryDocumentSnapshot | undefined;
+  for (;;) {
+    let q = db.collection('orders').where('status', '==', 'EXPIRED').where('expiredAt', '>=', now - 121 * 60_000).orderBy('expiredAt').limit(PAGE);
+    if (last) q = q.startAfter(last);
+    const page = await q.get();
+    for (let i = 0; i < page.docs.length && !guard.over(); i += 10) await Promise.all(page.docs.slice(i, i + 10).map(check));
+    if (page.size < PAGE || guard.over()) break;
+    last = page.docs[page.docs.length - 1];
+  }
   return refunded;
 }
 

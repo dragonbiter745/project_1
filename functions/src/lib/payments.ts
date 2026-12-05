@@ -1,7 +1,7 @@
 import { logger } from 'firebase-functions/v2';
 import type { Order } from '@foodcourt/shared';
 import { db } from '../db';
-import { materializePaidOrder, type Materialized } from './orders';
+import { isOnlineOrder, materializePaidOrder, type Materialized } from './orders';
 import { createRefund, getRefund, RazorpayError } from './razorpay';
 
 // What to do with money Razorpay captured. Either the order is still payable and becomes a paid order
@@ -37,7 +37,7 @@ async function refundCapture(orderId: string, payment: Capture, reason: LateRefu
   const claimed = await db.runTransaction(async (tx) => {
     const order = (await tx.get(ref)).data() as Order | undefined;
     // Re-checked inside the transaction: an order that became paid in the meantime is never refunded here.
-    if (!order || FULFILLED.has(order.status)) return null;
+    if (!order || !isOnlineOrder(order) || !order.payment.rzpOrderId || FULFILLED.has(order.status)) return null;
     if (order.lateRefund) return { late: order.lateRefund, isNew: false };
     const late: LateRefund = { status: 'PENDING', reason, amountPaise: payment.amountPaise, paymentId, refundId: lateRefundId(orderId), createdAt: now };
     const updates: Record<string, unknown> = { lateRefund: late, 'payment.rzpPaymentId': paymentId, updatedAt: now };
@@ -103,7 +103,13 @@ export async function sweepLateRefunds(): Promise<number> {
   for (let i = 0; i < pending.docs.length; i += 10) {
     await Promise.all(
       pending.docs.slice(i, i + 10).map(async (doc) => {
-        const late = (doc.data() as Order).lateRefund!;
+        const order = doc.data() as Order;
+        const late = order.lateRefund!;
+        // Only money the gateway took for an online order this server opened is ever sent back from here.
+        if (!isOnlineOrder(order) || !order.payment.rzpOrderId || late.refundId !== lateRefundId(doc.id)) {
+          logger.error('Late refund skipped: not a server online order', { orderId: doc.id });
+          return;
+        }
         try {
           if (!late.gatewayRefundId) return await sendLateRefund(doc.id, late);
           const r = await getRefund(late.gatewayRefundId);
@@ -121,9 +127,12 @@ export async function sweepLateRefunds(): Promise<number> {
 
 /** Webhook: a refund notification whose receipt is an order-level refund. Returns false if it is not one of these. */
 export async function settleLateRefundByReceipt(receipt: string, status: 'PROCESSED' | 'FAILED', gatewayRefundId?: string): Promise<boolean> {
-  const match = await db.collection('orders').where('lateRefund.refundId', '==', receipt).limit(1).get();
-  const doc = match.docs[0];
-  if (!doc) return false;
-  await setLateRefund(doc.id, status, gatewayRefundId);
+  // The receipt names its order (rl_<orderId>): read that one document, never search by a stored field.
+  if (!receipt.startsWith('rl_')) return false;
+  const orderId = receipt.slice(3);
+  if (!orderId || orderId.includes('/')) return false;
+  const order = (await db.collection('orders').doc(orderId).get()).data() as Order | undefined;
+  if (!isOnlineOrder(order) || order!.lateRefund?.refundId !== receipt || lateRefundId(orderId) !== receipt) return false;
+  await setLateRefund(orderId, status, gatewayRefundId);
   return true;
 }

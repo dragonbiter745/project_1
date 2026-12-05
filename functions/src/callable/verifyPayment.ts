@@ -6,6 +6,7 @@ import { RAZORPAY_KEY_SECRET, RAZORPAY_SECRETS, REGION, APP_CHECK_ENFORCE } from
 import { db } from '../db';
 import { clientIp, limitLocal, requireUid } from '../lib/guard';
 import { settleCapture } from '../lib/payments';
+import { onlineMatch } from '../lib/orders';
 import { getPayment, verifyPaymentSignature } from '../lib/razorpay';
 
 const VerifyPaymentSchema = z.object({
@@ -32,8 +33,7 @@ export const verifyPayment = onCall({ region: REGION, enforceAppCheck: APP_CHECK
     throw new HttpsError('invalid-argument', 'Payment could not be verified.');
   }
 
-  const match = await db.collection('orders').where('payment.rzpOrderId', '==', rzpOrderId).limit(1).get();
-  const doc = match.docs[0];
+  const doc = onlineMatch(await db.collection('orders').where('payment.rzpOrderId', '==', rzpOrderId).limit(10).get());
   const order = doc?.data() as Order | undefined;
   if (!doc || !order || order.uid !== uid) throw new HttpsError('not-found', 'Order not found.');
 
