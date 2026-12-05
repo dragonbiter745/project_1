@@ -52,16 +52,35 @@ const slug = (name: string) =>
     .replace(/^-+|-+$/g, '')
     .slice(0, 40);
 
-async function allUsers(auth: AuthApi): Promise<UserRecord[]> {
+/**
+ * Every Auth account, a page at a time, within a time budget. Diners' guest accounts are in the same list, so
+ * there is no fixed cap: `complete` says whether the whole list was read.
+ */
+async function allUsers(auth: AuthApi, budgetMs = 40_000): Promise<{ users: UserRecord[]; complete: boolean }> {
   const users: UserRecord[] = [];
+  const started = Date.now();
   let pageToken: string | undefined;
   do {
     const page = await auth.listUsers(1000, pageToken);
-    users.push(...page.users);
+    users.push(...page.users.filter((u) => Boolean(u.email))); // guest accounts have no email and are never shop logins
     pageToken = page.pageToken;
-  } while (pageToken && users.length < 5000);
+  } while (pageToken && Date.now() - started < budgetMs);
+  return { users, complete: !pageToken };
+}
+
+/** Shop logins known from their access records (every invited login has one), whatever the Auth list says. */
+async function recordedLogins(auth: AuthApi, vendorId?: string): Promise<UserRecord[]> {
+  const q = vendorId ? db.collection('vendorAccess').where('vendorId', '==', vendorId) : db.collection('vendorAccess');
+  const snap = await q.limit(2000).get();
+  const users: UserRecord[] = [];
+  for (let i = 0; i < snap.docs.length; i += 20) {
+    const found = await Promise.all(snap.docs.slice(i, i + 20).map((d) => auth.getUser(d.id).catch(() => null)));
+    users.push(...found.filter((u): u is UserRecord => Boolean(u)));
+  }
   return users;
 }
+
+const byUid = (lists: UserRecord[][]) => [...new Map(lists.flat().map((u) => [u.uid, u])).values()];
 
 export const vendorAccess = onCall({ region: REGION, maxInstances: 5, timeoutSeconds: 60, secrets: [RESEND_API_KEY] }, async (req) => {
   const by = requireUid(req);
@@ -76,14 +95,22 @@ export const vendorAccess = onCall({ region: REGION, maxInstances: 5, timeoutSec
 
   /** Writes a fresh single-use link (replacing any older one) and emails it. */
   const sendLink = async (user: UserRecord, vendorId: string, role: VendorLoginRole, kind: 'invite' | 'reset') => {
-    const email = user.email!;
+    const access = await accessRef(user.uid).get();
+    // The link goes to the address the court issued, never to one the account holder switched it to. A login
+    // whose email was changed away is put back on its issued address first.
+    const issued = typeof access.data()?.email === 'string' ? (access.data()!.email as string) : user.email!;
+    if (user.email?.toLowerCase() !== issued.toLowerCase()) {
+      await auth.updateUser(user.uid, { email: issued, emailVerified: false });
+      await auth.revokeRefreshTokens(user.uid);
+      await audit({ action: 'RESTORE_ISSUED_EMAIL', vendorId, email: issued, was: user.email ?? null });
+    }
+    const email = issued;
     await limitShared(`invite-email:${email}`, 5, 3600);
     const shop = await db.doc(`vendors/${vendorId}`).get();
     if (!shop.exists) throw new HttpsError('not-found', 'No such shop.');
     const token = crypto.randomBytes(32).toString('base64url');
     const hash = sha256(token);
     const now = Date.now();
-    const access = await accessRef(user.uid).get();
     const old = access.data()?.inviteHash as string | undefined;
     const batch = db.batch();
     if (old) batch.delete(inviteRef(old));
@@ -105,9 +132,17 @@ export const vendorAccess = onCall({ region: REGION, maxInstances: 5, timeoutSec
 
   switch (input.action) {
     case 'LIST': {
-      const staff = (await allUsers(auth)).filter((u) => u.email && isRole(claimsOf(u).role) && claimsOf(u).vendorId);
+      const listed = await allUsers(auth);
+      const staff = byUid([listed.users, await recordedLogins(auth)]).filter((u) => u.email && isRole(claimsOf(u).role) && claimsOf(u).vendorId);
       const access = new Map<string, FirebaseFirestore.DocumentData>();
       if (staff.length) for (const d of await db.getAll(...staff.map((u) => accessRef(u.uid)))) if (d.exists) access.set(d.id, d.data()!);
+      // Logins made before access records existed get their address recorded now, so it is pinned from here on.
+      const unpinned = staff.filter((u) => typeof access.get(u.uid)?.email !== 'string');
+      if (unpinned.length) {
+        const pin = db.batch();
+        for (const u of unpinned.slice(0, 400)) pin.set(accessRef(u.uid), { uid: u.uid, email: u.email, vendorId: claimsOf(u).vendorId, role: claimsOf(u).role, ...(access.has(u.uid) ? {} : { activatedAt: Date.now(), legacy: true }) }, { merge: true });
+        await pin.commit();
+      }
       const logins: VendorLoginRow[] = staff.map((u) => {
         const a = access.get(u.uid);
         const claims = claimsOf(u);
@@ -152,7 +187,8 @@ export const vendorAccess = onCall({ region: REGION, maxInstances: 5, timeoutSec
 
     case 'RESEND': {
       const { user, claims } = await vendorUser(input.uid);
-      if (isPlaceholder(user.email!)) throw new HttpsError('failed-precondition', 'That is a stand-in address, not a real inbox. Invite the shop’s real email instead.');
+      const issuedEmail = ((await accessRef(user.uid).get()).data()?.email as string | undefined) ?? user.email!;
+      if (isPlaceholder(issuedEmail)) throw new HttpsError('failed-precondition', 'That is a stand-in address, not a real inbox. Invite the shop’s real email instead.');
       if (user.disabled) throw new HttpsError('failed-precondition', 'That login is switched off. Switch it on first.');
       const a = (await accessRef(user.uid).get()).data();
       const activated = !a || Boolean(a.activatedAt);
@@ -225,7 +261,11 @@ export const vendorAccess = onCall({ region: REGION, maxInstances: 5, timeoutSec
         throw new HttpsError('invalid-argument', 'Type the shop name exactly to confirm.');
       }
       // Every login for the shop goes either way: nobody keeps access to a removed shop.
-      const mine = (await allUsers(auth)).filter((u) => claimsOf(u).vendorId === input.vendorId && isRole(claimsOf(u).role));
+      // Logins come from two places, so none is missed: the access records, and a full read of the Auth list.
+      // If the Auth list cannot be read in time, nothing is deleted (a login left behind would keep access).
+      const listed = await allUsers(auth);
+      if (!listed.complete) throw new HttpsError('deadline-exceeded', 'There are too many accounts to check in one go. Ask for anonymous-account cleanup to be switched on, then try again.');
+      const mine = byUid([listed.users, await recordedLogins(auth, input.vendorId)]).filter((u) => claimsOf(u).vendorId === input.vendorId && isRole(claimsOf(u).role));
       for (const u of mine) await auth.deleteUser(u.uid);
       const cleanup = db.batch();
       for (const u of mine) cleanup.delete(accessRef(u.uid));

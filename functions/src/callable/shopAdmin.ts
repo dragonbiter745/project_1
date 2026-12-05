@@ -8,7 +8,7 @@ import { app, db } from '../db';
 import { limitShared, requireUid, roleOf } from '../lib/guard';
 
 // Tests swap this for a fake: the Auth emulator is not part of the test run.
-let authClient: () => Pick<Auth, 'getUserByEmail' | 'updateUser'> = () => getAuth(app);
+let authClient: () => Pick<Auth, 'getUserByEmail' | 'getUser' | 'updateUser' | 'revokeRefreshTokens'> = () => getAuth(app);
 export const setAuthClient = (fn: typeof authClient) => {
   authClient = fn;
 };
@@ -165,13 +165,24 @@ export const shopAdmin = onCall({ region: REGION, maxInstances: 10, timeoutSecon
   if (input.action === 'SET_KITCHEN_PASSWORD') {
     await limitShared(`kitchen-password:${vendorId}`, 10, 3600);
     const auth = authClient();
-    const user = await auth.getUserByEmail(input.kitchenEmail).catch(() => null);
+    let user = await auth.getUserByEmail(input.kitchenEmail).catch(() => null);
+    if (!user) {
+      // The login's email may have been changed away from the one the owner knows: find it by its issued address.
+      const issued = await db.collection('vendorAccess').where('email', '==', input.kitchenEmail).where('vendorId', '==', vendorId).limit(1).get();
+      if (issued.docs[0]) user = await auth.getUser(issued.docs[0].id).catch(() => null);
+    }
     const claims = (user?.customClaims ?? {}) as { role?: string; vendorId?: string };
     // The same message for "no such account" and "someone else's account": no way to probe emails.
     if (!user || claims.vendorId !== vendorId || (claims.role !== 'vendorAdmin' && claims.role !== 'vendorStaff')) {
       throw new HttpsError('not-found', 'No kitchen login for this shop uses that email.');
     }
-    await auth.updateUser(user.uid, { password: input.password });
+    // The new password goes with the issued email: whoever moved the login to their own inbox loses its recovery.
+    const moved = typeof user.email === 'string' && user.email.toLowerCase() !== input.kitchenEmail;
+    await auth.updateUser(user.uid, { password: input.password, ...(moved ? { email: input.kitchenEmail, emailVerified: false } : {}) });
+    if (moved) await auth.revokeRefreshTokens(user.uid);
+    const accessDoc = db.doc(`vendorAccess/${user.uid}`);
+    const hadRecord = (await accessDoc.get()).exists;
+    await accessDoc.set({ uid: user.uid, email: input.kitchenEmail, vendorId, role: claims.role, ...(hadRecord ? {} : { activatedAt: Date.now(), legacy: true }) }, { merge: true });
     await audit({ action: 'SET_KITCHEN_PASSWORD', summary: `Changed the password of ${input.kitchenEmail}` });
     return { ok: true };
   }
