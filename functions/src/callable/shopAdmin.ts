@@ -178,7 +178,12 @@ export const shopAdmin = onCall({ region: REGION, maxInstances: 10, timeoutSecon
     }
     // The new password goes with the issued email: whoever moved the login to their own inbox loses its recovery.
     const moved = typeof user.email === 'string' && user.email.toLowerCase() !== input.kitchenEmail;
-    await auth.updateUser(user.uid, { password: input.password, ...(moved ? { email: input.kitchenEmail, emailVerified: false } : {}) });
+    try {
+      await auth.updateUser(user.uid, { password: input.password, ...(moved ? { email: input.kitchenEmail, emailVerified: false } : {}) });
+    } catch (err) {
+      if ((err as { code?: string }).code === 'auth/email-already-exists') throw new HttpsError('failed-precondition', 'That email now belongs to another account. Ask the court manager to set up the kitchen login again.');
+      throw err;
+    }
     if (moved) await auth.revokeRefreshTokens(user.uid);
     const accessDoc = db.doc(`vendorAccess/${user.uid}`);
     const hadRecord = (await accessDoc.get()).exists;

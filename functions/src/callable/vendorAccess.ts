@@ -82,7 +82,7 @@ async function recordedLogins(auth: AuthApi, vendorId?: string): Promise<UserRec
 
 const byUid = (lists: UserRecord[][]) => [...new Map(lists.flat().map((u) => [u.uid, u])).values()];
 
-export const vendorAccess = onCall({ region: REGION, maxInstances: 5, timeoutSeconds: 60, secrets: [RESEND_API_KEY] }, async (req) => {
+export const vendorAccess = onCall({ region: REGION, maxInstances: 5, timeoutSeconds: 120, secrets: [RESEND_API_KEY] }, async (req) => {
   const by = requireUid(req);
   if (roleOf(req).role !== 'master') throw new HttpsError('permission-denied', 'Only the court manager can do this.');
   requireSecondFactor(req);
@@ -99,13 +99,21 @@ export const vendorAccess = onCall({ region: REGION, maxInstances: 5, timeoutSec
     // The link goes to the address the court issued, never to one the account holder switched it to. A login
     // whose email was changed away is put back on its issued address first.
     const issued = typeof access.data()?.email === 'string' ? (access.data()!.email as string) : user.email!;
+    const email = issued;
+    await limitShared(`invite-email:${email}`, 5, 3600);
     if (user.email?.toLowerCase() !== issued.toLowerCase()) {
-      await auth.updateUser(user.uid, { email: issued, emailVerified: false });
+      try {
+        await auth.updateUser(user.uid, { email: issued, emailVerified: false });
+      } catch (err) {
+        if ((err as { code?: string }).code === 'auth/email-already-exists') {
+          throw new HttpsError('failed-precondition', `This login's address was changed, and ${issued} now belongs to another account. Remove this login and invite the shop again.`);
+        }
+        throw err;
+      }
+      // Whoever moved the login to their own inbox is signed out with it.
       await auth.revokeRefreshTokens(user.uid);
       await audit({ action: 'RESTORE_ISSUED_EMAIL', vendorId, email: issued, was: user.email ?? null });
     }
-    const email = issued;
-    await limitShared(`invite-email:${email}`, 5, 3600);
     const shop = await db.doc(`vendors/${vendorId}`).get();
     if (!shop.exists) throw new HttpsError('not-found', 'No such shop.');
     const token = crypto.randomBytes(32).toString('base64url');
@@ -132,7 +140,8 @@ export const vendorAccess = onCall({ region: REGION, maxInstances: 5, timeoutSec
 
   switch (input.action) {
     case 'LIST': {
-      const listed = await allUsers(auth);
+      // The screen must open quickly: a short look at the Auth list, plus every login that has an access record.
+      const listed = await allUsers(auth, 10_000);
       const staff = byUid([listed.users, await recordedLogins(auth)]).filter((u) => u.email && isRole(claimsOf(u).role) && claimsOf(u).vendorId);
       const access = new Map<string, FirebaseFirestore.DocumentData>();
       if (staff.length) for (const d of await db.getAll(...staff.map((u) => accessRef(u.uid)))) if (d.exists) access.set(d.id, d.data()!);
@@ -263,8 +272,8 @@ export const vendorAccess = onCall({ region: REGION, maxInstances: 5, timeoutSec
       // Every login for the shop goes either way: nobody keeps access to a removed shop.
       // Logins come from two places, so none is missed: the access records, and a full read of the Auth list.
       // If the Auth list cannot be read in time, nothing is deleted (a login left behind would keep access).
-      const listed = await allUsers(auth);
-      if (!listed.complete) throw new HttpsError('deadline-exceeded', 'There are too many accounts to check in one go. Ask for anonymous-account cleanup to be switched on, then try again.');
+      const listed = await allUsers(auth, 90_000);
+      if (!listed.complete) throw new HttpsError('deadline-exceeded', 'Could not check every account in time, so nothing was removed. Try again in a minute.');
       const mine = byUid([listed.users, await recordedLogins(auth, input.vendorId)]).filter((u) => claimsOf(u).vendorId === input.vendorId && isRole(claimsOf(u).role));
       for (const u of mine) await auth.deleteUser(u.uid);
       const cleanup = db.batch();

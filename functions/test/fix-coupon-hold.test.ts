@@ -77,3 +77,28 @@ describe('coupon holds cover the whole payable life of an order', () => {
     expect(use.exists ? use.data()!.count : 0).toBe(0);
   });
 });
+
+describe('an expired coupon order lets go of its coupon', () => {
+  beforeEach(async () => {
+    await resetDb();
+    await seed({ paymentsEnabled: true });
+    fakeRazorpay({
+      createOrder: (_u, body) => ({ json: { id: `order_${body.receipt}`, amount: body.amount, currency: 'INR', receipt: body.receipt, status: 'created' } }),
+      orderPayments: () => ({ json: { items: [] } }),
+    });
+  });
+
+  it('frees the hold and the reservation when the sweeper expires the order', async () => {
+    const uid = uniqueUid('exp');
+    const sessionId = await sessionFor(startSession, uid);
+    await call(couponAdmin, { action: 'SAVE', create: true, coupon: { ...couponBase, code: 'EXPONE', kind: 'FLAT', flatPaise: 1000, firstOrderOnly: false, perCustomerLimit: 1, totalLimit: 5 } }, 'boss', master);
+    const a = await call<any>(createCheckout, { sessionId, checkoutKey: 'exp-key-0001', items: [cart[0]!], customerPhone: '9123456780', couponCode: 'EXPONE' }, uid);
+    const t0 = Date.now();
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(t0 + 26 * MIN);
+    await reconcilePayments(t0 + 26 * MIN);
+    expect((await db.doc(`orders/${a.orderId}`).get()).data()!.status).toBe('EXPIRED');
+    expect((await db.doc(`couponHolds/EXPONE_${uid}`).get()).exists).toBe(false);
+    expect((await db.doc('coupons/EXPONE').get()).data()!.pending?.[a.orderId]).toBeUndefined();
+  });
+});

@@ -8,6 +8,8 @@ import { isOnlineOrder, syncParentStatus } from '../lib/orders';
 import { settleCapture, sweepLateRefunds } from '../lib/payments';
 import { refundOwed, sweepRefunds } from '../lib/refunds';
 import { nextStrikes, strikesRef, type Strikes } from '../lib/strikes';
+import { holdRef as couponHoldRef } from '../lib/coupons';
+import { FieldValue } from 'firebase-admin/firestore';
 
 // Shops' accept deadlines change rarely, so a minute-by-minute sweep must not re-read every shop each time.
 const SLA_TTL_MS = 10 * 60_000;
@@ -157,7 +159,14 @@ export async function reconcilePayments(now = Date.now()): Promise<{ paid: numbe
         // An online payment opened and never finished is a strike against that diner (see lib/strikes).
         const strikes = fresh.payment.mode === 'ONLINE' && fresh.uid ? strikesRef(fresh.uid) : null;
         const prev = strikes ? ((await tx.get(strikes)).data() as Strikes | undefined) : undefined;
+        // The expired order lets go of its coupon at once (a payment that still arrives is refunded as late).
+        const hold = fresh.coupon && fresh.uid ? couponHoldRef(fresh.coupon.code, fresh.uid) : null;
+        const holdOwner = hold ? ((await tx.get(hold)).data()?.orderId as string | undefined) : undefined;
+        const couponDoc = fresh.coupon ? db.collection('coupons').doc(fresh.coupon.code) : null;
+        const couponExists = couponDoc ? (await tx.get(couponDoc)).exists : false;
         tx.update(doc.ref, { status: 'EXPIRED', 'payment.status': 'FAILED', expiredAt: now, updatedAt: now });
+        if (hold && holdOwner === doc.id) tx.delete(hold);
+        if (couponDoc && couponExists) tx.update(couponDoc, { [`pending.${doc.id}`]: FieldValue.delete() });
         if (strikes) tx.set(strikes, nextStrikes(prev, now));
         return true;
       });
