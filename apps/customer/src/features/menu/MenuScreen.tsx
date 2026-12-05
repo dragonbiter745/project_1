@@ -18,6 +18,7 @@ import { ItemRow } from './ItemRow';
 import { ShopSwitcher } from './ShopSwitcher';
 import { ShopHero } from './ShopHero';
 import { Glyph, tonesFor, toneStyle } from './tones';
+import { mealRank, orderForMeal, useMealtime } from './mealtime';
 import { MENU_END_ID, sectionDomId, useScrollSpy } from './useScrollSpy';
 import { BrandMark, Button, Skeleton } from '@foodcourt/ui';
 
@@ -81,14 +82,19 @@ export function MenuScreen({ session, web }: MenuScreenProps) {
   const paused = vendor ? !vendor.acceptingOrders : false;
   const maintenance = useLocal((s) => s.config.flags.maintenance);
 
+  const meal = useMealtime();
+  // What fits the time of day comes first: breakfast in the morning, rice at lunch, snacks in the evening.
   const sections = useMemo(
     () =>
       menu
-        ? menu.categories
-            .map((cat) => ({ ...cat, items: vegOnly ? cat.items.filter((i) => i.veg) : cat.items }))
-            .filter((cat) => cat.items.length > 0)
+        ? orderForMeal(
+            menu.categories
+              .map((cat) => ({ ...cat, items: vegOnly ? cat.items.filter((i) => i.veg) : cat.items }))
+              .filter((cat) => cat.items.length > 0),
+            meal
+          )
         : [],
-    [menu, vegOnly]
+    [menu, vegOnly, meal]
   );
   const sectionIds = useMemo(() => sections.map((s) => s.id), [sections]);
   const { active, jumpTo } = useScrollSpy(sectionIds);
@@ -117,7 +123,7 @@ export function MenuScreen({ session, web }: MenuScreenProps) {
     <>
       {/* Everything above the sticky header is measured as one block for the pin-on-switch logic. */}
       <div ref={identityRef}>
-        <ShopHero vendor={vendor} menu={menu} top={<IdentityRow session={session} web={web} />} />
+        <ShopHero vendor={vendor} menu={menu} meal={meal} sections={sections} top={<IdentityRow session={session} web={web} />} />
       </div>
 
       <header
@@ -194,8 +200,9 @@ export function MenuScreen({ session, web }: MenuScreenProps) {
                     <h2 id={`cat-${cat.id}`} className="font-display text-[clamp(26px,6vw,34px)] font-extrabold leading-none">
                       {label}
                     </h2>
-                    <p className="mt-1 text-sm font-semibold tabular-nums">
+                    <p className="mt-1 flex flex-wrap items-center gap-2 text-sm font-semibold tabular-nums">
                       {cat.items.length} {cat.items.length === 1 ? 'dish' : 'dishes'}
+                      {mealRank(meal, cat.name) >= 0 && <span className="meal-tag">{meal.label}</span>}
                     </p>
                   </div>
                   <Glyph name={tone.glyph} className="section-glyph" />
@@ -246,7 +253,7 @@ function IdentityRow({ session, web }: IdentityRowProps) {
   const name = (member ? profile?.name || user?.name : null) ?? session?.displayName ?? 'Guest';
   const unread = useLocal((s) => Object.values(s.inbox).filter((m) => m.uid === user?.uid && !m.readAt).length);
   return (
-    <div className="mx-auto flex h-16 max-w-5xl items-center justify-between gap-3 pl-4 pr-2 pt-1">
+    <div className="mx-auto flex h-14 max-w-5xl items-center justify-between gap-3 pl-4 pr-2 pt-1">
       {web ? (
         <div className="min-w-0">
           <a href={LANDING_URL} className="block" aria-label="Qrave, home">

@@ -84,13 +84,13 @@
 .hero-pill {
   display: inline-flex;
   align-items: center;
-  gap: 7px;
-  height: 32px;
-  padding: 0 12px;
+  gap: 6px;
+  height: 28px;
+  padding: 0 10px;
   border-radius: 999px;
   background: #fff;
   color: rgb(var(--sun-ink));
-  font-size: 14px;
+  font-size: 13px;
   font-weight: 600;
   white-space: nowrap;
 }
@@ -112,6 +112,27 @@
   to {
     box-shadow: 0 0 0 8px rgb(47 158 68 / 0);
   }
+}
+
+/* The chip strip scrolls only sideways and fades at its right edge to say there is more. */
+.rail-strip {
+  mask-image: linear-gradient(to right, #000 calc(100% - 28px), transparent);
+}
+/* Nothing on the page may push it wider than the phone. */
+html,
+body {
+  overflow-x: clip;
+}
+.meal-tag {
+  display: inline-flex;
+  align-items: center;
+  height: 22px;
+  padding: 0 8px;
+  border-radius: 999px;
+  background: #ff7a2f;
+  color: #fff;
+  font-size: 12px;
+  font-weight: 700;
 }
 
 /* ── Rail: its underline and search button take the colour of the section you are reading ── */

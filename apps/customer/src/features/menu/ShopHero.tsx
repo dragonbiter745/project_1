@@ -1,10 +1,14 @@
 import type { ReactNode } from 'react';
 import { isOpenAt, type Vendor, type VendorMenu } from '@foodcourt/shared';
 import { cleanLabel } from '../../lib/format';
+import { mealRank, type Mealtime } from './mealtime';
 
 interface ShopHeroProps {
   vendor: Vendor | undefined;
   menu: VendorMenu | undefined;
+  /** The time of day, and the sections in the order the menu shows them. */
+  meal: Mealtime;
+  sections: Array<{ name: string }>;
   /** The brand and account row sits on the band too. */
   top: ReactNode;
 }
@@ -16,33 +20,36 @@ const clock = (hhmm: string): string => {
   return m ? `${h12}:${String(m).padStart(2, '0')} ${suffix}` : `${h12} ${suffix}`;
 };
 
-/** "Breakfast, dosa and rice & biryani" from the first three sections. */
-function servesLine(menu: VendorMenu | undefined): string {
-  const names = (menu?.categories ?? []).slice(0, 3).map((c) => cleanLabel(c.name).toLowerCase());
-  if (names.length === 0) return 'Order here and collect at the counter.';
-  const list = names.length === 1 ? names[0]! : `${names.slice(0, -1).join(', ')} and ${names[names.length - 1]}`;
-  const more = (menu?.categories.length ?? 0) > 3 ? ' and more' : '';
-  return `${list.charAt(0).toUpperCase()}${list.slice(1)}${more}. Order here, collect at the counter.`;
+/** "rice & biryani and roti & poori up first": the sections this mealtime put on top. */
+function mealLine(meal: Mealtime, sections: Array<{ name: string }>): string {
+  const names = sections
+    .filter((s) => mealRank(meal, s.name) >= 0)
+    .slice(0, 2)
+    .map((s) => cleanLabel(s.name).toLowerCase());
+  if (names.length === 0) return 'order here, collect at the counter';
+  return `${names.join(' and ')} up first`;
 }
 
-/** The shop's band: its name large on the brand orange, and a few facts as pills. */
-export function ShopHero({ vendor, menu, top }: ShopHeroProps) {
+/** The shop's band, kept short so the dishes start on the first screen. */
+export function ShopHero({ vendor, menu, meal, sections, top }: ShopHeroProps) {
   const open = vendor ? vendor.acceptingOrders && isOpenAt(vendor.hours) : false;
   const allVeg = Boolean(menu?.categories.length) && (menu?.categories ?? []).every((c) => c.items.every((i) => i.veg));
 
   return (
     <div className="shop-hero">
       {top}
-      <div className="mx-auto max-w-5xl px-4 pb-7 pt-3">
-        <h1 className="font-display text-[clamp(48px,13vw,84px)] font-extrabold leading-[0.95] [overflow-wrap:anywhere]">{vendor?.name ?? ' '}</h1>
-        <p className="hero-sub mt-2 max-w-[36ch] text-base">{servesLine(menu)}</p>
+      <div className="mx-auto max-w-5xl px-4 pb-4">
+        <h1 className="font-display text-[clamp(30px,8vw,44px)] font-extrabold leading-none [overflow-wrap:anywhere]">{vendor?.name ?? ' '}</h1>
+        <p className="hero-sub mt-1 truncate text-sm">
+          <strong className="font-bold">{meal.label}</strong> · {mealLine(meal, sections)}
+        </p>
         {vendor && (
-          <div className="mt-3.5 flex flex-wrap gap-2">
+          <div className="mt-2.5 flex flex-wrap gap-1.5">
             <span className="hero-pill">
               <i className={open ? 'live-dot' : 'live-dot is-off'} aria-hidden />
               {open ? `Open till ${clock(vendor.hours.close)}` : vendor.acceptingOrders ? `Opens ${clock(vendor.hours.open)}` : 'Not taking orders'}
             </span>
-            <span className="hero-pill">About {vendor.defaultPrepMin} min</span>
+            <span className="hero-pill">~{vendor.defaultPrepMin} min</span>
             {allVeg && <span className="hero-pill">100% veg</span>}
           </div>
         )}

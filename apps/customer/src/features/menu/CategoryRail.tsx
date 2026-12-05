@@ -32,22 +32,21 @@ export function CategoryRail({ categories, tones, activeId, onSelect, vegOnly, o
   }, [activeId]);
 
   return (
-    <nav
-      ref={railRef}
-      aria-label="Menu sections"
-      className="no-scrollbar relative mx-auto flex max-w-5xl items-center gap-2 overflow-x-auto px-4 pb-3"
-    >
-      {/* Pinned to the rail's left edge so search stays one tap away mid-scroll. */}
-      <span className="sticky -left-4 z-[1] -ml-4 flex shrink-0 items-center self-stretch bg-white pl-4 pr-1 after:pointer-events-none after:absolute after:inset-y-0 after:-right-3 after:w-3 after:bg-gradient-to-r after:from-white after:to-transparent after:content-['']">
-        <button
-          type="button"
-          onClick={onSearch}
-          aria-label="Search all shops"
-          className={cx(chipBase, 'rail-search grid h-10 w-10 place-items-center px-0')}
-        >
-          <Search className="h-4 w-4" strokeWidth={2} />
-        </button>
-      </span>
+    <div className="mx-auto flex max-w-5xl items-center gap-2 pb-2.5 pl-4">
+      {/* Search sits outside the scrolling strip, so it never slides away or drags the page sideways. */}
+      <button
+        type="button"
+        onClick={onSearch}
+        aria-label="Search all shops"
+        className={cx(chipBase, 'rail-search grid h-10 w-10 place-items-center px-0')}
+      >
+        <Search className="h-4 w-4" strokeWidth={2} />
+      </button>
+      <nav
+        ref={railRef}
+        aria-label="Menu sections"
+        className="rail-strip no-scrollbar relative flex min-w-0 flex-1 items-center gap-2 overflow-x-auto overscroll-x-contain pr-4"
+      >
       <button
         type="button"
         aria-pressed={vegOnly}
@@ -79,6 +78,7 @@ export function CategoryRail({ categories, tones, activeId, onSelect, vegOnly, o
           </button>
         );
       })}
-    </nav>
+      </nav>
+    </div>
   );
 }
