@@ -8,7 +8,7 @@ process.env.SHOP_ADMIN_URL = 'https://shopadmin.example.test';
 process.env.BRAND_URL = 'https://brand.example.test';
 process.env.MAIL_FROM = 'Qrave <test@example.test>';
 // Admin Auth calls (deleteUser, verifyIdToken) must never reach the real project from a test run.
-process.env.FIREBASE_AUTH_EMULATOR_HOST = '127.0.0.1:9099';
+process.env.FIREBASE_AUTH_EMULATOR_HOST ||= '127.0.0.1:9099';
 
 // No test may send a real push; tests that check pushes install their own fake.
 const { setPushSender } = await import('../src/lib/push');
