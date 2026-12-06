@@ -290,6 +290,231 @@ body {
   pointer-events: none;
 }
 
+/* ── Shelves: quick-commerce rows of cards ─────────────────────────────────── */
+.shelf {
+  padding-top: 22px;
+}
+.shelf-more {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: 2px;
+  height: 32px;
+  padding: 0 6px 0 12px;
+  border-radius: 999px;
+  background: var(--tn-t);
+  color: var(--tn-k);
+  font-size: 13px;
+  font-weight: 700;
+}
+.shelf-row {
+  display: flex;
+  gap: 10px;
+  overflow-x: auto;
+  overscroll-behavior-x: contain;
+  scroll-snap-type: x mandatory;
+  scroll-padding-inline: 16px;
+  padding: 2px 16px 6px;
+}
+.shelf-row > .product-card {
+  width: 136px;
+  flex: none;
+  scroll-snap-align: start;
+}
+.shelf-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 14px 10px;
+  padding: 2px 16px 6px;
+  animation: shelf-open 260ms var(--ease-out) both;
+}
+@media (min-width: 640px) {
+  .shelf-grid {
+    grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+  }
+}
+@keyframes shelf-open {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+}
+
+.product-card {
+  position: relative;
+  cursor: pointer;
+  outline: none;
+  transition: transform 140ms var(--ease-out);
+}
+.product-card:active {
+  transform: scale(0.97);
+}
+.product-card:focus-visible .card-media {
+  box-shadow: 0 0 0 3px var(--tn);
+}
+.card-media {
+  position: relative;
+  aspect-ratio: 1 / 1;
+  border-radius: 16px;
+  background: var(--tn-t);
+  box-shadow: inset 0 0 0 1px rgb(0 0 0 / 0.05);
+}
+.card-photo {
+  display: block;
+  width: 100%;
+  height: 100%;
+  border-radius: 16px;
+  object-fit: cover;
+}
+.product-card.is-out .card-photo {
+  opacity: 0.55;
+  filter: grayscale(1);
+}
+.product-card.is-in .card-media {
+  box-shadow: 0 0 0 2px var(--tn);
+}
+.card-tile {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  color: var(--tn);
+  border-radius: 16px;
+  background:
+    radial-gradient(color-mix(in srgb, var(--tn) 22%, transparent) 1.5px, transparent 2px) 0 0 / 12px 12px,
+    linear-gradient(145deg, var(--tn-t), color-mix(in srgb, var(--tn) 22%, var(--tn-t)));
+}
+.card-tile-mark {
+  position: absolute;
+  left: 10px;
+  top: 8px;
+  font-family: var(--font-display);
+  font-size: 15px;
+  font-weight: 800;
+  color: var(--tn-k);
+}
+.card-badge {
+  position: absolute;
+  left: 6px;
+  top: 6px;
+  padding: 3px 7px;
+  border-radius: 8px;
+  background: #fff;
+  color: #c2410c;
+  font-size: 11px;
+  font-weight: 800;
+  box-shadow: 0 2px 6px rgb(0 0 0 / 0.12);
+}
+.card-badge:first-letter {
+  text-transform: uppercase;
+}
+.card-soldout {
+  position: absolute;
+  left: 50%;
+  bottom: 8px;
+  transform: translateX(-50%);
+  padding: 4px 10px;
+  border-radius: 999px;
+  background: rgb(255 255 255 / 0.92);
+  color: rgb(var(--ink-3));
+  font-size: 12px;
+  font-weight: 700;
+  white-space: nowrap;
+}
+.card-action {
+  position: absolute;
+  right: 6px;
+  bottom: 6px;
+}
+.card-add,
+.card-stepper {
+  height: 34px;
+  border-radius: 10px;
+  box-shadow: 0 4px 10px -4px rgb(0 0 0 / 0.25);
+}
+.card-add {
+  min-width: 68px;
+  padding: 0 14px;
+  background: #fff;
+  border: 1.5px solid #2f9e44;
+  color: #2b8a3e;
+  font-size: 14px;
+  font-weight: 800;
+  letter-spacing: 0.02em;
+  animation: card-pop 220ms var(--ease-out);
+}
+.card-add:disabled {
+  opacity: 0.5;
+}
+.card-stepper {
+  display: grid;
+  grid-template-columns: 28px 26px 28px;
+  align-items: center;
+  background: #2f9e44;
+  color: #fff;
+  font-size: 15px;
+  font-weight: 800;
+  animation: card-pop 220ms var(--ease-out);
+}
+@keyframes card-pop {
+  from {
+    opacity: 0;
+    transform: scale(0.9);
+  }
+}
+
+/* "Shop by category": two rows of photo tiles that scroll sideways. */
+.cat-strip {
+  display: grid;
+  grid-auto-flow: column;
+  grid-template-rows: repeat(2, auto);
+  grid-auto-columns: 78px;
+  gap: 12px 12px;
+  overflow-x: auto;
+  overscroll-behavior-x: contain;
+  scroll-snap-type: x proximity;
+  scroll-padding-inline: 16px;
+  padding: 2px 16px 4px;
+}
+.cat-strip > li {
+  scroll-snap-align: start;
+}
+.cat-tile {
+  display: flex;
+  width: 100%;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+}
+.cat-tile-img {
+  display: grid;
+  width: 78px;
+  height: 78px;
+  place-items: center;
+  overflow: hidden;
+  border-radius: 20px;
+  background: var(--tn-t);
+  color: var(--tn);
+  box-shadow: inset 0 0 0 1.5px color-mix(in srgb, var(--tn) 30%, transparent);
+}
+.cat-tile-img img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.cat-tile-label {
+  display: -webkit-box;
+  min-height: 30px;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  color: rgb(var(--ink));
+  font-size: 12px;
+  font-weight: 700;
+  line-height: 15px;
+  text-align: center;
+}
+
 /* ── Dish sheet ──────────────────────────────────────────────────────────── */
 .dish-hero {
   color: var(--tn);
@@ -348,7 +573,11 @@ body {
   .dish-stepper,
   .dish-card,
   .menu-rail,
-  .meal-box {
+  .meal-box,
+  .product-card,
+  .shelf-grid,
+  .card-add,
+  .card-stepper {
     transition-duration: 1ms;
   }
 }

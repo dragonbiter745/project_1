@@ -4,7 +4,7 @@ import { Store, UserRound, UtensilsCrossed } from 'lucide-react';
 import { formatDailyCustomerNo, placeName } from '@foodcourt/shared';
 import { LegalLinks } from '../ui/LegalLinks';
 import { useAuth } from '../../lib/authStore';
-import { cleanLabel, cx } from '../../lib/format';
+import { cleanLabel, cx, prefersReducedMotion } from '../../lib/format';
 import { jsonEqual, useLocal } from '../../lib/store';
 import { Avatar } from '../account/Avatar';
 import { useProfile } from '../auth/profileStore';
@@ -13,10 +13,11 @@ import { SearchOverlay } from '../search/SearchOverlay';
 import { LANDING_URL } from '../session/orderMode';
 import type { TableSession } from '../session/useTableSession';
 import { useUi } from '../ui/uiStore';
-import { ItemRow } from './ItemRow';
+import { ProductCard } from './ProductCard';
+import { CategoryStrip, Shelf, shelfDomId } from './Shelf';
 import { ShopSwitcher } from './ShopSwitcher';
 import { ShopHero } from './ShopHero';
-import { Glyph, tonesFor, toneStyle } from './tones';
+import { tonesFor, toneStyle } from './tones';
 import { MealBar } from './MealBar';
 import { MEALS, byPopularity, sectionsForMeal, type Meal } from './meals';
 import { BrandMark, Button, Skeleton, VegDot } from '@foodcourt/ui';
@@ -41,6 +42,7 @@ export function MenuScreen({ session, web }: MenuScreenProps) {
   const [mealKey, setMealKey] = useState<Meal['key'] | null>(null);
   const [playEntrance] = useState(() => !entrancePlayed);
   const identityRef = useRef<HTMLDivElement>(null);
+  const headerRef = useRef<HTMLElement>(null);
   const searchInputRef = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
@@ -93,10 +95,28 @@ export function MenuScreen({ session, web }: MenuScreenProps) {
     () => byPopularity(sections.flatMap((cat) => cat.items.map((item) => ({ id: item.id, item, cat }))), popular),
     [sections, popular]
   );
-  const mealSections = useMemo(
-    () => (meal ? sectionsForMeal(sections, meal).map((cat) => ({ ...cat, items: byPopularity(cat.items, popular) })) : []),
+  // The shelves: every section, or the picked meal's sections; each shelf most ordered first.
+  const shelves = useMemo(
+    () => (meal ? sectionsForMeal(sections, meal) : sections).map((cat) => ({ ...cat, items: byPopularity(cat.items, popular) })),
     [sections, meal, popular]
   );
+  const topPicks = useMemo(() => {
+    const ids = new Set(shelves.map((c) => c.id));
+    return ranked.filter((r) => ids.has(r.cat.id)).slice(0, 12);
+  }, [ranked, shelves]);
+  const tiles = useMemo(
+    () => shelves.map((cat) => ({ id: cat.id, label: cleanLabel(cat.name), tone: toneById.get(cat.id)!, imageUrl: cat.items.find((i) => i.imageUrl)?.imageUrl })),
+    [shelves, toneById]
+  );
+  const dishCount = useMemo(() => shelves.reduce((n, c) => n + c.items.length, 0), [shelves]);
+
+  /** Scrolls a shelf to just under the pinned meal boxes. */
+  const jumpTo = (id: string) => {
+    const el = document.getElementById(shelfDomId(id));
+    if (!el) return;
+    const offset = (headerRef.current?.getBoundingClientRect().height ?? 0) + 4;
+    window.scrollTo({ top: el.getBoundingClientRect().top + window.scrollY - offset, behavior: prefersReducedMotion() ? 'auto' : 'smooth' });
+  };
 
   /** Keep the boxes pinned if they already are, so the list starts right under them. */
   const toListTop = () => {
@@ -127,6 +147,7 @@ export function MenuScreen({ session, web }: MenuScreenProps) {
       </div>
 
       <header
+        ref={headerRef}
         className="menu-rail sticky top-0 z-header bg-white/95 pt-2 backdrop-blur-xl backdrop-saturate-150"
         style={meal ? toneStyle(meal.tone) : RAIL_DEFAULT}
       >
@@ -138,39 +159,40 @@ export function MenuScreen({ session, web }: MenuScreenProps) {
         <MealBar selected={mealKey} onSelect={pickMeal} onSearch={openSearch} />
       </header>
 
-      <main className="mx-auto max-w-5xl px-4 pb-44">
-        <SignInNudge place="menu" className="mt-4" />
-        {maintenance && (
-          <div role="status" className="mt-4 rounded-card bg-danger-tint p-4 text-sm text-ink-2 ring-1 ring-inset ring-danger/20">
-            <span className="font-semibold text-ink">Ordering is paused for a few minutes.</span> You can keep browsing; your
-            cart is saved.
-          </div>
-        )}
-        {paused && vendor && (
-          <div
-            role="status"
-            className="mt-4 flex items-start gap-3 rounded-card bg-prep-tint p-4 text-sm text-ink-2 ring-1 ring-inset ring-prep/20"
-          >
-            <Store className="mt-0.5 h-[18px] w-[18px] shrink-0 text-prep" strokeWidth={1.75} />
-            <p>
-              <span className="font-semibold text-ink">{vendor.name} isn't taking orders right now.</span> You can still
-              browse the menu.
-            </p>
-          </div>
-        )}
+      <main className="mx-auto max-w-5xl pb-44">
+        <div className="px-4">
+          <SignInNudge place="menu" className="mt-4" />
+          {maintenance && (
+            <div role="status" className="mt-4 rounded-card bg-danger-tint p-4 text-sm text-ink-2 ring-1 ring-inset ring-danger/20">
+              <span className="font-semibold text-ink">Ordering is paused for a few minutes.</span> You can keep browsing; your
+              cart is saved.
+            </div>
+          )}
+          {paused && vendor && (
+            <div
+              role="status"
+              className="mt-4 flex items-start gap-3 rounded-card bg-prep-tint p-4 text-sm text-ink-2 ring-1 ring-inset ring-prep/20"
+            >
+              <Store className="mt-0.5 h-[18px] w-[18px] shrink-0 text-prep" strokeWidth={1.75} />
+              <p>
+                <span className="font-semibold text-ink">{vendor.name} isn't taking orders right now.</span> You can still
+                browse the menu.
+              </p>
+            </div>
+          )}
+        </div>
 
         {menu && (
-          <div className="mt-5 flex items-end justify-between gap-3">
-            <div className="min-w-0">
-              <h2 className="font-display text-[26px] font-extrabold leading-none text-ink">{meal ? meal.label : 'Most ordered'}</h2>
-              <p className="mt-1 text-sm text-ink-3">{meal ? 'Most ordered first in each section' : 'What students order most, first'}</p>
-            </div>
+          <div className="mt-4 flex items-center justify-between gap-3 px-4">
+            <p className="text-[13px] font-semibold text-ink-3">
+              {meal ? meal.label : 'All meals'} · {dishCount} {dishCount === 1 ? 'dish' : 'dishes'}
+            </p>
             <button
               type="button"
               aria-pressed={vegOnly}
               onClick={() => setVegOnly((v) => !v)}
               className={cx(
-                'pressable inline-flex h-9 shrink-0 items-center gap-1.5 rounded-full px-3.5 text-sm font-semibold ring-1 ring-inset',
+                'pressable inline-flex h-8 shrink-0 items-center gap-1.5 rounded-full px-3 text-[13px] font-semibold ring-1 ring-inset',
                 vegOnly ? 'bg-ready-tint text-veg ring-veg/40' : 'bg-surface text-ink-2 ring-line'
               )}
             >
@@ -181,7 +203,9 @@ export function MenuScreen({ session, web }: MenuScreenProps) {
         )}
 
         {!menu ? (
-          <MenuSkeleton />
+          <div className="px-4">
+            <MenuSkeleton />
+          </div>
         ) : sections.length === 0 ? (
           <div className="px-6 py-16 text-center">
             <span className="mx-auto grid h-12 w-12 place-items-center rounded-full bg-surface-2 text-ink-3">
@@ -193,49 +217,39 @@ export function MenuScreen({ session, web }: MenuScreenProps) {
               Show all dishes
             </Button>
           </div>
-        ) : !meal ? (
-          <ul className={cx('mt-3 grid grid-cols-1 gap-2.5 md:grid-cols-2', playEntrance && 'enter-up')}>
-            {ranked.map(({ item, cat }) => (
-              <ItemRow
-                key={item.id}
-                item={item}
-                vendorId={vendorId}
-                soldOut={Boolean(unavailable[item.id])}
-                paused={paused}
-                tone={toneById.get(cat.id)!}
-                section={cleanLabel(cat.name)}
-              />
-            ))}
-          </ul>
-        ) : mealSections.length === 0 ? (
+        ) : shelves.length === 0 ? (
           <div className="px-6 py-16 text-center">
             <p className="text-base font-semibold text-ink">
-              No {meal.label.toLowerCase()} dishes at {vendor?.name}
+              No {meal?.label.toLowerCase()} dishes at {vendor?.name}
             </p>
             <Button variant="outline" className="mt-5" onClick={() => pickMeal(null)}>
               Show all dishes
             </Button>
           </div>
         ) : (
-          mealSections.map((cat) => {
-            const tone = toneById.get(cat.id)!;
-            const label = cleanLabel(cat.name);
-            return (
-              <section key={cat.id} aria-labelledby={`cat-${cat.id}`} className="pt-6" style={toneStyle(tone)}>
-                <div className="section-head">
-                  <div className="min-w-0">
-                    <h3 id={`cat-${cat.id}`} className="font-display text-[clamp(24px,5.5vw,30px)] font-extrabold leading-none">
-                      {label}
-                    </h3>
-                    <p className="mt-1 text-sm font-semibold tabular-nums">
-                      {cat.items.length} {cat.items.length === 1 ? 'dish' : 'dishes'}
-                    </p>
-                  </div>
-                  <Glyph name={tone.glyph} className="section-glyph" />
-                </div>
-                <ul className="mt-2.5 grid grid-cols-1 gap-2.5 md:grid-cols-2">
+          <div className={cx(playEntrance && 'enter-up')}>
+            {shelves.length > 1 && <CategoryStrip tiles={tiles} onPick={jumpTo} />}
+            <Shelf id="most-ordered" title={meal ? `Most ordered for ${meal.label.toLowerCase()}` : 'Most ordered'} note="What students here order most" tone={meal?.tone ?? toneById.get(topPicks[0]!.cat.id)!}>
+              {topPicks.map(({ item, cat }, i) => (
+                <ProductCard
+                  key={item.id}
+                  item={item}
+                  vendorId={vendorId}
+                  soldOut={Boolean(unavailable[item.id])}
+                  paused={paused}
+                  tone={toneById.get(cat.id)!}
+                  section={cleanLabel(cat.name)}
+                  badge={i < 3 ? 'Bestseller' : undefined}
+                />
+              ))}
+            </Shelf>
+            {shelves.map((cat) => {
+              const tone = toneById.get(cat.id)!;
+              const label = cleanLabel(cat.name);
+              return (
+                <Shelf key={cat.id} id={cat.id} title={label} note={`${cat.items.length} ${cat.items.length === 1 ? 'dish' : 'dishes'}`} tone={tone}>
                   {cat.items.map((item) => (
-                    <ItemRow
+                    <ProductCard
                       key={item.id}
                       item={item}
                       vendorId={vendorId}
@@ -245,12 +259,12 @@ export function MenuScreen({ session, web }: MenuScreenProps) {
                       section={label}
                     />
                   ))}
-                </ul>
-              </section>
-            );
-          })
+                </Shelf>
+              );
+            })}
+          </div>
         )}
-        <LegalLinks className="mt-10" />
+        <LegalLinks className="mt-10 px-4" />
       </main>
 
       <SearchOverlay
