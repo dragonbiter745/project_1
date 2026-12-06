@@ -119,7 +119,9 @@ body {
   padding: 0 6px;
 }
 .meal-tabs > .meal-tab {
-  flex: 1 0 62px;
+  flex: 1 0 auto;
+  min-width: 62px;
+  padding-inline: 4px;
 }
 /* Meal tabs: a round dish photo and a label; the picked one is bold with a bar in its colour. */
 .meal-tab {

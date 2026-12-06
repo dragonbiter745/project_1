@@ -229,7 +229,7 @@ export function MenuScreen({ session, web }: MenuScreenProps) {
         ) : shelves.length === 0 ? (
           <div className="px-6 py-16 text-center">
             <p className="text-base font-semibold text-ink">
-              {meal?.key === 'favourites' ? `${vendor?.name ?? 'This shop'} hasn't picked its favourites yet` : `No ${meal?.label.toLowerCase()} dishes at ${vendor?.name}`}
+              {meal?.key === 'favourites' ? `${vendor?.name ?? 'This shop'} hasn't picked everyone's favourites yet` : `No ${meal?.label.toLowerCase()} dishes at ${vendor?.name}`}
             </p>
             <Button variant="outline" className="mt-5" onClick={() => pickMeal(null)}>
               Show all dishes
@@ -238,7 +238,7 @@ export function MenuScreen({ session, web }: MenuScreenProps) {
         ) : (
           <div className={cx(playEntrance && 'enter-up')}>
             {shelves.length > 1 && <CategoryStrip tiles={tiles} onPick={jumpTo} />}
-            <Shelf id="most-ordered" title={!meal ? 'Most ordered' : meal.key === 'favourites' ? 'Student favourites' : `Most ordered for ${meal.label.toLowerCase()}`} note={meal?.key === 'favourites' ? 'The ones everyone keeps coming back for' : 'What students here order most'} tone={meal?.tone ?? toneById.get(topPicks[0]!.cat.id)!}>
+            <Shelf id="most-ordered" title={!meal ? 'Most ordered' : meal.key === 'favourites' ? "Everyone's favourites" : `Most ordered for ${meal.label.toLowerCase()}`} note={meal?.key === 'favourites' ? 'The ones everyone keeps coming back for' : 'What students here order most'} tone={meal?.tone ?? toneById.get(topPicks[0]!.cat.id)!}>
               {topPicks.map(({ item, cat }, i) => (
                 <ProductCard
                   key={item.id}

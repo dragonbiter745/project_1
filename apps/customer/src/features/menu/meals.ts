@@ -21,7 +21,7 @@ const MEAL_TONE: Record<MealKey, Tone> = {
 };
 
 export const TABS: Tab[] = [
-  { key: 'favourites', label: 'Favourites', tone: toneFor('waffle', 0) },
+  { key: 'favourites', label: "Everyone's Fav", tone: toneFor('waffle', 0) },
   ...MEAL_KEYS.map((key) => ({ key, label: MEAL_LABELS[key], tone: MEAL_TONE[key] })),
 ];
 
