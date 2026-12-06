@@ -7,11 +7,12 @@
  * dish's imageUrl at it and bumps the menu version so the catalogue rebuilds. Dishes not in the manifest
  * keep whatever photo they have. The shop can replace any photo later from Shop admin.
  *
- * Photos come from Openverse, all under licences that allow commercial use and resizing; the site's
+ * Photos come from Openverse and Wikimedia Commons, all under licences that allow commercial use and resizing; the site's
  * photo-credits page lists each one's author and licence.
  *
  *   GCLOUD_PROJECT=reva-nest-foodcourt npx ts-node src/taamara-photos.ts <folder>            # preview
  *   GCLOUD_PROJECT=reva-nest-foodcourt npx ts-node src/taamara-photos.ts <folder> --apply    # do it
+ * Replacing photos already live: add --suffix=-v2 (then -v3...) so phones fetch the new files.
  * With the emulator: FIRESTORE_EMULATOR_HOST=127.0.0.1:8080 FIREBASE_STORAGE_EMULATOR_HOST=127.0.0.1:9199
  * GCLOUD_PROJECT=demo-foodcourt.
  */
@@ -32,6 +33,12 @@ const APPLY = process.argv.includes('--apply');
 const VENDOR_ID = 'vendor-taamara';
 const BUCKET = process.env.STORAGE_BUCKET || `${PROJECT}.firebasestorage.app`;
 const EMU = process.env.FIREBASE_STORAGE_EMULATOR_HOST;
+/** New photos at an existing dish need a new name: menu photos are cached for a year under their URL. */
+const SUFFIX = (process.argv.find((a) => a.startsWith('--suffix=')) ?? '').slice('--suffix='.length);
+if (SUFFIX && !/^-[a-z0-9]+$/.test(SUFFIX)) {
+  console.error('--suffix must look like -v2');
+  process.exit(1);
+}
 
 const app = initializeApp({ projectId: PROJECT, storageBucket: BUCKET });
 const db = getFirestore(app, process.env.FIRESTORE_DATABASE || 'default');
@@ -49,7 +56,7 @@ async function main() {
 
   const urls = new Map<string, string>();
   for (const [itemId, file] of Object.entries(manifest)) {
-    const path = `menus/${VENDOR_ID}/${itemId}.jpg`;
+    const path = `menus/${VENDOR_ID}/${itemId}${SUFFIX}.jpg`;
     urls.set(itemId, publicUrl(path));
     console.log(`• ${itemId} ← ${file}`);
     if (!APPLY) continue;

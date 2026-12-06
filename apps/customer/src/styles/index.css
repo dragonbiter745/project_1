@@ -109,34 +109,74 @@ body {
 
 /* ── Rail: its underline and search button take the colour of the section you are reading ── */
 .menu-rail {
-  border-bottom: 3px solid var(--tn);
-  transition: border-color 300ms ease;
+  border-bottom: 1px solid rgb(0 0 0 / 0.07);
+  box-shadow: 0 6px 16px -14px rgb(0 0 0 / 0.35);
 }
-/* The four meal boxes: tinted in their own colour, filled when picked. */
-.meal-box {
-  border-radius: 16px;
-  background: var(--tn-t);
-  color: var(--tn-k);
-  box-shadow: inset 0 0 0 1.5px color-mix(in srgb, var(--tn) 35%, transparent);
-  transition: background-color 200ms ease, color 200ms ease, box-shadow 200ms ease, transform 140ms var(--ease-out);
+/* Meal tabs: a round dish photo and a label; the picked one is bold with a bar in its colour. */
+.meal-tab {
+  position: relative;
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 0 9px;
+  color: rgb(var(--ink-3));
 }
-.meal-box svg {
-  color: var(--tn);
-  transition: color 200ms ease;
-}
-.meal-box.is-on {
+.meal-tab::after {
+  content: '';
+  position: absolute;
+  left: 22%;
+  right: 22%;
+  bottom: 0;
+  height: 3px;
+  border-radius: 3px 3px 0 0;
   background: var(--tn);
-  color: var(--tn-o);
-  box-shadow: 0 6px 14px -8px var(--tn);
+  transform: scaleX(0);
+  transition: transform 220ms var(--ease-out);
 }
-.meal-box.is-on svg {
-  color: var(--tn-o);
-}
-.meal-search {
-  background: #fff;
+.meal-tab.is-on {
   color: rgb(var(--ink));
-  box-shadow: inset 0 0 0 1.5px #e2d9ce;
 }
+.meal-tab.is-on::after {
+  transform: scaleX(1);
+}
+.meal-tab-img {
+  display: grid;
+  width: 46px;
+  height: 46px;
+  place-items: center;
+  overflow: hidden;
+  border-radius: 50%;
+  background: var(--tn-t, #fff1e8);
+  color: var(--tn);
+  box-shadow: 0 0 0 2px #fff, 0 0 0 3.5px transparent;
+  transition: box-shadow 200ms ease, transform 200ms var(--ease-out);
+}
+.meal-tab-img img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.meal-tab.is-on .meal-tab-img {
+  box-shadow: 0 0 0 2px #fff, 0 0 0 4px var(--tn);
+  transform: scale(1.06);
+}
+.meal-tab-all {
+  background: #fff1e8;
+}
+.meal-tab-label {
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 12.5px;
+  font-weight: 600;
+}
+.meal-tab.is-on .meal-tab-label {
+  font-weight: 800;
+}
+
 
 /* ── Sections and dish cards ─────────────────────────────────────────────── */
 .section-head {
@@ -476,6 +516,14 @@ body {
   scroll-padding-inline: 16px;
   padding: 2px 16px 4px;
 }
+@media (min-width: 640px) {
+  .cat-strip {
+    grid-auto-flow: row;
+    grid-template-rows: none;
+    grid-template-columns: repeat(auto-fill, minmax(92px, 1fr));
+    overflow: visible;
+  }
+}
 .cat-strip > li {
   scroll-snap-align: start;
 }
@@ -572,8 +620,8 @@ body {
   .dish-add-btn,
   .dish-stepper,
   .dish-card,
-  .menu-rail,
-  .meal-box,
+  .meal-tab::after,
+  .meal-tab-img,
   .product-card,
   .shelf-grid,
   .card-add,

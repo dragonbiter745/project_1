@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
 import { flushSync } from 'react-dom';
-import { Store, UserRound, UtensilsCrossed } from 'lucide-react';
+import { Search, Store, UserRound, UtensilsCrossed } from 'lucide-react';
 import { formatDailyCustomerNo, placeName } from '@foodcourt/shared';
 import { LegalLinks } from '../ui/LegalLinks';
 import { useAuth } from '../../lib/authStore';
@@ -23,8 +23,6 @@ import { MEALS, byPopularity, sectionsForMeal, type Meal } from './meals';
 import { BrandMark, Button, Skeleton, VegDot } from '@foodcourt/ui';
 
 const NONE_UNAVAILABLE: Record<string, boolean> = {};
-/** The rail's underline before a meal is picked: Qrave orange. */
-const RAIL_DEFAULT = { '--tn': '#ff7a2f' } as CSSProperties;
 let entrancePlayed = false;
 
 interface MenuScreenProps {
@@ -108,6 +106,20 @@ export function MenuScreen({ session, web }: MenuScreenProps) {
     () => shelves.map((cat) => ({ id: cat.id, label: cleanLabel(cat.name), tone: toneById.get(cat.id)!, imageUrl: cat.items.find((i) => i.imageUrl)?.imageUrl })),
     [shelves, toneById]
   );
+  // Each meal tab shows its most ordered dish that has a photo, from the meal's best-matching section.
+  const mealPhotos = useMemo(() => {
+    const out: Partial<Record<Meal['key'], string>> = {};
+    for (const m of MEALS) {
+      for (const cat of sectionsForMeal(menu?.categories ?? [], m)) {
+        const url = byPopularity(cat.items, popular).find((i) => i.imageUrl)?.imageUrl;
+        if (url) {
+          out[m.key] = url;
+          break;
+        }
+      }
+    }
+    return out;
+  }, [menu, popular]);
   const dishCount = useMemo(() => shelves.reduce((n, c) => n + c.items.length, 0), [shelves]);
 
   /** Scrolls a shelf to just under the pinned meal boxes. */
@@ -143,20 +155,19 @@ export function MenuScreen({ session, web }: MenuScreenProps) {
     <>
       {/* Everything above the sticky header is measured as one block for the pin-on-switch logic. */}
       <div ref={identityRef}>
-        <ShopHero vendor={vendor} menu={menu} top={<IdentityRow session={session} web={web} />} />
+        <ShopHero vendor={vendor} menu={menu} top={<IdentityRow session={session} web={web} onSearch={openSearch} />} />
       </div>
 
       <header
         ref={headerRef}
         className="menu-rail sticky top-0 z-header bg-white/95 pt-2 backdrop-blur-xl backdrop-saturate-150"
-        style={meal ? toneStyle(meal.tone) : RAIL_DEFAULT}
       >
         {vendors.length > 1 && (
           <div className="mx-auto max-w-5xl px-4 pb-3">
             <ShopSwitcher vendors={vendors} activeId={vendorId} onChange={switchVendor} />
           </div>
         )}
-        <MealBar selected={mealKey} onSelect={pickMeal} onSearch={openSearch} />
+        <MealBar selected={mealKey} onSelect={pickMeal} photos={mealPhotos} />
       </header>
 
       <main className="mx-auto max-w-5xl pb-44">
@@ -281,9 +292,10 @@ export function MenuScreen({ session, web }: MenuScreenProps) {
 interface IdentityRowProps {
   session: TableSession | null;
   web?: boolean;
+  onSearch: () => void;
 }
 
-function IdentityRow({ session, web }: IdentityRowProps) {
+function IdentityRow({ session, web, onSearch }: IdentityRowProps) {
   const profile = useProfile((s) => s.profile);
   const user = useAuth((s) => s.user);
   const show = useUi((s) => s.show);
@@ -314,7 +326,10 @@ function IdentityRow({ session, web }: IdentityRowProps) {
           </div>
         </div>
       )}
-      <div className="flex shrink-0 items-center">
+      <div className="flex shrink-0 items-center gap-1">
+        <button type="button" onClick={onSearch} aria-label="Search all shops" className="pressable grid h-10 w-10 place-items-center rounded-full bg-white text-ink ring-1 ring-inset ring-line">
+          <Search className="h-[18px] w-[18px]" strokeWidth={2.25} />
+        </button>
         {!member && (
           <Button variant="quiet" size="sm" onClick={() => showLogin()}>
             Sign in
