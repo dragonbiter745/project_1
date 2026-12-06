@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { ArrowDown, ArrowUp, ChevronRight, ImageIcon, Pencil, Plus } from 'lucide-react';
 import { shopAdmin } from '@foodcourt/firebase-client/shop-admin';
-import { formatPaise, type MenuCategory } from '@foodcourt/shared';
+import { MEAL_LABELS, formatPaise, isFavourite, mealsOf, type MenuCategory } from '@foodcourt/shared';
 import { Button, Skeleton, VegDot, cx, run } from '@foodcourt/ui';
 import { useLocal } from '../lib/store';
 import { ItemSheet, type ItemTarget } from './ItemSheet';
@@ -76,6 +76,9 @@ export function Menu({ vendorId }: { vendorId: string }) {
               )}
               <h2 id={`sec-${category.id}`} className="min-w-0 flex-1 truncate text-lg font-semibold tracking-tight text-ink">
                 {category.name} <span className="text-sm font-medium text-ink-3">· {items.length}</span>
+                <span className="block truncate text-xs font-medium text-ink-3">
+                  {mealsOf(category).length ? `Shows under ${mealsOf(category).map((m) => MEAL_LABELS[m]).join(', ')}` : 'Shows under All only'}
+                </span>
               </h2>
               {!sectionOrdering && (
                 <>
@@ -113,6 +116,7 @@ export function Menu({ vendorId }: { vendorId: string }) {
                       </span>
                       <span className="mt-0.5 flex items-center gap-2 text-sm">
                         <span className="font-semibold tabular-nums text-ink-2">{formatPaise(dish.pricePaise)}</span>
+                        {isFavourite(dish) && <span className="rounded-full bg-accent-tint px-2 py-0.5 text-xs font-semibold text-accent-ink">Favourite</span>}
                         {soldOut[dish.id] && <span className="rounded-full bg-danger-tint px-2 py-0.5 text-xs font-semibold text-danger">Sold out</span>}
                         {!dish.imageUrl && !soldOut[dish.id] && <span className="text-xs text-ink-3">No photo</span>}
                       </span>

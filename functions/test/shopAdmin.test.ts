@@ -85,6 +85,27 @@ describe('shop admin', () => {
     expect(menu.categories[1]!.items.map((i) => i.id)).toEqual(['rm-2', 'rm-1']);
   });
 
+  it('marks a dish as a student favourite, keeps the mark on plain edits and clears it on request', async () => {
+    const base = { action: 'SAVE_ITEM', categoryId: 'c', itemId: 'rm-1', name: 'Paneer Roll', pricePaise: 9000, veg: true };
+    await act({ ...base, requestKey: 'favourite-1', favourite: true });
+    expect((await menuOf()).categories[0]!.items.find((i) => i.id === 'rm-1')!.tags).toEqual(['favourite']);
+    await act({ ...base, requestKey: 'favourite-2', name: 'Paneer Tikka Roll' });
+    expect((await menuOf()).categories[0]!.items.find((i) => i.id === 'rm-1')!.tags).toEqual(['favourite']);
+    await act({ ...base, requestKey: 'favourite-3', favourite: false });
+    expect((await menuOf()).categories[0]!.items.find((i) => i.id === 'rm-1')!.tags).toBeUndefined();
+  });
+
+  it('sets the meal tabs a section shows under, and rejects unknown meals', async () => {
+    await act({ action: 'SAVE_CATEGORY', requestKey: 'meal-tabs-1', categoryId: 'c', name: 'Main', meals: ['lunch', 'dinner', 'lunch'] });
+    expect((await menuOf()).categories[0]!.meals).toEqual(['lunch', 'dinner']);
+    // A rename without meals leaves them as they were.
+    await act({ action: 'SAVE_CATEGORY', requestKey: 'meal-tabs-2', categoryId: 'c', name: 'Mains' });
+    expect((await menuOf()).categories[0]).toMatchObject({ name: 'Mains', meals: ['lunch', 'dinner'] });
+    await act({ action: 'SAVE_CATEGORY', requestKey: 'meal-tabs-3', categoryId: 'c', name: 'Mains', meals: [] });
+    expect((await menuOf()).categories[0]!.meals).toEqual([]);
+    await expect(act({ action: 'SAVE_CATEGORY', requestKey: 'meal-tabs-4', categoryId: 'c', name: 'Mains', meals: ['brunch'] })).rejects.toMatchObject({ code: 'invalid-argument' });
+  });
+
   it('moves a dish to another section when it is saved there', async () => {
     await act({ action: 'SAVE_CATEGORY', requestKey: 'sec-specials-01', name: 'Specials' });
     const specials = (await menuOf()).categories[1]!.id;

@@ -1,27 +1,27 @@
 import { LayoutGrid } from 'lucide-react';
 import { thumbUrlOf } from '@foodcourt/shared';
 import { cx } from '../../lib/format';
-import { MEALS, type Meal } from './meals';
+import { TABS, type TabKey } from './meals';
 import { Glyph, toneStyle } from './tones';
 
 interface MealBarProps {
-  selected: Meal['key'] | null;
-  onSelect: (key: Meal['key'] | null) => void;
+  selected: TabKey | null;
+  onSelect: (key: TabKey | null) => void;
   /** A real dish photo for each meal (its most ordered dish that has one). */
-  photos: Partial<Record<Meal['key'], string>>;
+  photos: Partial<Record<TabKey, string>>;
 }
 
-/** Tabs pinned under the shop band: All, then the four meals, each with a round photo of a dish. */
+/** Tabs pinned under the shop band: All, Favourites, then the four meals, each with a round photo of a dish. */
 export function MealBar({ selected, onSelect, photos }: MealBarProps) {
   return (
-    <nav aria-label="Meals" className="mx-auto grid max-w-5xl grid-cols-5 px-2">
+    <nav aria-label="Meals" className="meal-tabs no-scrollbar mx-auto max-w-5xl">
       <button type="button" aria-pressed={selected === null} onClick={() => onSelect(null)} className={cx('meal-tab pressable', selected === null && 'is-on')} style={{ '--tn': '#ff7a2f' } as React.CSSProperties}>
         <span className="meal-tab-img meal-tab-all">
           <LayoutGrid className="h-5 w-5" strokeWidth={2.25} />
         </span>
         <span className="meal-tab-label">All</span>
       </button>
-      {MEALS.map((meal) => {
+      {TABS.map((meal) => {
         const on = meal.key === selected;
         const photo = photos[meal.key];
         return (

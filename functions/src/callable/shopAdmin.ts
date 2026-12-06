@@ -2,7 +2,7 @@ import * as crypto from 'crypto';
 import { getAuth, type Auth } from 'firebase-admin/auth';
 import { FieldValue } from 'firebase-admin/firestore';
 import { HttpsError, onCall } from 'firebase-functions/v2/https';
-import { ShopAdminActionSchema, type MenuCategory, type MenuItem, type ShopAdminInput, type VendorMenu } from '@foodcourt/shared';
+import { FAVOURITE_TAG, ShopAdminActionSchema, type MenuCategory, type MenuItem, type ShopAdminInput, type VendorMenu } from '@foodcourt/shared';
 import { REGION, projectId } from '../config';
 import { app, db } from '../db';
 import { limitShared, requireUid, roleOf } from '../lib/guard';
@@ -68,6 +68,10 @@ function applyMenu(menu: VendorMenu, input: ShopAdminInput, vendorId: string): {
       if (input.itemId && !existing) fail('not-found', 'That dish was removed. Reload the menu.');
       if (!existing && count() >= MAX_ITEMS) fail('failed-precondition', `A menu can hold ${MAX_ITEMS} dishes.`);
       const sameSection = target.items.some((i) => i.id === itemId);
+      // Tags carry over; the Favourites mark changes only when the page sends it.
+      const others = (existing?.tags ?? []).filter((t) => t !== FAVOURITE_TAG);
+      const wasFavourite = Boolean(existing?.tags?.includes(FAVOURITE_TAG));
+      const tags = (input.favourite ?? wasFavourite) ? [...others, FAVOURITE_TAG] : others;
       const item: MenuItem = {
         id: itemId,
         name: input.name,
@@ -78,7 +82,7 @@ function applyMenu(menu: VendorMenu, input: ShopAdminInput, vendorId: string): {
         ...(input.desc ? { desc: input.desc } : {}),
         ...(input.imageUrl ? { imageUrl: input.imageUrl } : {}),
         ...(input.prepMin ? { prepMin: input.prepMin } : {}),
-        ...(existing?.tags?.length ? { tags: existing.tags } : {}),
+        ...(tags.length ? { tags } : {}),
       };
       for (const c of categories) c.items = c.items.filter((i) => i.id !== itemId);
       target.items.push(item);
@@ -95,14 +99,17 @@ function applyMenu(menu: VendorMenu, input: ShopAdminInput, vendorId: string): {
     case 'SAVE_CATEGORY': {
       const existing = input.categoryId ? find(input.categoryId) : undefined;
       if (input.categoryId && !existing) fail('not-found', 'That section no longer exists. Reload the menu.');
+      const meals = input.meals ? [...new Set(input.meals)] : undefined;
       if (existing) {
+        const renamed = existing.name !== input.name;
         existing.name = input.name;
-        return next(`Renamed section to ${input.name}`);
+        if (meals) existing.meals = meals;
+        return next(renamed ? `Renamed section to ${input.name}` : `Updated section ${input.name}`);
       }
       const id = `c${hash(`${vendorId}:${input.requestKey}`)}`;
       if (categories.some((c) => c.id === id)) return next(`Added section ${input.name}`);
       if (categories.length >= MAX_CATEGORIES) fail('failed-precondition', `A menu can hold ${MAX_CATEGORIES} sections.`);
-      categories.push({ id, name: input.name, sort: categories.reduce((m, c) => Math.max(m, c.sort), 0) + 1, items: [] });
+      categories.push({ id, name: input.name, sort: categories.reduce((m, c) => Math.max(m, c.sort), 0) + 1, items: [], ...(meals ? { meals } : {}) });
       return next(`Added section ${input.name}`);
     }
     case 'DELETE_CATEGORY': {

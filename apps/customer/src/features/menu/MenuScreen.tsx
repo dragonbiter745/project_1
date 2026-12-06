@@ -19,7 +19,7 @@ import { ShopSwitcher } from './ShopSwitcher';
 import { ShopHero } from './ShopHero';
 import { tonesFor, toneStyle } from './tones';
 import { MealBar } from './MealBar';
-import { MEALS, byPopularity, sectionsForMeal, type Meal } from './meals';
+import { TABS, byPopularity, shelvesForTab, type TabKey } from './meals';
 import { BrandMark, Button, Skeleton, VegDot } from '@foodcourt/ui';
 
 const NONE_UNAVAILABLE: Record<string, boolean> = {};
@@ -37,7 +37,7 @@ export function MenuScreen({ session, web }: MenuScreenProps) {
   const [vendorId, setVendorId] = useState(() => vendors[0]?.id ?? '');
   const [vegOnly, setVegOnly] = useState(false);
   const [searchOpen, setSearchOpen] = useState(false);
-  const [mealKey, setMealKey] = useState<Meal['key'] | null>(null);
+  const [mealKey, setMealKey] = useState<TabKey | null>(null);
   const [playEntrance] = useState(() => !entrancePlayed);
   const identityRef = useRef<HTMLDivElement>(null);
   const headerRef = useRef<HTMLElement>(null);
@@ -87,7 +87,7 @@ export function MenuScreen({ session, web }: MenuScreenProps) {
     const list = tonesFor(cats.map((c) => cleanLabel(c.name)));
     return new Map(cats.map((c, i) => [c.id, list[i]!]));
   }, [menu]);
-  const meal = MEALS.find((m) => m.key === mealKey);
+  const meal = TABS.find((m) => m.key === mealKey);
   // No box picked: every dish, most ordered first. A box picked: that meal's sections, each most ordered first.
   const ranked = useMemo(
     () => byPopularity(sections.flatMap((cat) => cat.items.map((item) => ({ id: item.id, item, cat }))), popular),
@@ -95,7 +95,7 @@ export function MenuScreen({ session, web }: MenuScreenProps) {
   );
   // The shelves: every section, or the picked meal's sections; each shelf most ordered first.
   const shelves = useMemo(
-    () => (meal ? sectionsForMeal(sections, meal) : sections).map((cat) => ({ ...cat, items: byPopularity(cat.items, popular) })),
+    () => (meal ? shelvesForTab(sections, meal.key) : sections).map((cat) => ({ ...cat, items: byPopularity(cat.items, popular) })),
     [sections, meal, popular]
   );
   const topPicks = useMemo(() => {
@@ -108,15 +108,13 @@ export function MenuScreen({ session, web }: MenuScreenProps) {
   );
   // Each meal tab shows its most ordered dish that has a photo, from the meal's best-matching section.
   const mealPhotos = useMemo(() => {
-    const out: Partial<Record<Meal['key'], string>> = {};
-    for (const m of MEALS) {
-      for (const cat of sectionsForMeal(menu?.categories ?? [], m)) {
-        const url = byPopularity(cat.items, popular).find((i) => i.imageUrl)?.imageUrl;
-        if (url) {
-          out[m.key] = url;
-          break;
-        }
-      }
+    const out: Partial<Record<TabKey, string>> = {};
+    for (const t of TABS) {
+      const shelves = shelvesForTab(menu?.categories ?? [], t.key);
+      // Favourites: the most ordered favourite overall; a meal: the top dish of its best-matching section.
+      const pool = t.key === 'favourites' ? shelves.flatMap((c) => c.items) : (shelves[0]?.items ?? []);
+      const url = byPopularity(pool, popular).find((i) => i.imageUrl)?.imageUrl ?? shelves.flatMap((c) => c.items).find((i) => i.imageUrl)?.imageUrl;
+      if (url) out[t.key] = url;
     }
     return out;
   }, [menu, popular]);
@@ -135,7 +133,7 @@ export function MenuScreen({ session, web }: MenuScreenProps) {
     const pinnedAt = identityRef.current?.offsetHeight ?? 0;
     if (window.scrollY > pinnedAt) window.scrollTo({ top: pinnedAt, behavior: 'instant' });
   };
-  const pickMeal = (key: Meal['key'] | null) => {
+  const pickMeal = (key: TabKey | null) => {
     setMealKey(key);
     toListTop();
   };
@@ -231,7 +229,7 @@ export function MenuScreen({ session, web }: MenuScreenProps) {
         ) : shelves.length === 0 ? (
           <div className="px-6 py-16 text-center">
             <p className="text-base font-semibold text-ink">
-              No {meal?.label.toLowerCase()} dishes at {vendor?.name}
+              {meal?.key === 'favourites' ? `${vendor?.name ?? 'This shop'} hasn't picked its favourites yet` : `No ${meal?.label.toLowerCase()} dishes at ${vendor?.name}`}
             </p>
             <Button variant="outline" className="mt-5" onClick={() => pickMeal(null)}>
               Show all dishes
@@ -240,7 +238,7 @@ export function MenuScreen({ session, web }: MenuScreenProps) {
         ) : (
           <div className={cx(playEntrance && 'enter-up')}>
             {shelves.length > 1 && <CategoryStrip tiles={tiles} onPick={jumpTo} />}
-            <Shelf id="most-ordered" title={meal ? `Most ordered for ${meal.label.toLowerCase()}` : 'Most ordered'} note="What students here order most" tone={meal?.tone ?? toneById.get(topPicks[0]!.cat.id)!}>
+            <Shelf id="most-ordered" title={!meal ? 'Most ordered' : meal.key === 'favourites' ? 'Student favourites' : `Most ordered for ${meal.label.toLowerCase()}`} note={meal?.key === 'favourites' ? 'The ones everyone keeps coming back for' : 'What students here order most'} tone={meal?.tone ?? toneById.get(topPicks[0]!.cat.id)!}>
               {topPicks.map(({ item, cat }, i) => (
                 <ProductCard
                   key={item.id}

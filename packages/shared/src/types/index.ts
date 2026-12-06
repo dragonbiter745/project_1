@@ -1,3 +1,4 @@
+import type { MealKey } from '../meals';
 // Status & lifecycle types
 export type OrderStatus =
   | 'CREATED'
@@ -82,6 +83,8 @@ export interface MenuCategory {
   name: string;
   sort: number;
   items: MenuItem[];
+  /** Meal tabs this section shows under on the diner's menu; unset means placed by its name (see meals.ts). */
+  meals?: MealKey[];
 }
 
 export interface VendorMenu {

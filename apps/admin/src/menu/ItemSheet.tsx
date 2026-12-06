@@ -1,7 +1,7 @@
 import { useRef, useState } from 'react';
 import { Field, FormError, inputClass, parseRupees } from '@foodcourt/finance-ui';
 import { deleteShopImage, newRequestKey, shopAdmin } from '@foodcourt/firebase-client/shop-admin';
-import { MENU_PRICE_MAX_PAISE, MENU_PRICE_MIN_PAISE, type MenuCategory, type MenuItem } from '@foodcourt/shared';
+import { MENU_PRICE_MAX_PAISE, MENU_PRICE_MIN_PAISE, isFavourite, type MenuCategory, type MenuItem } from '@foodcourt/shared';
 import { Button, Sheet, cx, run } from '@foodcourt/ui';
 import { PhotoField } from './PhotoField';
 
@@ -32,6 +32,7 @@ function ItemForm({ target, categories, vendorId, onDone }: { target: ItemTarget
   const [categoryId, setCategoryId] = useState(target.categoryId);
   const [desc, setDesc] = useState(item?.desc ?? '');
   const [photo, setPhoto] = useState<string | null>(item?.imageUrl ?? null);
+  const [favourite, setFavourite] = useState(item ? isFavourite(item) : false);
   const [error, setError] = useState('');
   const [saving, setSaving] = useState(false);
   const [confirmRemove, setConfirmRemove] = useState(false);
@@ -43,7 +44,7 @@ function ItemForm({ target, categories, vendorId, onDone }: { target: ItemTarget
     setError('');
     setSaving(true);
     const ok = await run(
-      shopAdmin({ action: 'SAVE_ITEM', requestKey: requestKey.current, categoryId, itemId: item?.id, name, pricePaise, veg, desc: desc.trim() || null, imageUrl: photo })
+      shopAdmin({ action: 'SAVE_ITEM', requestKey: requestKey.current, categoryId, itemId: item?.id, name, pricePaise, veg, desc: desc.trim() || null, imageUrl: photo, favourite })
     );
     setSaving(false);
     if (ok) {
@@ -112,6 +113,22 @@ function ItemForm({ target, categories, vendorId, onDone }: { target: ItemTarget
       <Field label="Short description (optional)">
         {(id) => <textarea id={id} className={cx(inputClass, 'h-24 resize-none py-3')} value={desc} maxLength={200} onChange={(e) => setDesc(e.target.value)} placeholder="Grilled paneer, onions and mint chutney" />}
       </Field>
+
+      <button
+        type="button"
+        role="switch"
+        aria-checked={favourite}
+        onClick={() => setFavourite((v) => !v)}
+        className="pressable flex w-full items-center justify-between gap-3 rounded-field bg-surface px-4 py-3 text-left ring-1 ring-inset ring-line-strong"
+      >
+        <span>
+          <span className="block text-base font-semibold text-ink">Student favourite</span>
+          <span className="block text-sm text-ink-3">Shows in the Favourites tab at the top of the menu.</span>
+        </span>
+        <span className={cx('relative h-7 w-12 shrink-0 rounded-full transition-colors', favourite ? 'bg-accent' : 'bg-line-strong')}>
+          <span className={cx('absolute top-1 h-5 w-5 rounded-full bg-white shadow transition-transform', favourite ? 'translate-x-6' : 'translate-x-1')} />
+        </span>
+      </button>
 
       <FormError text={error} />
       <Button type="submit" variant="accent" size="lg" block loading={saving}>

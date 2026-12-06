@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import { QR_TOKEN_PATTERN } from '../tables';
 import { COUPON_CODE, normaliseCode } from '../coupons';
+import { MEAL_KEYS } from '../meals';
 
 
 export const StartSessionSchema = z.object({
@@ -289,6 +290,8 @@ export const ShopAdminActionSchema = z.discriminatedUnion('action', [
     desc: z.string().trim().max(200, 'Keep the description under 200 letters').nullish(),
     imageUrl: z.string().url().max(600).nullish(),
     prepMin: z.number().int().min(1).max(120).nullish(),
+    /** Shows in the menu's Favourites tab. Left out: unchanged. */
+    favourite: z.boolean().optional(),
   }),
   z.object({ action: z.literal('DELETE_ITEM'), vendorId: SHOP_ID.optional(), itemId: z.string().min(1).max(100) }),
   z.object({
@@ -297,6 +300,8 @@ export const ShopAdminActionSchema = z.discriminatedUnion('action', [
     requestKey: REQUEST_KEY,
     categoryId: z.string().min(1).max(100).optional(),
     name: z.string().trim().min(2, 'Give the section a name').max(40, 'Keep the name under 40 letters'),
+    /** The meal tabs it shows under. Left out: unchanged (a new section is then placed by its name). */
+    meals: z.array(z.enum(MEAL_KEYS)).max(MEAL_KEYS.length).optional(),
   }),
   // A section can only be removed once it has no dishes, so a tap never wipes a menu.
   z.object({ action: z.literal('DELETE_CATEGORY'), vendorId: SHOP_ID.optional(), categoryId: z.string().min(1).max(100) }),

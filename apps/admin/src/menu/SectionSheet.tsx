@@ -1,8 +1,8 @@
 import { useRef, useState } from 'react';
 import { Field, FormError, inputClass } from '@foodcourt/finance-ui';
 import { newRequestKey, shopAdmin } from '@foodcourt/firebase-client/shop-admin';
-import type { MenuCategory } from '@foodcourt/shared';
-import { Button, Sheet, run } from '@foodcourt/ui';
+import { MEAL_KEYS, MEAL_LABELS, mealsOf, type MealKey, type MenuCategory } from '@foodcourt/shared';
+import { Button, Sheet, cx, run } from '@foodcourt/ui';
 
 export interface SectionTarget {
   seq: number;
@@ -21,6 +21,10 @@ export function SectionSheet({ open, onClose, target }: { open: boolean; onClose
 function SectionForm({ category, onDone }: { category: MenuCategory | null; onDone: () => void }) {
   const requestKey = useRef(newRequestKey());
   const [name, setName] = useState(category?.name ?? '');
+  // Until the owner picks, a new section follows its name ("Bobas" → Snacks), as the diner's menu would.
+  const [picked, setPicked] = useState<MealKey[] | null>(category ? mealsOf(category) : null);
+  const meals = picked ?? mealsOf({ name });
+  const toggle = (m: MealKey) => setPicked(meals.includes(m) ? meals.filter((x) => x !== m) : MEAL_KEYS.filter((k) => k === m || meals.includes(k)));
   const [error, setError] = useState('');
   const [saving, setSaving] = useState(false);
 
@@ -28,7 +32,7 @@ function SectionForm({ category, onDone }: { category: MenuCategory | null; onDo
     if (name.trim().length < 2) return setError('Give the section a name.');
     setError('');
     setSaving(true);
-    const ok = await run(shopAdmin({ action: 'SAVE_CATEGORY', requestKey: requestKey.current, categoryId: category?.id, name }));
+    const ok = await run(shopAdmin({ action: 'SAVE_CATEGORY', requestKey: requestKey.current, categoryId: category?.id, name, meals }));
     setSaving(false);
     if (ok) onDone();
   };
@@ -50,6 +54,26 @@ function SectionForm({ category, onDone }: { category: MenuCategory | null; onDo
       }}
     >
       <Field label="Section name">{(id) => <input id={id} className={inputClass} value={name} maxLength={40} onChange={(e) => setName(e.target.value)} placeholder="Rolls" autoComplete="off" autoFocus />}</Field>
+      <fieldset>
+        <legend className="mb-1 text-sm font-medium text-ink">Shows under</legend>
+        <p className="mb-2 text-sm text-ink-3">The meal tabs on the menu where diners find this section. Pick none to show it only under All.</p>
+        <div className="grid grid-cols-2 gap-2">
+          {MEAL_KEYS.map((m) => (
+            <button
+              key={m}
+              type="button"
+              aria-pressed={meals.includes(m)}
+              onClick={() => toggle(m)}
+              className={cx(
+                'pressable h-11 rounded-field text-base font-semibold ring-1 ring-inset transition-colors',
+                meals.includes(m) ? 'bg-accent-tint text-accent-ink ring-accent/40' : 'bg-surface text-ink-2 ring-line-strong'
+              )}
+            >
+              {MEAL_LABELS[m]}
+            </button>
+          ))}
+        </div>
+      </fieldset>
       <FormError text={error} />
       <Button type="submit" variant="accent" size="lg" block loading={saving}>
         {category ? 'Save' : 'Add section'}

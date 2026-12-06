@@ -1,55 +1,38 @@
+import { MEAL_KEYS, MEAL_LABELS, isFavourite, mealRank, type MealKey, type MenuCategory, type MenuItem } from '@foodcourt/shared';
 import { toneFor, type Tone } from './tones';
 
 /**
- * The four boxes at the top of the menu. Tapping one shows the sections that suit that meal; with none
- * picked, the menu lists every dish by how much it is ordered. Sections are matched by name, so any
- * shop's menu works untouched; a section can belong to more than one meal (dosa is breakfast and dinner).
+ * The tabs under the shop band. Favourites shows the dishes the kitchen marked as student favourites;
+ * each meal tab shows the sections the kitchen placed under it in Shop admin (or, if never set, the
+ * sections its name suggests; see @foodcourt/shared meals.ts). With no tab picked: everything.
  */
-export interface Meal {
-  key: 'breakfast' | 'lunch' | 'snacks' | 'dinner';
+export type TabKey = 'favourites' | MealKey;
+export interface Tab {
+  key: TabKey;
   label: string;
   tone: Tone;
-  /** A section whose name matches any of these belongs to the meal; earlier rules list first. */
-  rules: RegExp[];
 }
 
-export const MEALS: Meal[] = [
-  {
-    key: 'breakfast',
-    label: 'Breakfast',
-    tone: toneFor('breakfast', 0),
-    rules: [/breakfast|idl[iy]|tiffin|combo/i, /pongal|paddu|upma|poha|khichdi/i, /^(?!.*special).*(dosa|uttap)/i, /beverage|tea|coffee|chai/i],
-  },
-  {
-    key: 'lunch',
-    label: 'Lunch',
-    tone: toneFor('rice', 0),
-    rules: [/rice|biryani|meal|thali|pulao|palav|lunch/i, /roti|poori|puri|parot|paratha|naan|chapat/i],
-  },
-  {
-    key: 'snacks',
-    label: 'Snacks',
-    tone: toneFor('snacks', 0),
-    rules: [/snack|chaat|starter|bite|puff|momo|roll|fries/i, /boba|shake|smoothie|juice|mocktail|cool/i, /waffle|dessert|sweet|cake/i, /beverage|tea|coffee|chai/i],
-  },
-  {
-    key: 'dinner',
-    label: 'Dinner',
-    tone: toneFor('roti', 0),
-    rules: [/dosa|uttap/i, /roti|poori|puri|parot|paratha|naan|chapat/i, /rice|biryani|meal|pulao|palav|thali|dinner/i],
-  },
+const MEAL_TONE: Record<MealKey, Tone> = {
+  breakfast: toneFor('breakfast', 0),
+  lunch: toneFor('rice', 0),
+  snacks: toneFor('snacks', 0),
+  dinner: toneFor('roti', 0),
+};
+
+export const TABS: Tab[] = [
+  { key: 'favourites', label: 'Favourites', tone: toneFor('waffle', 0) },
+  ...MEAL_KEYS.map((key) => ({ key, label: MEAL_LABELS[key], tone: MEAL_TONE[key] })),
 ];
 
-/** Which rule a section name matches for this meal, or -1 when it does not belong. */
-export const mealRank = (meal: Meal, name: string): number => meal.rules.findIndex((r) => r.test(name));
-
-/** The meal's sections, best match first, keeping the shop's order among equals. */
-export function sectionsForMeal<T extends { name: string }>(sections: T[], meal: Meal): T[] {
-  return sections
-    .map((s, i) => ({ s, i, r: mealRank(meal, s.name) }))
+/** The sections a tab shows: a meal's sections best match first, or every section cut to its favourites. */
+export function shelvesForTab<C extends Pick<MenuCategory, 'name' | 'meals'> & { items: MenuItem[] }>(categories: C[], tab: TabKey): C[] {
+  if (tab === 'favourites') return categories.map((c) => ({ ...c, items: c.items.filter(isFavourite) })).filter((c) => c.items.length > 0);
+  return categories
+    .map((c, i) => ({ c, i, r: mealRank(tab, c) }))
     .filter((x) => x.r >= 0)
     .sort((a, b) => a.r - b.r || a.i - b.i)
-    .map((x) => x.s);
+    .map((x) => x.c);
 }
 
 /** Most ordered first; dishes with the same score keep the shop's own order. */

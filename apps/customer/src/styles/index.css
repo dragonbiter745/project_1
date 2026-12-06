@@ -112,6 +112,15 @@ body {
   border-bottom: 1px solid rgb(0 0 0 / 0.07);
   box-shadow: 0 6px 16px -14px rgb(0 0 0 / 0.35);
 }
+.meal-tabs {
+  display: flex;
+  overflow-x: auto;
+  overscroll-behavior-x: contain;
+  padding: 0 6px;
+}
+.meal-tabs > .meal-tab {
+  flex: 1 0 62px;
+}
 /* Meal tabs: a round dish photo and a label; the picked one is bold with a bar in its colour. */
 .meal-tab {
   position: relative;
