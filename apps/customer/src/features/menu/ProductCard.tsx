@@ -38,6 +38,11 @@ function CardPhoto({ url, fallback }: { url: string; fallback: React.ReactNode }
     <img
       src={src}
       onError={() => (src === url ? setFailed(true) : setSrc(url))}
+      onLoad={(e) => e.currentTarget.classList.add('is-loaded')}
+      ref={(el) => {
+        // Already in the cache: no load event may follow, so show it straight away.
+        if (el?.complete && el.naturalWidth > 0) el.classList.add('is-loaded');
+      }}
       alt=""
       loading="lazy"
       decoding="async"

@@ -102,35 +102,37 @@ body {
   display: flex;
   overflow-x: auto;
   overscroll-behavior-x: contain;
-  padding: 0 6px;
+  /* Room above the photos so the picked tab's ring is never clipped by the scroller. */
+  padding: 6px 8px 0;
 }
 .meal-tabs > .meal-tab {
   flex: 1 0 auto;
-  min-width: 62px;
-  padding-inline: 4px;
+  min-width: 72px;
+  padding-inline: 6px;
 }
-/* Meal tabs: a round dish photo and a label; the picked one is bold with a bar in its colour. */
+/* Meal tabs: a round dish photo and a label; the picked one gets a ring and a bar in its colour. */
 .meal-tab {
   position: relative;
   display: flex;
   min-width: 0;
   flex-direction: column;
   align-items: center;
-  gap: 4px;
-  padding: 2px 0 9px;
+  gap: 6px;
+  padding: 0 0 10px;
   color: rgb(var(--ink-3));
+  -webkit-tap-highlight-color: transparent;
 }
 .meal-tab::after {
   content: '';
   position: absolute;
-  left: 22%;
-  right: 22%;
+  left: 18%;
+  right: 18%;
   bottom: 0;
   height: 3px;
   border-radius: 3px 3px 0 0;
   background: var(--tn);
   transform: scaleX(0);
-  transition: transform 220ms var(--ease-out);
+  transition: transform 240ms var(--ease-out);
 }
 .meal-tab.is-on {
   color: rgb(var(--ink));
@@ -140,27 +142,36 @@ body {
 }
 .meal-tab-img {
   display: grid;
-  width: 46px;
-  height: 46px;
+  width: 52px;
+  height: 52px;
+  flex: none;
   place-items: center;
   overflow: hidden;
   border-radius: 50%;
   background: var(--tn-t, #fff1e8);
   color: var(--tn);
-  box-shadow: 0 0 0 2px #fff, 0 0 0 3.5px transparent;
-  transition: box-shadow 200ms ease, transform 200ms var(--ease-out);
+  /* White gap then a ring: transparent until picked, so nothing shifts when the pick changes. */
+  box-shadow: 0 0 0 2px #fff, 0 0 0 4px transparent;
+  transition: box-shadow 200ms ease;
 }
 .meal-tab-img img {
+  display: block;
   width: 100%;
   height: 100%;
+  max-width: none;
   object-fit: cover;
+}
+.meal-tab-collage {
+  grid-template-columns: 1fr 1fr;
+  grid-template-rows: 1fr 1fr;
+  gap: 1.5px;
+  background: #fff;
+}
+.meal-tab:not(.is-on) .meal-tab-img {
+  box-shadow: 0 0 0 2px #fff, 0 0 0 3px rgb(0 0 0 / 0.06);
 }
 .meal-tab.is-on .meal-tab-img {
   box-shadow: 0 0 0 2px #fff, 0 0 0 4px var(--tn);
-  transform: scale(1.06);
-}
-.meal-tab-all {
-  background: #fff1e8;
 }
 .meal-tab-label {
   max-width: 100%;
@@ -168,10 +179,9 @@ body {
   text-overflow: ellipsis;
   white-space: nowrap;
   font-size: 12.5px;
-  font-weight: 600;
-}
-.meal-tab.is-on .meal-tab-label {
-  font-weight: 800;
+  /* One weight for every tab: a bolder picked label would widen it and nudge its neighbours. */
+  font-weight: 700;
+  line-height: 16px;
 }
 
 
@@ -349,8 +359,10 @@ body {
   gap: 10px;
   overflow-x: auto;
   overscroll-behavior-x: contain;
-  scroll-snap-type: x mandatory;
+  /* Proximity, not mandatory: a trackpad or a gentle flick never fights a forced snap. */
+  scroll-snap-type: x proximity;
   scroll-padding-inline: 16px;
+  scroll-behavior: smooth;
   padding: 2px 16px 6px;
 }
 .shelf-row > .product-card {
@@ -480,8 +492,11 @@ body {
   letter-spacing: 0.02em;
   animation: card-pop 220ms var(--ease-out);
 }
+/* Shop closed: still a solid button (a see-through one looks broken over a photo), just quiet. */
 .card-add:disabled {
-  opacity: 0.5;
+  border-color: #d9d3cb;
+  color: #a8a096;
+  box-shadow: 0 2px 6px -3px rgb(0 0 0 / 0.18);
 }
 .card-stepper {
   display: grid;
@@ -500,26 +515,20 @@ body {
   }
 }
 
-/* "Shop by category": two rows of photo tiles that scroll sideways. */
+/* "Shop by category": one row of photo tiles that scrolls sideways (arrows on desktop). */
 .cat-strip {
-  display: grid;
-  grid-auto-flow: column;
-  grid-template-rows: repeat(2, auto);
-  grid-auto-columns: 78px;
-  gap: 12px 12px;
+  display: flex;
+  gap: 14px;
   overflow-x: auto;
   overscroll-behavior-x: contain;
   scroll-snap-type: x proximity;
   scroll-padding-inline: 16px;
+  scroll-behavior: smooth;
   padding: 2px 16px 4px;
 }
-@media (min-width: 640px) {
-  .cat-strip {
-    grid-auto-flow: row;
-    grid-template-rows: none;
-    grid-template-columns: repeat(auto-fill, minmax(92px, 1fr));
-    overflow: visible;
-  }
+.cat-strip > li {
+  width: 76px;
+  flex: none;
 }
 .cat-strip > li {
   scroll-snap-align: start;
@@ -533,8 +542,8 @@ body {
 }
 .cat-tile-img {
   display: grid;
-  width: 78px;
-  height: 78px;
+  width: 76px;
+  height: 76px;
   place-items: center;
   overflow: hidden;
   border-radius: 20px;
@@ -558,6 +567,81 @@ body {
   font-weight: 700;
   line-height: 15px;
   text-align: center;
+}
+
+/* Sideways rows: soft fade where more cards hide, and arrows for a mouse or trackpad. */
+.row-wrap {
+  position: relative;
+}
+.row-wrap > ul {
+  --fs: 0px;
+  --fe: 0px;
+  -webkit-mask-image: linear-gradient(to right, transparent, #000 var(--fs), #000 calc(100% - var(--fe)), transparent);
+  mask-image: linear-gradient(to right, transparent, #000 var(--fs), #000 calc(100% - var(--fe)), transparent);
+}
+.row-wrap.fade-start > ul {
+  --fs: 24px;
+}
+.row-wrap.fade-end > ul {
+  --fe: 32px;
+}
+.row-arrow {
+  position: absolute;
+  top: 34%;
+  z-index: 2;
+  display: none;
+  width: 38px;
+  height: 38px;
+  place-items: center;
+  border-radius: 50%;
+  background: #fff;
+  color: rgb(var(--ink));
+  box-shadow: 0 6px 18px -6px rgb(0 0 0 / 0.3), 0 0 0 1px rgb(0 0 0 / 0.06);
+  opacity: 0;
+  pointer-events: none;
+  transform: translateY(-50%) scale(0.9);
+  transition: opacity 160ms ease, transform 160ms var(--ease-out);
+}
+.row-arrow.is-prev {
+  left: 6px;
+}
+.row-arrow.is-next {
+  right: 6px;
+}
+@media (hover: hover) and (pointer: fine) {
+  .row-arrow {
+    display: grid;
+  }
+  .row-arrow.is-shown {
+    opacity: 1;
+    pointer-events: auto;
+    transform: translateY(-50%);
+  }
+  .row-arrow.is-shown:hover {
+    transform: translateY(-50%) scale(1.06);
+  }
+  .row-arrow.is-shown:active {
+    transform: translateY(-50%) scale(0.95);
+  }
+}
+
+/* Photos fade in as they arrive instead of popping. */
+.card-photo {
+  opacity: 0;
+  transition: opacity 260ms ease;
+}
+.card-photo.is-loaded {
+  opacity: 1;
+}
+/* Switching meal tab: the new shelves settle in rather than snapping. */
+.tab-swap {
+  animation: tab-swap 220ms var(--ease-out) both;
+}
+@keyframes tab-swap {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
 }
 
 /* ── Dish sheet ──────────────────────────────────────────────────────────── */
@@ -622,8 +706,16 @@ body {
   .product-card,
   .shelf-grid,
   .card-add,
-  .card-stepper {
+  .card-stepper,
+  .row-arrow {
     transition-duration: 1ms;
+  }
+  .tab-swap {
+    animation: none;
+  }
+  .shelf-row,
+  .cat-strip {
+    scroll-behavior: auto;
   }
 }
 

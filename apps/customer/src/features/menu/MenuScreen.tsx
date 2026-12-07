@@ -39,6 +39,8 @@ export function MenuScreen({ session, web }: MenuScreenProps) {
   const [vegOnly, setVegOnly] = useState(false);
   const [searchOpen, setSearchOpen] = useState(false);
   const [mealKey, setMealKey] = useState<TabKey | null>(null);
+  /** After the first tab pick, shelves crossfade instead of replaying the page entrance. */
+  const [tabbed, setTabbed] = useState(false);
   const [playEntrance] = useState(() => !entrancePlayed);
   const identityRef = useRef<HTMLDivElement>(null);
   const headerRef = useRef<HTMLElement>(null);
@@ -119,6 +121,8 @@ export function MenuScreen({ session, web }: MenuScreenProps) {
     }
     return out;
   }, [menu, popular]);
+  // The All tab tiles the four most ordered dishes that have photos.
+  const allPhotos = useMemo(() => ranked.flatMap(({ item }) => (item.imageUrl ? [item.imageUrl] : [])).slice(0, 4), [ranked]);
   const dishCount = useMemo(() => shelves.reduce((n, c) => n + c.items.length, 0), [shelves]);
 
   /** Scrolls a shelf to just under the pinned meal boxes. */
@@ -136,6 +140,7 @@ export function MenuScreen({ session, web }: MenuScreenProps) {
   };
   const pickMeal = (key: TabKey | null) => {
     setMealKey(key);
+    setTabbed(true);
     toListTop();
   };
 
@@ -166,12 +171,11 @@ export function MenuScreen({ session, web }: MenuScreenProps) {
             <ShopSwitcher vendors={vendors} activeId={vendorId} onChange={switchVendor} />
           </div>
         )}
-        <MealBar selected={mealKey} onSelect={pickMeal} photos={mealPhotos} />
+        <MealBar selected={mealKey} onSelect={pickMeal} photos={mealPhotos} allPhotos={allPhotos} />
       </header>
 
       <main className="mx-auto max-w-5xl pb-44">
         <div className="px-4">
-          <SignInNudge place="menu" className="mt-4" />
           {maintenance && (
             <div role="status" className="mt-4 rounded-card bg-danger-tint p-4 text-sm text-ink-2 ring-1 ring-inset ring-danger/20">
               <span className="font-semibold text-ink">Ordering is paused for a few minutes.</span> You can keep browsing; your
@@ -179,14 +183,10 @@ export function MenuScreen({ session, web }: MenuScreenProps) {
             </div>
           )}
           {paused && vendor && (
-            <div
-              role="status"
-              className="mt-4 flex items-start gap-3 rounded-card bg-prep-tint p-4 text-sm text-ink-2 ring-1 ring-inset ring-prep/20"
-            >
-              <Store className="mt-0.5 h-[18px] w-[18px] shrink-0 text-prep" strokeWidth={1.75} />
-              <p>
-                <span className="font-semibold text-ink">{vendor.name} isn't taking orders right now.</span> You can still
-                browse the menu.
+            <div role="status" className="mt-3 flex items-center gap-2 rounded-xl bg-prep-tint px-3 py-2 text-[13px] text-ink-2">
+              <Store className="h-4 w-4 shrink-0 text-prep" strokeWidth={2} />
+              <p className="min-w-0 truncate">
+                <span className="font-semibold text-ink">Not taking orders right now</span> · you can still browse
               </p>
             </div>
           )}
@@ -239,9 +239,9 @@ export function MenuScreen({ session, web }: MenuScreenProps) {
             </Button>
           </div>
         ) : (
-          <div className={cx(playEntrance && 'enter-up')}>
+          <div key={mealKey ?? 'all'} className={cx(playEntrance && !tabbed ? 'enter-up' : 'tab-swap')}>
             {shelves.length > 1 && <CategoryStrip tiles={tiles} onPick={jumpTo} />}
-            <Shelf id="most-ordered" title={!meal ? 'Most ordered' : meal.key === 'favourites' ? "Everyone's favourites" : `Most ordered for ${meal.label.toLowerCase()}`} note={meal?.key === 'favourites' ? 'The ones everyone keeps coming back for' : 'What students here order most'} tone={meal?.tone ?? toneById.get(topPicks[0]!.cat.id)!}>
+            <Shelf id="most-ordered" title={!meal ? 'Most ordered' : meal.key === 'favourites' ? "Everyone's favourites" : `Top ${meal.label.toLowerCase()} picks`} note={meal?.key === 'favourites' ? 'The ones everyone keeps coming back for' : 'What students here order most'} tone={meal?.tone ?? toneById.get(topPicks[0]!.cat.id)!}>
               {topPicks.map(({ item, cat }, i) => (
                 <ProductCard
                   key={item.id}
@@ -255,6 +255,9 @@ export function MenuScreen({ session, web }: MenuScreenProps) {
                 />
               ))}
             </Shelf>
+            <div className="px-4">
+              <SignInNudge place="menu" className="mt-6" />
+            </div>
             {shelves.map((cat) => {
               const tone = toneById.get(cat.id)!;
               const label = cleanLabel(cat.name);
