@@ -17,10 +17,10 @@ export function ActiveOrderBar() {
 
   return (
     <div className="safe-bottom pointer-events-none fixed inset-x-0 bottom-0 z-float px-3">
-      {/* Sits above the cart bar when both are showing. */}
+      {/* Sits above the cart bar when both are showing. Only a showing bar is lifted: lifting a hidden one pulls it back on screen. */}
       <div
         className="transition-transform duration-300 ease-out"
-        style={{ transform: cartHasItems ? 'translateY(-64px)' : undefined }}
+        style={{ transform: cartHasItems && visible ? 'translateY(-64px)' : undefined }}
       >
         <div data-visible={visible} inert={!visible} className="float-bar pointer-events-auto mx-auto max-w-md">
           <button

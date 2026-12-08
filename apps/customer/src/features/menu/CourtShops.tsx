@@ -29,6 +29,9 @@ export function CourtShops({ vendors, activeId, onPick }: CourtShopsProps) {
   const [opened, setOpened] = useState<string | null>(null);
   const open = vendors.filter((v) => v.acceptingOrders).length;
 
+  // Nothing until the catalogue arrives: otherwise a shop that is already live reads "Coming soon" for a moment.
+  if (vendors.length === 0) return null;
+
   return (
     <section aria-labelledby="court-shops" className="mt-7">
       <div className="flex items-baseline justify-between gap-3 px-4">
