@@ -142,7 +142,7 @@ export function RevenueExpenses({ range, report: { report }, books, go }: PagePr
         </button>
       </nav>
 
-      <div className="mt-4 grid gap-4 xl:grid-cols-3">
+      <div className="mt-4 grid grid-cols-1 gap-4 xl:grid-cols-3">
         <section aria-labelledby="cat-title" className="rounded-sheet bg-surface p-5 shadow-card ring-1 ring-inset ring-line/70 xl:col-span-2">
           <h2 id="cat-title" className="text-lg font-semibold tracking-tight text-ink">
             Where the money went

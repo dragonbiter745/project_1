@@ -78,7 +78,7 @@ export function Overview({ range, report: { report, loading, error, reload } }: 
         />
       </dl>
 
-      <div className="mt-4 grid gap-4 xl:grid-cols-3">
+      <div className="mt-4 grid grid-cols-1 gap-4 xl:grid-cols-3">
         <section aria-labelledby="trend-title" className="rounded-sheet bg-surface p-5 shadow-card ring-1 ring-inset ring-line/70 xl:col-span-2">
           <div className="flex flex-wrap items-start justify-between gap-3">
             <div>
@@ -273,7 +273,7 @@ function OverviewSkeleton() {
           <Skeleton key={i} className="h-[132px] rounded-sheet" />
         ))}
       </div>
-      <div className="mt-4 grid gap-4 xl:grid-cols-3">
+      <div className="mt-4 grid grid-cols-1 gap-4 xl:grid-cols-3">
         <Skeleton className="h-[340px] rounded-sheet xl:col-span-2" />
         <Skeleton className="h-[340px] rounded-sheet" />
       </div>

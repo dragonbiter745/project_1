@@ -293,7 +293,7 @@ export function Customers() {
           </table>
           {rows.length === 0 && !list.loading && (
             <p className="px-6 py-14 text-center text-sm text-ink-3">
-              {list.error ?? (results ? 'No customer with that mobile number or email.' : 'No one here yet. Customers appear as soon as they scan a table.')}
+              {list.error ?? (results ? 'No customer with that mobile number or email.' : 'No one here yet. Customers appear as soon as they order.')}
             </p>
           )}
           {list.loading && rows.length === 0 && <div className="mx-6 my-4 h-40 shimmer rounded-card" />}
@@ -343,7 +343,7 @@ function VisitorBars({ insights }: { insights: CustomerInsights }) {
   const max = Math.max(1, ...insights.series.map((p) => p.visitors));
   const ticks = [max, Math.round(max / 2), 0];
   if (insights.series.every((p) => p.visitors === 0)) {
-    return <p className="py-16 text-center text-sm text-ink-3">No visits in this period yet. Bars appear as diners scan their tables.</p>;
+    return <p className="py-16 text-center text-sm text-ink-3">No visits in this period yet. Bars appear as diners open the website.</p>;
   }
   const every = Math.ceil(insights.series.length / 8);
   return (

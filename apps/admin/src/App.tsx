@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { LogOut, ShieldAlert } from 'lucide-react';
 import { VENDOR_LOGIN_LABEL } from '@foodcourt/shared';
-import { ActionToast, Button, SetPassword } from '@foodcourt/ui';
+import { ActionToast, BrandMark, Button, SetPassword } from '@foodcourt/ui';
 import { finishInvite, lookupInvite } from '@foodcourt/firebase-client/vendor-access';
 import { staffSignOut, watchStaff, type StaffUser } from '@foodcourt/firebase-client/staff';
 import MoneyLogin from './login/MoneyLogin';
@@ -48,6 +48,7 @@ function NoAccess({ staff }: { staff: StaffUser }) {
   return (
     <main className="grain grid min-h-[100dvh] place-items-center px-6">
       <div className="max-w-sm text-center">
+        <BrandMark className="mx-auto mb-6" />
         <span className="mx-auto grid h-14 w-14 place-items-center rounded-full bg-danger-tint text-danger">
           <ShieldAlert className="h-6 w-6" />
         </span>

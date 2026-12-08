@@ -116,7 +116,7 @@ export function Coupons() {
           </Button>
         </section>
       ) : (
-        <ul className="mt-6 grid gap-4 lg:grid-cols-2">
+        <ul className="mt-6 grid grid-cols-1 gap-4 lg:grid-cols-2">
           {coupons?.map((c) => (
             <li key={c.code}>
               <CouponCard coupon={c} scope={scopeText(c.scope, catalog)} onEdit={() => setEditing(c)} onToggle={() => void toggle(c)} />

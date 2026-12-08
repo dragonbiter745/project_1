@@ -145,7 +145,7 @@ export function ShopFinance({ vendorId, range, onLoaded }: { vendorId: string; r
         <KpiTile label="Refunded to diners" value={money(f.refundsPaise)} icon={RotateCcw} tone="neutral" hint={<Delta now={f.refundsPaise} before={f.previous.refundsPaise} label={cmp} goodWhenDown />} />
       </dl>
 
-      <div className="mt-4 grid gap-4 xl:grid-cols-3">
+      <div className="mt-4 grid grid-cols-1 gap-4 xl:grid-cols-3">
         <section aria-labelledby="shop-trend-title" className="rounded-sheet bg-surface p-5 shadow-card ring-1 ring-inset ring-line/70 xl:col-span-2">
           <div className="flex flex-wrap items-start justify-between gap-3">
             <div>
