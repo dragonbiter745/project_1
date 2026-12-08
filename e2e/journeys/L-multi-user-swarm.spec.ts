@@ -1,21 +1,22 @@
 import { test, expect } from '@playwright/test';
-import { URLS, SEED_DATA } from '../helpers/constants';
+import { URLS } from '../helpers/constants';
+import { addDish, openMenu } from '../helpers/diner';
 import { sendPaymentSuccessWebhook } from '../helpers/webhook';
 import { razorpayMock } from '../helpers/razorpayMock';
 
 test.describe('Journey L: Multi-User Browser Swarm (20 Concurrent Diners)', () => {
-  test('20 concurrent browser contexts on Table 14 order, apply coupons, and checkout with zero token collisions', async ({ browser }) => {
+  test('20 concurrent browser diners on the website order, apply coupons, and checkout with zero token collisions', async ({ browser }) => {
     // Increase test timeout for 20 concurrent browser tabs
     test.setTimeout(120_000);
 
     const SWARM_SIZE = 20;
     const diners = Array.from({ length: SWARM_SIZE }, (_, i) => ({ id: i + 1 }));
 
-    console.log(`Spinning up ${SWARM_SIZE} concurrent browser diners on Table 14...`);
+    console.log(`Spinning up ${SWARM_SIZE} concurrent browser diners on the website...`);
 
     const results = await Promise.all(
       diners.map(async (diner) => {
-        // Natural arrival stagger (150ms per diner) across the table
+        // Natural arrival stagger (150ms per diner)
         await new Promise((r) => setTimeout(r, (diner.id - 1) * 150));
 
         const context = await browser.newContext();
@@ -37,20 +38,15 @@ test.describe('Journey L: Multi-User Browser Swarm (20 Concurrent Diners)', () =
         });
 
         try {
-          // Open Table 14
-          await page.goto(`${URLS.customer}/t/${SEED_DATA.qrToken}`, { waitUntil: 'domcontentloaded' });
-          await expect(page.locator('body')).toContainText('Table T-14', { timeout: 30000 });
+          // Open the website
+          await openMenu(page);
 
           // Add Donne Biriyani (₹149) from Roll Me
           await page.locator('[role="tab"]:has-text("Roll Me")').click();
-          await page
-            .locator('li:has-text("Chickpet Donne Biriyani"):not(:has-text("Combo"))')
-            .first()
-            .getByRole('button', { name: /Add/i })
-            .click();
+          await addDish(page, 'Chickpet Donne Biriyani');
 
           // Open cart & Apply PERCENT10 coupon
-          await page.getByRole('button', { name: /View cart/i }).click();
+          await page.getByRole('button', { name: /View order/i }).click();
           const cartSheet = page.getByRole('dialog', { name: 'Your order' });
           await expect(cartSheet).toBeVisible({ timeout: 10000 });
 

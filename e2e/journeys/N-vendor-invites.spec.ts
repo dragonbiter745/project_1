@@ -22,8 +22,8 @@ async function masterVendorsPage(page: Page) {
   await page.fill('input[type="email"]', SEED_DATA.staff.master.email);
   await page.fill('input[type="password"]', SEED_DATA.staff.master.password);
   await page.click('button[type="submit"]');
-  await page.locator('nav button:has-text("Vendors")').first().click();
-  await expect(page.getByRole('heading', { name: 'Vendors', level: 1 })).toBeVisible();
+  await page.locator('nav button:has-text("Shop setup")').first().click();
+  await expect(page.getByRole('heading', { name: 'Shop setup', level: 1 })).toBeVisible();
 }
 
 test.describe('Journey N: the court manager emails vendors their login', () => {
@@ -97,7 +97,7 @@ test.describe('Journey N: the court manager emails vendors their login', () => {
 
     // The manager now sees them as active and can send a reset link.
     await page.reload({ waitUntil: 'domcontentloaded' });
-    await page.locator('nav button:has-text("Vendors")').first().click();
+    await page.locator('nav button:has-text("Shop setup")').first().click();
     const active = page.locator('li', { hasText: email });
     await expect(active).toContainText('Active');
     await active.getByRole('button', { name: 'Send reset link' }).click();

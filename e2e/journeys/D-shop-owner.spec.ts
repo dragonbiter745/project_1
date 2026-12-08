@@ -1,8 +1,12 @@
 import { test, expect } from '@playwright/test';
 import { URLS, SEED_DATA } from '../helpers/constants';
+import { dishCard, openMenu, pickShop } from '../helpers/diner';
 
 test.describe('Journey D: Shop Owner Controls (Stock, Pause, Reports)', () => {
   test('Stock toggle: marking dish sold out updates customer app live', async ({ browser }) => {
+    test.setTimeout(150_000);
+    // What diners are served. The catalogue is cached for a few seconds, so a change takes a moment to appear.
+    const soldOut = async () => (await (await fetch(`${URLS.customer}/api/status`)).json()).availability?.['vendor-roll-me']?.unavailable?.['rm-feat-1'] === true;
     const vendorContext = await browser.newContext();
     const vendorPage = await vendorContext.newPage();
 
@@ -31,23 +35,21 @@ test.describe('Journey D: Shop Owner Controls (Stock, Pause, Reports)', () => {
     await expect(switchBtn).toHaveAttribute('aria-checked', 'true');
     await switchBtn.click();
     await expect(switchBtn).toHaveAttribute('aria-checked', 'false');
-    await vendorPage.waitForTimeout(2000);
+    await expect.poll(soldOut, { timeout: 60_000 }).toBe(true);
 
     // 2. In Customer app, verify it became Sold out
     const dinerContext = await browser.newContext();
     const dinerPage = await dinerContext.newPage();
 
-    await dinerPage.goto(`${URLS.customer}/t/${SEED_DATA.qrToken}`, { waitUntil: 'networkidle' });
-    const rollMeTab = dinerPage.locator('[role="tab"]:has-text("Roll Me")');
-    await rollMeTab.waitFor({ state: 'visible', timeout: 15000 });
-    await rollMeTab.click();
-
-    const customerItem = dinerPage.locator('li:has-text("Chickpet Donne Biriyani"):not(:has-text("Combo"))');
-    await expect(customerItem).toContainText('Sold out');
-
-    // Restore stock
-    await switchBtn.click();
-    await vendorPage.waitForTimeout(1000);
+    try {
+      await openMenu(dinerPage);
+      await pickShop(dinerPage, 'Roll Me');
+      await expect(dishCard(dinerPage, 'Chickpet Donne Biriyani')).toContainText('Sold out', { timeout: 30_000 });
+    } finally {
+      // Restore stock even if the check failed: later journeys order this dish.
+      await switchBtn.click();
+      await expect.poll(soldOut, { timeout: 60_000 }).toBe(false);
+    }
 
     await vendorContext.close();
     await dinerContext.close();

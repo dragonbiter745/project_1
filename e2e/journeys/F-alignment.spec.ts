@@ -1,6 +1,7 @@
 import { test, expect } from '@playwright/test';
 import { computeOrderTotals } from '@foodcourt/shared';
-import { URLS, SEED_DATA } from '../helpers/constants';
+import { URLS } from '../helpers/constants';
+import { addDish, openMenu } from '../helpers/diner';
 import { razorpayMock } from '../helpers/razorpayMock';
 
 test.describe('Journey F: Frontend & Backend Price & Money Alignment', () => {
@@ -39,22 +40,22 @@ test.describe('Journey F: Frontend & Backend Price & Money Alignment', () => {
       }
     });
 
-    await page.goto(`${URLS.customer}/t/${SEED_DATA.qrToken}`, { waitUntil: 'networkidle' });
+    await openMenu(page);
 
     // Add Biriyani × 2
     const rollMeTab = page.locator('[role="tab"]:has-text("Roll Me")');
     await rollMeTab.waitFor({ state: 'visible' });
     await rollMeTab.click();
-    await page.getByRole('button', { name: 'Add Chickpet Donne Biriyani' }).click();
+    await addDish(page, 'Chickpet Donne Biriyani');
 
     // Add Idly Vada × 1
     const svTab = page.locator('[role="tab"]:has-text("Siddi Vinayaka")');
     await svTab.waitFor({ state: 'visible' });
     await svTab.click();
-    await page.getByRole('button', { name: 'Add Idly Vada' }).click();
+    await addDish(page, 'Idly Vada');
 
     // Open Cart and increment Biriyani to 2
-    await page.getByRole('button', { name: /View cart/i }).click();
+    await page.getByRole('button', { name: /View order/i }).click();
     const cartSheet = page.getByRole('dialog', { name: 'Your order' });
     await cartSheet.getByRole('button', { name: 'Add one more Chickpet Donne Biriyani' }).click();
     await page.waitForTimeout(500);

@@ -1,10 +1,11 @@
 import { test, expect } from '@playwright/test';
 import { URLS, SEED_DATA } from '../helpers/constants';
+import { addDish, openMenu } from '../helpers/diner';
 import { sendPaymentSuccessWebhook } from '../helpers/webhook';
 import { razorpayMock } from '../helpers/razorpayMock';
 
 test.describe('Journey E: Venue Admin Console (Master)', () => {
-  test('Master console: logs in and accesses live ops, shops, tables, coupons and settings', async ({ page }) => {
+  test('Master console: logs in and accesses live ops, shops, inventory, locations, coupons and settings', async ({ page }) => {
     // 1. Login to Master Console (:5175)
     await page.goto(URLS.master, { waitUntil: 'domcontentloaded' });
     await page.fill('input[type="email"]', SEED_DATA.staff.master.email);
@@ -23,12 +24,13 @@ test.describe('Journey E: Venue Admin Console (Master)', () => {
     await expect(page.locator('body')).toContainText('Siddi Vinayaka');
     await expect(page.locator('body')).toContainText('Basil');
 
-    // 3. Navigate to Tables and QR tab
-    const tablesNav = page.locator('nav button:has-text("Tables")').first();
-    await tablesNav.click();
-
-    // Verify Table T-14 is visible
-    await expect(page.locator('body')).toContainText(/T-14|T14/i);
+    // 3. The company pages that replaced table management
+    await expect(page.locator('nav button:has-text("Tables")')).toHaveCount(0);
+    await page.locator('nav button:has-text("Inventory")').first().click();
+    await expect(page.getByRole('button', { name: 'Add an item' })).toBeVisible();
+    await page.locator('nav button:has-text("Locations")').first().click();
+    await expect(page.getByRole('button', { name: 'Add a new location' })).toBeVisible();
+    await expect(page.locator('body')).toContainText('REVA Food Court');
 
     // 4. Navigate to Coupons tab
     const couponsNav = page.locator('nav button:has-text("Coupons")').first();
@@ -68,14 +70,13 @@ test.describe('Journey E: Venue Admin Console (Master)', () => {
       }
     });
 
-    await dinerPage.goto(`${URLS.customer}/t/${SEED_DATA.qrToken}`, { waitUntil: 'domcontentloaded' });
-    await expect(dinerPage.locator('body')).toContainText('Table T-14');
+    await openMenu(dinerPage);
 
     // 1. Place an order for Donne Biriyani (₹149) as diner
     await dinerPage.locator('[role="tab"]:has-text("Roll Me")').click();
-    await dinerPage.locator('li:has-text("Chickpet Donne Biriyani"):not(:has-text("Combo"))').first().getByRole('button', { name: /Add/i }).click();
+    await addDish(dinerPage, 'Chickpet Donne Biriyani');
 
-    await dinerPage.getByRole('button', { name: /View cart/i }).click();
+    await dinerPage.getByRole('button', { name: /View order/i }).click();
     const cartSheet = dinerPage.getByRole('dialog', { name: 'Your order' });
     await expect(cartSheet).toBeVisible();
 

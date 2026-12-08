@@ -1,9 +1,10 @@
 import { test, expect } from '@playwright/test';
 import { URLS, SEED_DATA } from '../helpers/constants';
+import { openMenu } from '../helpers/diner';
 
 test.describe('Journey H: Public Pages, Legal Links & Error States', () => {
   test('Customer footer: all legal and compliance links are present', async ({ page }) => {
-    await page.goto(`${URLS.customer}/t/${SEED_DATA.qrToken}`, { waitUntil: 'networkidle' });
+    await openMenu(page);
     const legalNav = page.locator('nav[aria-label="Legal"]');
     await legalNav.scrollIntoViewIfNeeded();
     await expect(legalNav).toBeVisible();
@@ -24,11 +25,17 @@ test.describe('Journey H: Public Pages, Legal Links & Error States', () => {
     expect(await privacyLink.getAttribute('target')).toBe('_blank');
   });
 
-  test('Error state: invalid QR token renders friendly guidance and pickup fallback', async ({ page }) => {
-    await page.goto(`${URLS.customer}/t/INVALID_CODE_XYZ_999`, { waitUntil: 'networkidle' });
-    await expect(page.locator('body')).toContainText(/We couldn't find this table/i);
-    await expect(page.locator('body')).toContainText(/Scan the QR code on your table again/i);
-    await expect(page.getByRole('link', { name: /Order online for pickup/i })).toBeVisible();
+  test('Old table QR links land on the website menu', async ({ page }) => {
+    // A printed sticker from before, a mistyped code and one carrying a query string: all open the website.
+    for (const [link, landed] of [
+      [`/t/${SEED_DATA.qrToken}`, '/'],
+      ['/t/INVALID_CODE_XYZ_999', '/'],
+      [`/t/${SEED_DATA.qrToken}?utm=sticker`, '/?utm=sticker'],
+    ] as const) {
+      await openMenu(page, link);
+      expect(page.url()).toBe(`${URLS.customer}${landed}`);
+      await expect(page.locator('body')).not.toContainText(/couldn't find this table|Scan the QR|Table T-14/i);
+    }
   });
 
   test('Marketing landing page loads with zero console or page errors', async ({ page }) => {

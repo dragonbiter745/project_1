@@ -1,7 +1,9 @@
 import { test, expect } from '@playwright/test';
 import { URLS, SEED_DATA } from '../helpers/constants';
+import { addDish, openMenu } from '../helpers/diner';
 import { sendPaymentSuccessWebhook } from '../helpers/webhook';
 import { razorpayMock } from '../helpers/razorpayMock';
+import { getFirestoreDoc, queryFirestore } from '../helpers/firestore';
 
 test.describe('Journey C: Payment Edge Cases & Security', () => {
   test('Webhook security: rejects invalid signature with 401', async () => {
@@ -14,7 +16,7 @@ test.describe('Journey C: Payment Edge Cases & Security', () => {
     expect(res.text).toContain('Invalid signature');
   });
 
-  test('Non-INR currency rejected with 400', async ({ page }) => {
+  test('Non-INR currency is acknowledged but never fulfilled', async ({ page }) => {
     await page.addInitScript(razorpayMock);
 
     let createdOrderId: string | null = null;
@@ -30,13 +32,13 @@ test.describe('Journey C: Payment Edge Cases & Security', () => {
       }
     });
 
-    await page.goto(`${URLS.customer}/t/${SEED_DATA.qrToken}`, { waitUntil: 'networkidle' });
+    await openMenu(page);
     const rollMeTab = page.locator('[role="tab"]:has-text("Roll Me")');
     await rollMeTab.waitFor({ state: 'visible', timeout: 15000 });
     await rollMeTab.click();
-    await page.getByRole('button', { name: 'Add Chickpet Donne Biriyani' }).click();
+    await addDish(page, 'Chickpet Donne Biriyani');
 
-    await page.getByRole('button', { name: /View cart/i }).click();
+    await page.getByRole('button', { name: /View order/i }).click();
     const cartSheet = page.getByRole('dialog', { name: 'Your order' });
     await cartSheet.getByRole('button', { name: /^Pay /i }).click();
 
@@ -48,8 +50,11 @@ test.describe('Journey C: Payment Edge Cases & Security', () => {
       orderAmountPaise: orderTotalPaise,
       currency: 'USD',
     });
-    expect(res.status).toBe(400);
-    expect(res.text).toContain('Unsupported currency');
+    // The webhook acknowledges it (an error would make Razorpay retry for a day) and settles nothing.
+    expect(res.status).toBe(200);
+    expect(res.json).toEqual({ ok: true, ignored: true });
+    expect((await getFirestoreDoc('orders', createdOrderId!)).status).not.toBe('PAID');
+    expect(await queryFirestore('subOrders', { field: 'orderId', op: 'EQUAL', value: createdOrderId! })).toHaveLength(0);
   });
 
   test('Amount mismatch flags order without fulfilling to kitchen', async ({ page, browser }) => {
@@ -68,13 +73,13 @@ test.describe('Journey C: Payment Edge Cases & Security', () => {
       }
     });
 
-    await page.goto(`${URLS.customer}/t/${SEED_DATA.qrToken}`, { waitUntil: 'networkidle' });
+    await openMenu(page);
     const rollMeTab = page.locator('[role="tab"]:has-text("Roll Me")');
     await rollMeTab.waitFor({ state: 'visible', timeout: 15000 });
     await rollMeTab.click();
-    await page.getByRole('button', { name: 'Add Chickpet Donne Biriyani' }).click();
+    await addDish(page, 'Chickpet Donne Biriyani');
 
-    await page.getByRole('button', { name: /View cart/i }).click();
+    await page.getByRole('button', { name: /View order/i }).click();
     const cartSheet = page.getByRole('dialog', { name: 'Your order' });
     await cartSheet.getByRole('button', { name: /^Pay /i }).click();
 
@@ -126,13 +131,13 @@ test.describe('Journey C: Payment Edge Cases & Security', () => {
       }
     });
 
-    await page.goto(`${URLS.customer}/t/${SEED_DATA.qrToken}`, { waitUntil: 'networkidle' });
+    await openMenu(page);
     const rollMeTab = page.locator('[role="tab"]:has-text("Roll Me")');
     await rollMeTab.waitFor({ state: 'visible', timeout: 15000 });
     await rollMeTab.click();
-    await page.getByRole('button', { name: 'Add Chickpet Donne Biriyani' }).click();
+    await addDish(page, 'Chickpet Donne Biriyani');
 
-    await page.getByRole('button', { name: /View cart/i }).click();
+    await page.getByRole('button', { name: /View order/i }).click();
     const cartSheet = page.getByRole('dialog', { name: 'Your order' });
     await cartSheet.getByRole('button', { name: /^Pay /i }).click();
 

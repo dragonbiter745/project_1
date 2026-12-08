@@ -1,5 +1,6 @@
 import { test, expect } from '@playwright/test';
-import { URLS, SEED_DATA } from '../helpers/constants';
+import { URLS } from '../helpers/constants';
+import { addDish, openMenu } from '../helpers/diner';
 import { sendPaymentSuccessWebhook } from '../helpers/webhook';
 import { razorpayMock } from '../helpers/razorpayMock';
 
@@ -9,15 +10,14 @@ test.describe('Journey J: Exhaustive Coupons Suite (Browser E2E)', () => {
   });
 
   test('Valid Flat & Percentage Coupons calculate correct integer paise discounts', async ({ page }) => {
-    await page.goto(`${URLS.customer}/t/${SEED_DATA.qrToken}`, { waitUntil: 'domcontentloaded' });
-    await expect(page.locator('body')).toContainText('Table T-14');
+    await openMenu(page);
 
     // Add Donne Biriyani (₹149) from Roll Me
     await page.locator('[role="tab"]:has-text("Roll Me")').click();
-    await page.locator('li:has-text("Chickpet Donne Biriyani"):not(:has-text("Combo"))').first().getByRole('button', { name: /Add/i }).click();
+    await addDish(page, 'Chickpet Donne Biriyani');
 
     // Open Cart
-    await page.getByRole('button', { name: /View cart/i }).click();
+    await page.getByRole('button', { name: /View order/i }).click();
     const cartSheet = page.getByRole('dialog', { name: 'Your order' });
     await expect(cartSheet).toBeVisible();
 
@@ -52,14 +52,13 @@ test.describe('Journey J: Exhaustive Coupons Suite (Browser E2E)', () => {
   });
 
   test('Rejection of invalid, expired, maxed, and threshold coupons', async ({ page }) => {
-    await page.goto(`${URLS.customer}/t/${SEED_DATA.qrToken}`, { waitUntil: 'domcontentloaded' });
-    await expect(page.locator('body')).toContainText('Table T-14');
+    await openMenu(page);
 
     // Add Donne Biriyani (₹149)
     await page.locator('[role="tab"]:has-text("Roll Me")').click();
-    await page.locator('li:has-text("Chickpet Donne Biriyani"):not(:has-text("Combo"))').first().getByRole('button', { name: /Add/i }).click();
+    await addDish(page, 'Chickpet Donne Biriyani');
 
-    await page.getByRole('button', { name: /View cart/i }).click();
+    await page.getByRole('button', { name: /View order/i }).click();
     const cartSheet = page.getByRole('dialog', { name: 'Your order' });
     await cartSheet.getByText('Apply a coupon').click();
     const couponSheet = page.getByRole('dialog', { name: 'Coupons' });
@@ -92,9 +91,9 @@ test.describe('Journey J: Exhaustive Coupons Suite (Browser E2E)', () => {
 
     // 4. ROLLMEONLY coupon on Siddi Vinayaka items
     await page.locator('[role="tab"]:has-text("Siddi Vinayaka")').click();
-    await page.getByRole('button', { name: 'Add Idly Vada' }).first().click();
+    await addDish(page, 'Idly Vada');
 
-    await page.getByRole('button', { name: /View cart/i }).click();
+    await page.getByRole('button', { name: /View order/i }).click();
     await cartSheet.getByText('Apply a coupon').click();
     await couponSheet.getByPlaceholder('Enter a code').fill('ROLLMEONLY');
     await couponSheet.locator('form').getByRole('button', { name: 'Apply' }).click();
@@ -116,15 +115,14 @@ test.describe('Journey J: Exhaustive Coupons Suite (Browser E2E)', () => {
       }
     });
 
-    await page.goto(`${URLS.customer}/t/${SEED_DATA.qrToken}`, { waitUntil: 'domcontentloaded' });
-    await expect(page.locator('body')).toContainText('Table T-14');
+    await openMenu(page);
 
     // Add Donne Biriyani (₹149)
     await page.locator('[role="tab"]:has-text("Roll Me")').click();
-    await page.locator('li:has-text("Chickpet Donne Biriyani"):not(:has-text("Combo"))').first().getByRole('button', { name: /Add/i }).click();
+    await addDish(page, 'Chickpet Donne Biriyani');
 
     // Apply ONCEPERDINER
-    await page.getByRole('button', { name: /View cart/i }).click();
+    await page.getByRole('button', { name: /View order/i }).click();
     const cartSheet = page.getByRole('dialog', { name: 'Your order' });
     await cartSheet.getByText('Apply a coupon').click();
 
@@ -150,16 +148,15 @@ test.describe('Journey J: Exhaustive Coupons Suite (Browser E2E)', () => {
     // Wait for payment confirmation
     await page.waitForTimeout(2000);
 
-    // Return to the table menu for the second order
-    await page.goto(`${URLS.customer}/t/${SEED_DATA.qrToken}`, { waitUntil: 'domcontentloaded' });
-    await expect(page.locator('body')).toContainText('Table T-14');
+    // Return to the menu for the second order
+    await openMenu(page);
 
     // Add another item from Roll Me
     await page.locator('[role="tab"]:has-text("Roll Me")').click();
-    await page.locator('li:has-text("Chickpet Donne Biriyani"):not(:has-text("Combo"))').first().getByRole('button', { name: /Add/i }).click();
+    await addDish(page, 'Chickpet Donne Biriyani');
 
     // Try applying ONCEPERDINER again
-    await page.getByRole('button', { name: /View cart/i }).click();
+    await page.getByRole('button', { name: /View order/i }).click();
     await cartSheet.getByText('Apply a coupon').click();
     await couponSheet.getByPlaceholder('Enter a code').fill('ONCEPERDINER');
     await couponSheet.locator('form').getByRole('button', { name: 'Apply' }).click();
@@ -169,8 +166,7 @@ test.describe('Journey J: Exhaustive Coupons Suite (Browser E2E)', () => {
   });
 
   test('Server strictly guards against client-side faked discounts & tampering', async ({ page }) => {
-    await page.goto(`${URLS.customer}/t/${SEED_DATA.qrToken}`, { waitUntil: 'domcontentloaded' });
-    await expect(page.locator('body')).toContainText('Table T-14');
+    await openMenu(page);
 
     // Attempt direct tampering: invoke createCheckout with an invalid/fake coupon code via browser fetch
     const response = await page.evaluate(async () => {

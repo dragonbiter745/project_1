@@ -1,5 +1,6 @@
 import { test, expect } from '@playwright/test';
 import { URLS, SEED_DATA } from '../helpers/constants';
+import { addDish, openMenu } from '../helpers/diner';
 import { sendPaymentSuccessWebhook } from '../helpers/webhook';
 import { queryFirestore } from '../helpers/firestore';
 import { getAdminAuth } from '../helpers/auth';
@@ -22,12 +23,11 @@ test.describe('Journey I: Diner Notifications & In-App Inbox', () => {
       }
     });
 
-    await page.goto(`${URLS.customer}/t/${SEED_DATA.qrToken}`, { waitUntil: 'networkidle' });
-    await expect(page.locator('body')).toContainText('Table T-14');
+    await openMenu(page);
     await page.locator('[role="tab"]:has-text("Roll Me")').click();
-    await page.getByRole('button', { name: 'Add Chickpet Donne Biriyani' }).click();
+    await addDish(page, 'Chickpet Donne Biriyani');
 
-    await page.getByRole('button', { name: /View cart/i }).click();
+    await page.getByRole('button', { name: /View order/i }).click();
     const cartSheet = page.getByRole('dialog', { name: 'Your order' });
     await cartSheet.getByRole('button', { name: /^Pay /i }).click();
 
@@ -102,7 +102,7 @@ test.describe('Journey I: Diner Notifications & In-App Inbox', () => {
   test('In-app inbox displays messages and marks them read upon viewing', async ({ page }) => {
     const uniqueEmail = `priya_${Date.now()}@foodcourt.local`;
 
-    await page.goto(`${URLS.customer}/t/${SEED_DATA.qrToken}`, { waitUntil: 'networkidle' });
+    await openMenu(page);
 
     // Open Account Hub
     await page.getByRole('button', { name: 'Your account' }).click();

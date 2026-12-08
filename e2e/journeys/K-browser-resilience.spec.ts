@@ -1,5 +1,6 @@
 import { test, expect } from '@playwright/test';
-import { URLS, SEED_DATA } from '../helpers/constants';
+import { URLS } from '../helpers/constants';
+import { addDish, openMenu } from '../helpers/diner';
 import { sendPaymentSuccessWebhook } from '../helpers/webhook';
 import { razorpayMock } from '../helpers/razorpayMock';
 
@@ -26,14 +27,13 @@ test.describe('Journey K: Real Browser Resilience Suite', () => {
       }
     });
 
-    await page.goto(`${URLS.customer}/t/${SEED_DATA.qrToken}`, { waitUntil: 'domcontentloaded' });
-    await expect(page.locator('body')).toContainText('Table T-14', { timeout: 20000 });
+    await openMenu(page);
 
     // Add Donne Biriyani (₹149)
     await page.locator('[role="tab"]:has-text("Roll Me")').click();
-    await page.locator('li:has-text("Chickpet Donne Biriyani"):not(:has-text("Combo"))').first().getByRole('button', { name: /Add/i }).click();
+    await addDish(page, 'Chickpet Donne Biriyani');
 
-    await page.getByRole('button', { name: /View cart/i }).click();
+    await page.getByRole('button', { name: /View order/i }).click();
     const cartSheet = page.getByRole('dialog', { name: 'Your order' });
     await expect(cartSheet).toBeVisible();
 
@@ -65,27 +65,24 @@ test.describe('Journey K: Real Browser Resilience Suite', () => {
     await expect(trackingDialog).toContainText('Chickpet Donne Biriyani');
   });
 
-  test('Closing tab or page reload preserves cart items and table session', async ({ page }) => {
-    await page.goto(`${URLS.customer}/t/${SEED_DATA.qrToken}`, { waitUntil: 'domcontentloaded' });
-    await expect(page.locator('body')).toContainText('Table T-14', { timeout: 20000 });
+  test('Closing tab or page reload preserves the cart', async ({ page }) => {
+    await openMenu(page);
 
     // Add Donne Biriyani from Roll Me
     await page.locator('[role="tab"]:has-text("Roll Me")').click();
-    await page.locator('li:has-text("Chickpet Donne Biriyani"):not(:has-text("Combo"))').first().getByRole('button', { name: /Add/i }).click();
+    await addDish(page, 'Chickpet Donne Biriyani');
 
     // Add Idly Vada from Siddi Vinayaka
     await page.locator('[role="tab"]:has-text("Siddi Vinayaka")').click();
-    await page.getByRole('button', { name: 'Add Idly Vada' }).first().click();
+    await addDish(page, 'Idly Vada');
 
     // Verify cart has 2 items before reload
-    const viewCartBtn = page.getByRole('button', { name: /View cart/i });
+    const viewCartBtn = page.getByRole('button', { name: /View order/i });
     await expect(viewCartBtn).toContainText('2 items');
 
-    // Simulate diner closing the tab and reopening the table link
+    // Simulate diner closing the tab and reopening the website
     await page.reload({ waitUntil: 'domcontentloaded' });
 
-    // Assert table session is immediately restored
-    await expect(page.locator('body')).toContainText('Table T-14');
 
     // Assert cart state is preserved after reload (2 items, correct price)
     await expect(viewCartBtn).toBeVisible();
@@ -116,14 +113,13 @@ test.describe('Journey K: Real Browser Resilience Suite', () => {
       }
     });
 
-    await page.goto(`${URLS.customer}/t/${SEED_DATA.qrToken}`, { waitUntil: 'domcontentloaded' });
-    await expect(page.locator('body')).toContainText('Table T-14', { timeout: 20000 });
+    await openMenu(page);
 
     // Add Donne Biriyani
     await page.locator('[role="tab"]:has-text("Roll Me")').click();
-    await page.locator('li:has-text("Chickpet Donne Biriyani"):not(:has-text("Combo"))').first().getByRole('button', { name: /Add/i }).click();
+    await addDish(page, 'Chickpet Donne Biriyani');
 
-    await page.getByRole('button', { name: /View cart/i }).click();
+    await page.getByRole('button', { name: /View order/i }).click();
     const cartSheet = page.getByRole('dialog', { name: 'Your order' });
     await cartSheet.getByRole('button', { name: /^Pay /i }).click();
 
@@ -141,7 +137,6 @@ test.describe('Journey K: Real Browser Resilience Suite', () => {
 
     // Reload the page while order is active
     await page.reload({ waitUntil: 'domcontentloaded' });
-    await expect(page.locator('body')).toContainText('Table T-14');
 
     // Active order tracking bar is restored from Firestore
     const trackBtn = page.locator('.float-bar').getByRole('button', { name: /Track|Order in progress/i });

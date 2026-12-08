@@ -1,5 +1,6 @@
 import { test, expect } from '@playwright/test';
-import { URLS, SEED_DATA } from '../helpers/constants';
+import { URLS } from '../helpers/constants';
+import { addDish, openMenu } from '../helpers/diner';
 import { razorpayMock } from '../helpers/razorpayMock';
 
 test.describe('Journey M: login is optional, no age gate', () => {
@@ -23,8 +24,8 @@ test.describe('Journey M: login is optional, no age gate', () => {
     await page.goto(`${URLS.customer}/`, { waitUntil: 'networkidle' });
 
     await page.locator('[role="tab"]:has-text("Roll Me")').first().click();
-    await page.locator('li:has-text("Chickpet Donne Biriyani"):not(:has-text("Combo"))').getByRole('button', { name: /Add /i }).click();
-    await page.getByRole('button', { name: /View cart/i }).click();
+    await addDish(page, 'Chickpet Donne Biriyani');
+    await page.getByRole('button', { name: /View order/i }).click();
 
     const cart = page.getByRole('dialog', { name: 'Your order' });
     await expect(cart).toBeVisible();
@@ -47,10 +48,8 @@ test.describe('Journey M: login is optional, no age gate', () => {
   });
 
   test('Sign-up consent asks only for Terms and Privacy, never an age, and guest stays one tap away', async ({ page }) => {
-    await page.goto(`${URLS.customer}/t/${SEED_DATA.qrToken}`, { waitUntil: 'networkidle' });
+    await openMenu(page);
 
-    // Table diners land on the menu already named (a guest), with an optional Sign in button.
-    await expect(page.locator('body')).toContainText('Table T-14');
     await page.getByRole('button', { name: 'Sign in' }).first().click();
     const welcome = page.getByRole('dialog').last();
     await expect(welcome).toBeVisible();
@@ -67,6 +66,5 @@ test.describe('Journey M: login is optional, no age gate', () => {
     // Guest is still one tap and closes the sheet.
     await welcome.getByRole('button', { name: /guest/i }).click();
     await expect(page.getByRole('dialog')).toHaveCount(0);
-    await expect(page.locator('body')).toContainText('Table T-14');
   });
 });
