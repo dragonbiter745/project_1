@@ -180,7 +180,7 @@ export const createCheckout = onCall(
       displayName = session.displayName as string;
       effectiveSessionId = sessionId;
       // Pickup orders come from people who are not at a table yet, signed in or not: paid up front only.
-      if (pickup && !config.flags.paymentsEnabled) throw new HttpsError('failed-precondition', 'Online orders are paused. Scan the QR on a table at the court to order.');
+      if (pickup && !config.flags.paymentsEnabled) throw new HttpsError('failed-precondition', 'Online orders are paused right now. Please order at the shop counter.');
     }
 
     // Read every shop's menu, stock and status in parallel.

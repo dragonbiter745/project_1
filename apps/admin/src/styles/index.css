@@ -3,6 +3,7 @@
 @import '@fontsource-variable/bricolage-grotesque/wght.css';
 @import '../../../../packages/ui/src/kit/kit.css';
 @import '../../../../packages/design/tokens.css';
+@import '../../../../packages/design/qrave.css';
 
 @tailwind base;
 @tailwind components;

@@ -62,7 +62,7 @@ export function CartSheet({ session }: { session: TableSession | null }) {
   const payBlocker = config.flags.maintenance
     ? 'Ordering is paused for a few minutes. Please try again shortly.'
     : isWebMode && !config.flags.paymentsEnabled
-    ? 'Online orders are paused. Scan the QR on a table at the court to order.'
+    ? 'Online orders are paused right now. Please order at the shop counter.'
     : !online
     ? "You're offline. Reconnect to pay."
     : hasBlocked

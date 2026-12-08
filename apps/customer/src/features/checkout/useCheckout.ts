@@ -270,7 +270,7 @@ export function useCheckout(tableSession: TableSession | null) {
     const paymentsOn = liveStore.getState().config.flags.paymentsEnabled;
     // Website orders are paid online (the server checks again). An account is optional: guests order too.
     if (isWebMode && !paymentsOn) {
-      notifyError('Online orders are paused', { description: 'Scan the QR on a table at the court to order there.' });
+      notifyError('Online orders are paused', { description: 'Please order at the shop counter for now.' });
       return;
     }
     const phone = useProfile.getState().profile?.phone;

@@ -16,6 +16,7 @@ import { useUi } from '../ui/uiStore';
 import { ProductCard } from './ProductCard';
 import { CategoryStrip, Shelf, shelfDomId } from './Shelf';
 import { ShopSwitcher } from './ShopSwitcher';
+import { CourtShops } from './CourtShops';
 import { ShopHero } from './ShopHero';
 import { tonesFor, toneStyle } from './tones';
 import { MealBar } from './MealBar';
@@ -210,6 +211,8 @@ export function MenuScreen({ session, web }: MenuScreenProps) {
             </button>
           </div>
         )}
+
+        <CourtShops vendors={vendors} activeId={vendorId} onPick={switchVendor} />
 
         {!menu ? (
           <div className="px-4">

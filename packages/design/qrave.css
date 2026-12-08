@@ -1,0 +1,57 @@
+/*
+ * Qrave 2026-12 redesign palette, imported AFTER tokens.css by the customer, shop admin, kitchen and
+ * company console apps. The landing page keeps tokens.css alone and must not import this file.
+ *
+ * Palette            Hex       Role
+ * Cream              #FFF9F3   --bg
+ * White              #FFFFFF   --surface
+ * Sand               #F6EEE4   --surface-2
+ * Espresso           #1C1410   --ink (headings, body, dark buttons)
+ * Cocoa              #4A3F37   --ink-2
+ * Taupe              #6E6259   --ink-3 (secondary text, 5.6:1 on cream)
+ * Qrave orange       #FF6B1A   --accent (fills; espresso text on it, 7.1:1)
+ * Rust               #9A3412   --accent-ink (orange for text and outlines, 7.4:1 on white)
+ * Line               #EFE5D8   --line
+ */
+:root {
+  --bg: 255 249 243;
+  --surface: 255 255 255;
+  --surface-2: 246 238 228;
+  --line: 239 229 216;
+  --line-strong: 227 214 198;
+
+  --ink: 28 20 16;
+  --ink-2: 74 63 55;
+  --ink-3: 110 98 89;
+  --warm: 138 125 115;
+
+  --accent: 255 107 26;
+  --accent-ink: 154 52 18;
+  --accent-tint: 255 241 230;
+  --accent-line: 255 217 191;
+  --on-accent: 28 20 16;
+  --scrim: 28 20 16;
+
+  --veg: 19 138 62;
+  --nonveg: 161 34 27;
+  --ready: 27 122 69;
+  --ready-tint: 227 246 234;
+  --prep: 122 78 0;
+  --prep-tint: 255 241 204;
+  --danger: 161 34 27;
+  --danger-tint: 251 235 235;
+
+  --shadow-float: 0 16px 36px -14px rgb(28 20 16 / 0.34), 0 2px 6px rgb(28 20 16 / 0.08);
+  --shadow-sheet: 0 -12px 40px rgb(28 20 16 / 0.14);
+  --shadow-card: 0 1px 2px rgb(28 20 16 / 0.05), 0 10px 28px -14px rgb(28 20 16 / 0.18);
+  --shadow-thumb: 0 1px 2px rgb(28 20 16 / 0.1), 0 2px 8px rgb(28 20 16 / 0.07);
+
+  --font-display: 'Bricolage Grotesque Variable', 'Geist Variable', system-ui, sans-serif;
+}
+
+/* Bold display type, as on the canvas: shop names, prices, page titles. */
+.font-display {
+  font-family: var(--font-display);
+  font-weight: 800;
+  letter-spacing: -0.02em;
+}

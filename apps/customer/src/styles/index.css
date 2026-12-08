@@ -1,30 +1,19 @@
 @import '@fontsource-variable/geist/wght.css';
 @import '@fontsource-variable/geist-mono/wght.css';
 @import '@fontsource-variable/bricolage-grotesque/wght.css';
-@import '@fontsource/baloo-2/latin-700.css';
-@import '@fontsource/baloo-2/latin-800.css';
 @import '../../../../packages/ui/src/kit/kit.css';
 @import '../../../../packages/design/tokens.css';
+@import '../../../../packages/design/qrave.css';
 
 /*
  * Diner colour system (2026-12 redesign, customer app only: vendor and master keep packages/design).
- * White ground, turmeric shop band, lotus magenta for the actions that spend money, and a food colour per
+ * Qrave cream ground and orange actions (packages/design/qrave.css), and a food colour per
  * menu section (features/menu/tones.tsx) carried as --tn / --tn-t (tint) / --tn-k (ink on tint) / --tn-o.
  */
 :root {
-  --bg: 255 255 255;
-  --surface-2: 247 243 236;
-  --line: 238 232 223;
-  --ink: 29 26 22;
-  --ink-2: 74 69 62;
-  --ink-3: 98 92 84;
-  --accent: 214 36 110;
-  --accent-ink: 176 26 89;
-  --accent-tint: 255 228 238;
-  --accent-line: 255 196 218;
+  /* Qrave palette comes from packages/design/qrave.css; only the menu's food tones live here. */
   --sun: 255 122 47;
   --sun-ink: 74 20 5;
-  --font-display: 'Baloo 2', 'Geist Variable', system-ui, sans-serif;
   --tn: #f5b800;
   --tn-t: #fff6d6;
   --tn-k: #6b4a00;
@@ -66,10 +55,7 @@
   }
 }
 
-/* Baloo has its own generous spacing; the old -0.035em was tuned for Bricolage. */
-.font-display {
-  letter-spacing: -0.01em;
-}
+
 
 /* ── Shop band ───────────────────────────────────────────────────────────── */
 .shop-hero {
@@ -601,7 +587,7 @@ body {
 /* ── Cart bar and the dot that flies into it ─────────────────────────────── */
 .cart-bar {
   background: rgb(var(--accent));
-  box-shadow: 0 14px 30px -12px rgb(214 36 110 / 0.6);
+  box-shadow: 0 14px 30px -12px rgb(255 107 26 / 0.55);
 }
 .cart-count {
   background: #ff7a2f;

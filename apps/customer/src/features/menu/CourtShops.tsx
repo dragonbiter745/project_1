@@ -1,0 +1,95 @@
+import { useState } from 'react';
+import type { Vendor } from '@foodcourt/shared';
+import { Sheet } from '@foodcourt/ui';
+import { cx } from '../../lib/format';
+
+/**
+ * Shops joining the court soon. Names only, kept in the app's own list: nothing about these shops is read
+ * from the database, and none of them can take orders. Remove a name here once its shop goes live (it then
+ * arrives from the catalog like Taamara).
+ */
+export const COMING_SOON: ReadonlyArray<{ mono: string; name: string }> = [
+  { mono: 'RM', name: 'Roll Me' },
+  { mono: 'SV', name: 'Siddi Vinayaka Garden' },
+  { mono: 'B', name: 'Basil' },
+  { mono: 'YF', name: 'Yash Fruit Juice & Icecream Corner' },
+  { mono: 'SC', name: 'Sweet Cravings' },
+];
+
+interface CourtShopsProps {
+  vendors: Vendor[];
+  activeId: string;
+  onPick: (vendorId: string) => void;
+}
+
+/** "Shops at the court": the live shops first, then the ones coming soon. */
+export function CourtShops({ vendors, activeId, onPick }: CourtShopsProps) {
+  const live = new Set(vendors.map((v) => v.name.trim().toLowerCase()));
+  const soon = COMING_SOON.filter((s) => !live.has(s.name.toLowerCase()));
+  const [opened, setOpened] = useState<string | null>(null);
+  const open = vendors.filter((v) => v.acceptingOrders).length;
+
+  return (
+    <section aria-labelledby="court-shops" className="mt-7">
+      <div className="flex items-baseline justify-between gap-3 px-4">
+        <h2 id="court-shops" className="font-display text-[22px] leading-tight text-ink">
+          Shops at the court
+        </h2>
+        <span className="text-[13px] font-semibold text-ink-3">
+          {open} open{soon.length > 0 ? ` · ${soon.length} coming soon` : ''}
+        </span>
+      </div>
+      <div className="mt-3 flex gap-2.5 overflow-x-auto px-4 pb-1 [scrollbar-width:none] md:grid md:grid-cols-[repeat(auto-fill,minmax(170px,1fr))] md:overflow-visible [&::-webkit-scrollbar]:hidden">
+        {vendors.map((v) => (
+          <button
+            key={v.id}
+            type="button"
+            onClick={() => onPick(v.id)}
+            aria-pressed={v.id === activeId}
+            className={cx(
+              'pressable flex w-[156px] shrink-0 flex-col gap-2.5 rounded-[20px] bg-surface p-3 text-left md:w-auto',
+              v.acceptingOrders ? 'ring-[1.5px] ring-inset ring-ready' : 'ring-1 ring-inset ring-line'
+            )}
+          >
+            {v.logoUrl ? (
+              <img src={v.logoUrl} alt="" className="h-[52px] w-[52px] rounded-full object-cover" />
+            ) : (
+              <span className="grid h-[52px] w-[52px] place-items-center rounded-full bg-surface-2 font-display text-lg text-ink-3">{v.name.slice(0, 1)}</span>
+            )}
+            <span className="block text-[15px] font-extrabold leading-tight text-ink">{v.name}</span>
+            <span
+              className={cx(
+                'inline-flex h-7 items-center gap-1.5 self-start rounded-full px-2.5 text-xs font-extrabold',
+                v.acceptingOrders ? 'bg-ready-tint text-ready' : 'bg-prep-tint text-prep'
+              )}
+            >
+              {v.acceptingOrders && <span className="h-[7px] w-[7px] rounded-full bg-ready" aria-hidden />}
+              {v.acceptingOrders ? 'Open now' : 'Paused'}
+            </span>
+          </button>
+        ))}
+        {soon.map((s) => (
+          <button
+            key={s.name}
+            type="button"
+            onClick={() => setOpened(s.name)}
+            className="pressable flex w-[156px] shrink-0 flex-col gap-2.5 rounded-[20px] border-[1.5px] border-dashed border-line-strong bg-surface-2/60 p-3 text-left md:w-auto"
+          >
+            <span aria-hidden className="grid h-[52px] w-[52px] place-items-center rounded-full bg-line font-display text-lg text-ink-3">
+              {s.mono}
+            </span>
+            <span className="block min-h-[36px] text-[15px] font-extrabold leading-tight text-ink-2">{s.name}</span>
+            <span className="inline-flex h-7 items-center self-start rounded-full bg-surface px-2.5 text-xs font-extrabold text-ink-2 ring-1 ring-inset ring-line-strong">
+              Coming soon
+            </span>
+          </button>
+        ))}
+      </div>
+      <Sheet open={opened !== null} onClose={() => setOpened(null)} title={opened ?? ''} description="Shop coming soon">
+        <p className="text-base leading-relaxed text-ink-2">
+          This shop is joining Qrave. Its menu isn't on the app yet, so you can't order from it here. We'll let you know when it opens.
+        </p>
+      </Sheet>
+    </section>
+  );
+}
