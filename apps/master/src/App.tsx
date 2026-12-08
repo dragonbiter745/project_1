@@ -1,5 +1,5 @@
 import { useEffect, useState, type ComponentType } from 'react';
-import { BarChart3, HeartPulse, LogOut, Megaphone, Radio, Settings2, ShieldAlert, Store, TicketPercent, UserPlus, Users, Wallet } from 'lucide-react';
+import { BarChart3, Boxes, HeartPulse, MapPin, LogOut, Megaphone, Radio, Settings2, ShieldAlert, Store, TicketPercent, UserPlus, Users, Wallet } from 'lucide-react';
 import { CourtFinance } from '@foodcourt/finance-ui';
 import { ActionToast, BrandMark, Button, StaffLogin, cx, useNow } from '@foodcourt/ui';
 import { connectMaster, whenVisible } from '@foodcourt/firebase-client/live';
@@ -7,6 +7,8 @@ import { staffSignIn, staffSignOut, watchStaff, type StaffUser } from '@foodcour
 import { Coupons } from './features/coupons/Coupons';
 import { Customers } from './features/customers/Customers';
 import { Insights } from './features/insights/Insights';
+import { Inventory } from './features/inventory/Inventory';
+import { Locations } from './features/locations/Locations';
 import { Messages } from './features/messages/Messages';
 import { LiveOrders } from './features/live/LiveOrders';
 import { MoneyHealth } from './features/money/MoneyHealth';
@@ -15,20 +17,24 @@ import { Shops } from './features/shops/Shops';
 import { Vendors } from './features/vendors/Vendors';
 import { jsonEqual, useLocal } from './lib/store';
 
-type Page = 'live' | 'money' | 'shops' | 'vendors' | 'insights' | 'customers' | 'coupons' | 'messages' | 'finance' | 'settings';
+type Page = 'live' | 'money' | 'shops' | 'vendors' | 'insights' | 'customers' | 'coupons' | 'messages' | 'finance' | 'inventory' | 'locations' | 'settings';
+type Group = 'Company' | 'Operations' | 'Growth';
 
-const PAGES: Array<{ key: Page; label: string; blurb: string; icon: typeof Radio; component: ComponentType }> = [
-  { key: 'live', label: 'Live orders', blurb: 'Every ticket in every kitchen, as it happens.', icon: Radio, component: LiveOrders },
-  { key: 'money', label: 'Money health', blurb: 'Stuck payments, refunds, chargebacks and the nightly checks against Razorpay.', icon: HeartPulse, component: MoneyHealth },
-  { key: 'shops', label: 'Shops', blurb: 'How each kitchen is doing today.', icon: Store, component: Shops },
-  { key: 'vendors', label: 'Vendors', blurb: 'Add shops, email logins and reset passwords.', icon: UserPlus, component: Vendors },
-  { key: 'insights', label: 'Insights', blurb: "Today's orders, sales and kitchen speed.", icon: BarChart3, component: Insights },
-  { key: 'customers', label: 'Customers', blurb: 'Who comes, how often, and what they order.', icon: Users, component: Customers },
-  { key: 'coupons', label: 'Coupons', blurb: 'Discount codes for the court, chosen shops or categories.', icon: TicketPercent, component: Coupons },
-  { key: 'messages', label: 'Messages', blurb: 'Inbox messages and phone alerts to diners, announcements to kitchens.', icon: Megaphone, component: Messages },
-  { key: 'finance', label: 'Finance', blurb: 'Commission income, shop balances and payouts.', icon: Wallet, component: CourtFinance },
-  { key: 'settings', label: 'Settings', blurb: 'Switches that affect every shop at once.', icon: Settings2, component: Settings },
+const PAGES: Array<{ key: Page; group: Group; label: string; blurb: string; icon: typeof Radio; component: ComponentType }> = [
+  { key: 'finance', group: 'Company', label: 'Finance', blurb: "Qrave's money: fee income, shop balances, payouts, and revenue and expenses for the year.", icon: Wallet, component: CourtFinance },
+  { key: 'inventory', group: 'Company', label: 'Inventory', blurb: 'Tablets, printers and supplies at every campus.', icon: Boxes, component: Inventory },
+  { key: 'locations', group: 'Company', label: 'Locations', blurb: 'Every campus Qrave runs in, and opening new ones.', icon: MapPin, component: Locations },
+  { key: 'live', group: 'Operations', label: 'Live orders', blurb: 'Every ticket in every kitchen, as it happens.', icon: Radio, component: LiveOrders },
+  { key: 'money', group: 'Operations', label: 'Money health', blurb: 'Stuck payments, refunds, chargebacks and the nightly checks against Razorpay.', icon: HeartPulse, component: MoneyHealth },
+  { key: 'shops', group: 'Operations', label: 'Shops', blurb: 'How each kitchen is doing today.', icon: Store, component: Shops },
+  { key: 'vendors', group: 'Operations', label: 'Shop setup', blurb: 'Add shops, email logins and reset passwords.', icon: UserPlus, component: Vendors },
+  { key: 'settings', group: 'Operations', label: 'Settings', blurb: 'Switches that affect every shop at once.', icon: Settings2, component: Settings },
+  { key: 'insights', group: 'Growth', label: 'Insights', blurb: "Orders, sales and kitchen speed.", icon: BarChart3, component: Insights },
+  { key: 'customers', group: 'Growth', label: 'Customers', blurb: 'Who comes, how often, and what they order.', icon: Users, component: Customers },
+  { key: 'coupons', group: 'Growth', label: 'Coupons', blurb: 'Discount codes for the court, chosen shops or categories.', icon: TicketPercent, component: Coupons },
+  { key: 'messages', group: 'Growth', label: 'Messages', blurb: 'Inbox messages and phone alerts to diners, announcements to kitchens.', icon: Megaphone, component: Messages },
 ];
+const GROUPS: Group[] = ['Company', 'Operations', 'Growth'];
 
 const readPage = (): Page => {
   const key = window.location.hash.replace('#/', '') as Page;
@@ -108,8 +114,11 @@ function Console({ staff }: { staff: StaffUser }) {
           </div>
         </div>
 
-        <nav aria-label="Sections" className="mt-9 space-y-1">
-          {PAGES.map(({ key, label, icon: Icon }) => {
+        <nav aria-label="Sections" className="mt-7 space-y-1">
+          {GROUPS.map((group) => (
+            <div key={group} className="pt-3 first:pt-0">
+              <p className="px-3 pb-1 text-[11px] font-bold uppercase tracking-[0.08em] text-ink-3">{group}</p>
+          {PAGES.filter((p) => p.group === group).map(({ key, label, icon: Icon }) => {
             const active = page === key;
             return (
               <button
@@ -134,6 +143,8 @@ function Console({ staff }: { staff: StaffUser }) {
               </button>
             );
           })}
+            </div>
+          ))}
         </nav>
 
         <section aria-label="Right now" className="mt-auto rounded-sheet bg-surface p-4 shadow-card ring-1 ring-inset ring-line/70">

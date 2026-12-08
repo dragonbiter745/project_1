@@ -16,3 +16,4 @@ export * from './images';
 export * from './catalog';
 export * from './legal';
 export * from './meals';
+export * from './operations';

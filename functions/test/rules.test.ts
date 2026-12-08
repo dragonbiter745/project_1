@@ -33,7 +33,7 @@ beforeEach(async () => {
 
 const diner = (uid = 'alice') => env.authenticatedContext(uid).firestore();
 const staff = (vendorId = 'v-rm') => env.authenticatedContext(`staff-${vendorId}`, { role: 'vendorStaff', vendorId }).firestore();
-const master = () => env.authenticatedContext('boss', { role: 'master' }).firestore();
+const master = () => env.authenticatedContext('boss', { role: 'master', email: 'boss@qrave.in' }).firestore();
 
 describe('firestore.rules', () => {
   it('keeps the consent log server-written: diners and kitchens can neither read nor forge it', async () => {
@@ -281,5 +281,31 @@ describe('firestore.rules', () => {
       await assertFails(getDoc(doc(ctx, 'publicCatalog/status')));
       await assertFails(setDoc(doc(ctx, 'publicCatalog/status'), { v: 'hacked' }));
     }
+  });
+  it('keeps company inventory and its history to the Qrave team, with a checked shape', async () => {
+    const item = { id: 'inv1', name: 'Kitchen tablet', detail: '10 inch', kind: 'device', venueId: 'venue-reva', inUse: 1, spare: 2, reorderAt: 1, unitCostPaise: 950000, updatedAt: 1 };
+    await assertSucceeds(setDoc(doc(master(), 'inventory/inv1'), item));
+    await assertSucceeds(getDoc(doc(master(), 'inventory/inv1')));
+    await assertFails(getDoc(doc(staff(), 'inventory/inv1')));
+    await assertFails(getDoc(doc(diner(), 'inventory/inv1')));
+    await assertFails(setDoc(doc(staff(), 'inventory/inv2'), { ...item, id: 'inv2' }));
+    // Wrong shapes: negative stock, a stray field, an id that does not match the document.
+    await assertFails(setDoc(doc(master(), 'inventory/inv3'), { ...item, id: 'inv3', spare: -1 }));
+    await assertFails(setDoc(doc(master(), 'inventory/inv4'), { ...item, id: 'inv4', price: 5 }));
+    await assertFails(setDoc(doc(master(), 'inventory/inv5'), { ...item, id: 'other' }));
+    await assertFails(setDoc(doc(master(), 'inventory/inv6'), { ...item, id: 'inv6', kind: 'car' }));
+
+    const entry = { id: 'log1', itemId: 'inv1', itemName: 'Kitchen tablet', spareDelta: -1, inUseDelta: 1, note: 'Taamara', at: 2, by: 'boss@qrave.in' };
+    await assertSucceeds(setDoc(doc(master(), 'inventoryLog/log1'), entry));
+    await assertFails(setDoc(doc(master(), 'inventoryLog/log2'), { ...entry, id: 'log2', by: 'someone@else.in' }));
+    await assertFails(updateDoc(doc(master(), 'inventoryLog/log1'), { note: 'changed' }));
+    await assertFails(getDoc(doc(staff(), 'inventoryLog/log1')));
+  });
+
+  it('lets only the Qrave team add a campus or tick its launch steps', async () => {
+    await assertSucceeds(setDoc(doc(master(), 'venues/venue-new'), { name: 'New campus', status: 'draft', launch: {} }));
+    await assertSucceeds(updateDoc(doc(master(), 'venues/venue-new'), { 'launch.deal': true }));
+    await assertFails(updateDoc(doc(staff(), 'venues/venue-new'), { status: 'live' }));
+    await assertFails(setDoc(doc(diner(), 'venues/venue-x'), { name: 'x' }));
   });
 });

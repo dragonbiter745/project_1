@@ -38,6 +38,36 @@ service cloud.firestore {
       allow write: if isMaster();
     }
 
+    // Qrave's equipment and supplies at each campus (company console Inventory). Court manager only.
+    match /inventory/{itemId} {
+      allow read, delete: if isMaster();
+      allow create, update: if isMaster()
+        && request.resource.data.keys().hasOnly(['id', 'name', 'detail', 'kind', 'venueId', 'inUse', 'spare', 'reorderAt', 'unitCostPaise', 'updatedAt'])
+        && request.resource.data.id == itemId
+        && request.resource.data.name is string && request.resource.data.name.size() > 0 && request.resource.data.name.size() <= 80
+        && request.resource.data.detail is string && request.resource.data.detail.size() <= 120
+        && request.resource.data.kind in ['device', 'supply']
+        && request.resource.data.venueId is string
+        && request.resource.data.inUse is int && request.resource.data.inUse >= 0
+        && request.resource.data.spare is int && request.resource.data.spare >= 0
+        && request.resource.data.reorderAt is int && request.resource.data.reorderAt >= 0
+        && request.resource.data.unitCostPaise is int && request.resource.data.unitCostPaise >= 0
+        && request.resource.data.updatedAt is int;
+    }
+    // Every stock change, kept as history: added, never edited or removed.
+    match /inventoryLog/{entryId} {
+      allow read: if isMaster();
+      allow create: if isMaster()
+        && request.resource.data.keys().hasOnly(['id', 'itemId', 'itemName', 'spareDelta', 'inUseDelta', 'note', 'at', 'by'])
+        && request.resource.data.id == entryId
+        && request.resource.data.itemId is string
+        && request.resource.data.spareDelta is int && request.resource.data.inUseDelta is int
+        && request.resource.data.note is string && request.resource.data.note.size() <= 200
+        && request.resource.data.at is int
+        && request.resource.data.by == request.auth.token.email;
+      allow update, delete: if false;
+    }
+
     // Shop status: kitchens may only pause/resume and set their prep time.
     match /vendors/{vendorId} {
       allow read: if canSeeShop(vendorId);
