@@ -13,6 +13,15 @@ export function unlockAudio(): void {
 export function playNewOrderChime(): void {
   const audio = ctx;
   if (!audio || audio.state !== 'running') return;
+  try {
+    ring(audio);
+  } catch (err) {
+    // A tablet with a broken audio engine must still show the order: this runs inside the board's effect.
+    console.warn('New-order chime failed', err);
+  }
+}
+
+function ring(audio: AudioContext): void {
   const start = audio.currentTime;
   const notes: Array<[number, number]> = [
     [880, 0],
