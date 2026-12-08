@@ -33,6 +33,16 @@ test.describe('Journey O: website-only redesign', () => {
     await expect(page.getByRole('heading', { name: 'Shops at the court' })).toBeVisible({ timeout: 20_000 });
   });
 
+  test('Diner: a shop outside its hours never reads "Open now"', async ({ page }) => {
+    // global-setup gives every shop 00:00-23:59, so the last minute of the day is the closed one.
+    await page.clock.setFixedTime(new Date('2026-12-09T23:59:30+05:30'));
+    await openMenu(page);
+    const shops = page.getByRole('region', { name: 'Shops at the court' });
+    await expect(shops.getByRole('button', { name: /Roll Me.*Closed/ })).toBeVisible();
+    await expect(shops.getByText('Open now')).toHaveCount(0);
+    await expect(shops).toContainText('0 open');
+  });
+
   test('Diner: the hidden order bar stays off screen while only the cart shows', async ({ page }) => {
     await page.setViewportSize({ width: 390, height: 844 });
     await openMenu(page);
@@ -130,11 +140,13 @@ test.describe('Journey O: website-only redesign', () => {
         ['status', 'catalog'].map(async (path) => (await fetch(`${URLS.customer}/api/${path}`)).json())
       );
       const live = Object.entries(status.vendors as Record<string, { acceptingOrders: boolean }>).map(([id, v]) => `${id}:${v.acceptingOrders}`);
-      return `${live.join(',')} | ${(data.vendors as { id: string }[]).map((v) => v.id).join(',')}`;
+      return `${live.join(',')} | ${(data.vendors as { id: string; hours?: { open: string } }[]).map((v) => `${v.id}@${v.hours?.open}`).join(',')}`;
     };
 
     test.beforeAll(async () => {
       launchScript('--apply');
+      // The script creates Taamara with its real hours, after global-setup ran: open it all day like the rest.
+      await patchTaamara('hours', { mapValue: { fields: { open: { stringValue: '00:00' }, close: { stringValue: '23:59' } } } });
       await patchTaamara('acceptingOrders', { booleanValue: true });
     });
     test.afterAll(async () => {
@@ -144,7 +156,7 @@ test.describe('Journey O: website-only redesign', () => {
 
     test('Diner: Shops at the court lists Taamara live and five shops coming soon', async ({ page }) => {
       test.setTimeout(120_000);
-      await expect.poll(served, { timeout: 90_000 }).toBe('vendor-taamara:true | vendor-taamara');
+      await expect.poll(served, { timeout: 90_000 }).toBe('vendor-taamara:true | vendor-taamara@00:00');
       await page.goto(URLS.customer, { waitUntil: 'domcontentloaded' });
       const shops = page.getByRole('region', { name: 'Shops at the court' });
       await expect(shops).toContainText('1 open · 5 coming soon', { timeout: 30_000 });

@@ -384,3 +384,11 @@ Protection (E-Commerce) Rules 2020 apply. Decisions:
 - **Shop logins** are pinned to the issued email in `vendorAccess/{uid}.email`; links, resets and the owner's kitchen password change restore it. Login listing has no 5,000 cap; shop deletion fails closed if the Auth list cannot be read.
 - **Build**: functions deps pinned with npm `overrides` (Cloud Build installs with npm); CI runs the Auth emulator; PR previews use `FIREBASE_PREVIEW_SERVICE_ACCOUNT` (Hosting-only), never the deploy key. `seed.ts` runs only against emulators and a `demo-` project.
 - **Accepted, not changed**: diners can still read their own order's commission terms and ticket commission (moving them touches the finance aggregates); guest coupon limits count per browser (the manager form says so).
+
+## ADR 031: Website-only ordering and the Qrave redesign (2026-12-09)
+- **No tables in any app.** Ordering is on the website, collection at the shop counter; old `/t/{token}` links open the menu. The backend keeps its table-session path for now; retiring the table documents is a separate, owner-approved step.
+- **Payments off means online ordering is paused.** Diners are told to order at the counter and the kitchen enters counter orders.
+- **Kitchen staff see no money totals.** Counter-order prices stay.
+- **Palette** lives in `packages/design/qrave.css`, imported only by the four apps (the landing page keeps `tokens.css`). `--on-accent` is dark for text on bright orange; the same utility on rust, green, red or brown fills is overridden to white there.
+- **Shop open state** on a card follows the header's rule: accepting orders and inside saved hours.
+- **Console Inventory and Locations** are staff-only collections; neither functions nor the diner app reads venue drafts.

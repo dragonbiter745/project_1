@@ -1,4 +1,43 @@
-# End-to-End & Performance Verification Report: Qrave
+# Website-only redesign verification (2026-12-09)
+
+Branch `feat/qrave-redesign`. Everything ran locally; nothing touched production.
+
+**Setup (differs from a stock run):** a copy of the branch with every emulator and dev port shifted by +10000; `firebase-tools` 15.38.1; placeholder environment values; Razorpay stand-in; test shops set to open 00:00-23:59.
+
+| Check | Result |
+| --- | --- |
+| `pnpm -r --if-present lint` (type checks) | pass |
+| `pnpm build` | 7 of 7 pass |
+| Backend and rules tests (Vitest on emulators) | 270 of 270 pass, 32 files |
+| Browser suite (Playwright, Chromium), journeys A to O | 38 of 38 pass in the final run |
+| Customer initial JS, gzipped | 136.6 KB (budget 150 KB) |
+| Lunch-rush load test (`rush.test.ts`) | not run |
+
+**Journey L (20 diners at once) is sensitive to machine load.** It passed in the final run (load average about 2) and failed in several earlier runs. Timed copies passed with 5 and 10 diners; at 20, `startSession` and `createCheckout` took up to about 25 s in the emulator and the test timed out. This is not evidence either way about production capacity.
+
+**Screen sweep.** The apps at 390 px and 1440 px, recording console errors, failed requests, sideways overflow, text contrast below 3:1 and leftover table wording. The first sweep ran on Obscura 0.2.8 and on Chromium; the re-checks after fixes ran on Chromium. One full order (pay, accept, ready, collected) completed on both.
+
+**Obscura limits seen:** no WebGL (the shop admin sign-in logs a 3D error there only), a missing Web Audio method, layout that differs from Chrome, and live updates that sometimes stall (after the chime fix, one of three order runs completed, two stalled). Visual and live-update results above rest on Chromium.
+
+**Found and fixed in this round**
+- "Shops at the court" said "Open now" for shops outside their hours.
+- Dark text on dark fills (kitchen Accept and Mark ready, accent buttons in the four apps); white text on orange in the cart bar.
+- Money pages (console and shop admin) and console Coupons overflowed sideways on phones.
+- Two "scan a table" sentences in console Customers.
+- Empty "All" meal tile for shops without dish photos.
+- Shop admin "login only" screen had no Qrave logo.
+- A failing new-order chime crashed the whole kitchen board (reproduced in Obscura only).
+
+**Journey changes that go beyond the entry point:** C.2 now expects the non-INR webhook to be acknowledged (200, ignored) with nothing fulfilled, which is what the webhook code does; N follows the console rename "Vendors" to "Shop setup".
+
+**Not done**
+- Layout matching against the design canvas: the canvas and checklist links could not be opened.
+- `scripts/src/retire-tables.ts` and any production data change.
+- The landing page still says "from your table"; it was left unchanged on instruction.
+
+---
+
+# End-to-End & Performance Verification Report: Qrave (earlier, 2026-11-04)
 
 **Date:** 2026-11-04  
 **Environment:** Local Firebase Emulators (`demo-foodcourt`), Razorpay stand-in / test mode  
