@@ -674,7 +674,7 @@ body {
   box-shadow: 0 14px 30px -12px rgb(255 107 26 / 0.55);
 }
 .cart-count {
-  background: #ff7a2f;
+  background: rgb(var(--ink));
   color: #fff;
 }
 .fly-dot {

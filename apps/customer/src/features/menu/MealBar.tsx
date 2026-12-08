@@ -1,3 +1,4 @@
+import { LayoutGrid } from 'lucide-react';
 import { thumbUrlOf } from '@foodcourt/shared';
 import { cx } from '../../lib/format';
 import { TABS, type TabKey } from './meals';
@@ -30,6 +31,8 @@ export function MealBar({ selected, onSelect, photos, allPhotos }: MealBarProps)
           {(collage ? allPhotos.slice(0, 4) : allPhotos.slice(0, 1)).map((url) => (
             <img key={url} src={thumb(url)} alt="" decoding="async" width={240} height={180} />
           ))}
+          {/* A shop with no dish photos yet still gets an icon, not an empty circle. */}
+          {allPhotos.length === 0 && <LayoutGrid className="h-5 w-5" strokeWidth={2.25} />}
         </span>
         <span className="meal-tab-label">All</span>
       </button>

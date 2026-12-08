@@ -49,6 +49,17 @@
   --font-display: 'Bricolage Grotesque Variable', 'Geist Variable', system-ui, sans-serif;
 }
 
+/*
+ * --on-accent is espresso because it sits on bright orange. The shared kit also writes text-on-accent on
+ * the dark fills (rust, green, red, brown), where espresso is unreadable (2.5:1 on rust), so those take white.
+ */
+.bg-accent-ink.text-on-accent,
+.bg-ready.text-on-accent,
+.bg-danger.text-on-accent,
+.bg-prep.text-on-accent {
+  color: rgb(var(--surface));
+}
+
 /* Bold display type, as on the canvas: shop names, prices, page titles. */
 .font-display {
   font-family: var(--font-display);

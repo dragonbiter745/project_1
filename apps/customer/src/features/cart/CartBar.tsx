@@ -54,7 +54,7 @@ export function CartBar() {
           ref={buttonRef}
           type="button"
           onClick={() => show('cart')}
-          className="cart-bar pressable flex h-16 w-full items-center gap-3 rounded-[22px] pl-2.5 pr-2.5 text-left text-white"
+          className="cart-bar pressable flex h-16 w-full items-center gap-3 rounded-[22px] pl-2.5 pr-2.5 text-left text-on-accent"
         >
           <span id={CART_TARGET_ID} className="relative grid h-11 w-11 shrink-0 place-items-center rounded-full bg-white text-[rgb(var(--accent))]">
             <ShoppingBag className="h-5 w-5" strokeWidth={2.25} />

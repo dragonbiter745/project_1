@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import type { Vendor } from '@foodcourt/shared';
+import { isOpenAt, type Vendor } from '@foodcourt/shared';
 import { Sheet } from '@foodcourt/ui';
 import { cx } from '../../lib/format';
 
@@ -27,7 +27,9 @@ export function CourtShops({ vendors, activeId, onPick }: CourtShopsProps) {
   const live = new Set(vendors.map((v) => v.name.trim().toLowerCase()));
   const soon = COMING_SOON.filter((s) => !live.has(s.name.toLowerCase()));
   const [opened, setOpened] = useState<string | null>(null);
-  const open = vendors.filter((v) => v.acceptingOrders).length;
+  // Same rule as the shop header: not paused AND inside its saved hours.
+  const isOpen = (v: Vendor) => v.acceptingOrders && isOpenAt(v.hours);
+  const open = vendors.filter(isOpen).length;
 
   // Nothing until the catalogue arrives: otherwise a shop that is already live reads "Coming soon" for a moment.
   if (vendors.length === 0) return null;
@@ -51,7 +53,7 @@ export function CourtShops({ vendors, activeId, onPick }: CourtShopsProps) {
             aria-pressed={v.id === activeId}
             className={cx(
               'pressable flex w-[156px] shrink-0 flex-col gap-2.5 rounded-[20px] bg-surface p-3 text-left md:w-auto',
-              v.acceptingOrders ? 'ring-[1.5px] ring-inset ring-ready' : 'ring-1 ring-inset ring-line'
+              isOpen(v) ? 'ring-[1.5px] ring-inset ring-ready' : 'ring-1 ring-inset ring-line'
             )}
           >
             {v.logoUrl ? (
@@ -63,11 +65,11 @@ export function CourtShops({ vendors, activeId, onPick }: CourtShopsProps) {
             <span
               className={cx(
                 'inline-flex h-7 items-center gap-1.5 self-start rounded-full px-2.5 text-xs font-extrabold',
-                v.acceptingOrders ? 'bg-ready-tint text-ready' : 'bg-prep-tint text-prep'
+                isOpen(v) ? 'bg-ready-tint text-ready' : 'bg-prep-tint text-prep'
               )}
             >
-              {v.acceptingOrders && <span className="h-[7px] w-[7px] rounded-full bg-ready" aria-hidden />}
-              {v.acceptingOrders ? 'Open now' : 'Paused'}
+              {isOpen(v) && <span className="h-[7px] w-[7px] rounded-full bg-ready" aria-hidden />}
+              {isOpen(v) ? 'Open now' : v.acceptingOrders ? 'Closed' : 'Paused'}
             </span>
           </button>
         ))}
