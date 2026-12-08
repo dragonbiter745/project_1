@@ -85,7 +85,7 @@ export function PrintBill({ sub, vendor }: { sub: SubOrder | null; vendor: Vendo
           <span className="font-bold text-right">Time</span>
 
           <span className="tabular-nums">{shortBillNo}</span>
-          <span>{sub.source === 'counter' ? 'CNTR' : sub.tableLabel}</span>
+          <span>{sub.source === 'counter' ? 'CNTR' : 'ONLINE'}</span>
           <span className="tabular-nums">{dateStr}</span>
           <span className="tabular-nums text-right">{timeStr}</span>
         </div>

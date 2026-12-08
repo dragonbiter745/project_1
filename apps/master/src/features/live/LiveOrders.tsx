@@ -58,7 +58,7 @@ export function LiveOrders() {
     return inShop.filter(
       (s) =>
         match(s.status) &&
-        (!q || s.token.toLowerCase().includes(q) || s.tableLabel.toLowerCase().includes(q) || s.customerDisplay.toLowerCase().includes(q))
+        (!q || s.token.toLowerCase().includes(q) || s.customerDisplay.toLowerCase().includes(q))
     );
   }, [inShop, filter, deferredQuery]);
 
@@ -122,7 +122,7 @@ export function LiveOrders() {
               type="text"
               value={query}
               onChange={(e) => setQuery(e.target.value)}
-              placeholder="Token, table or diner"
+              placeholder="Token or diner"
               className="h-10 w-full rounded-full bg-surface-2 pl-10 pr-4 text-sm text-ink outline-none transition-[background-color,box-shadow] placeholder:text-ink-3 focus:bg-surface focus:ring-2 focus:ring-accent/40"
             />
           </label>
@@ -162,7 +162,7 @@ export function LiveOrders() {
             <thead className="bg-bg/60 text-xs text-ink-3">
               <tr>
                 <th className="py-3 pl-5 pr-3 font-medium">Order</th>
-                <th className="px-3 py-3 font-medium">Table</th>
+                <th className="px-3 py-3 font-medium">Placed</th>
                 <th className="px-3 py-3 font-medium">Diner</th>
                 <th className="px-3 py-3 font-medium">Items</th>
                 <th className="px-3 py-3 text-right font-medium">Amount</th>
@@ -182,7 +182,7 @@ export function LiveOrders() {
                       <p className="mt-4 text-base font-semibold text-ink">{subs.length === 0 ? 'No orders yet today' : 'Nothing matches these filters'}</p>
                       <p className="mt-1 max-w-sm text-sm text-ink-3">
                         {subs.length === 0
-                          ? 'Tickets show up here the moment a diner pays at any table.'
+                          ? 'Tickets show up here the moment a diner pays.'
                           : 'Try another shop or status, or clear the search.'}
                       </p>
                     </div>
@@ -204,7 +204,7 @@ export function LiveOrders() {
                       </td>
                       <td className="px-3 py-3.5">
                         <span className="inline-flex h-7 items-center rounded-[8px] bg-surface-2 px-2.5 font-mono text-xs font-semibold text-ink-2">
-                          {s.tableLabel}
+                          {s.source === 'counter' ? 'Counter' : 'Online'}
                         </span>
                       </td>
                       <td className="max-w-[170px] truncate px-3 py-3.5 text-ink-2">{s.customerDisplay}</td>

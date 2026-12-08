@@ -11,7 +11,7 @@ const COPY = {
     body: (on: boolean) =>
       on
         ? 'Diners pay with UPI or card through Razorpay before their order reaches the kitchen.'
-        : 'Diners order now and pay at each shop counter. Use this if the payment gateway is down.',
+        : 'Online ordering pauses until you turn it back on. Diners can still order at each shop counter, and the kitchen takes those orders as counter orders. Use this if the payment gateway is down.',
   },
   maintenance: {
     title: (on: boolean) => (on ? 'Turn on maintenance mode?' : 'Turn off maintenance mode?'),
@@ -49,7 +49,7 @@ export function Settings() {
         <ul className="mt-3 divide-y divide-line overflow-hidden rounded-card bg-surface ring-1 ring-inset ring-line">
           <ToggleRow
             title="Online payments"
-            description={config.flags.paymentsEnabled ? 'Diners pay online before ordering.' : 'Diners pay at the counter.'}
+            description={config.flags.paymentsEnabled ? 'Diners pay online before ordering.' : 'Online ordering is paused. Counter orders still work.'}
             checked={config.flags.paymentsEnabled}
             onChange={(next) => setPending({ flag: 'payments', next })}
           />

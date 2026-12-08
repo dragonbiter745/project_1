@@ -1,5 +1,5 @@
 import { Minus, Plus, Printer } from 'lucide-react';
-import { formatPaise, type SubOrder, type Vendor } from '@foodcourt/shared';
+import type { SubOrder, Vendor } from '@foodcourt/shared';
 import { Sheet, cx, useNow } from '@foodcourt/ui';
 import { run } from '@foodcourt/ui';
 import { setPrepMinutes } from '@foodcourt/firebase-client/ops';
@@ -25,7 +25,7 @@ export function TodaySheet({ vendor, open, onClose, onPrint }: { vendor: Vendor;
     <Sheet open={open} onClose={onClose} title="Today" description={vendor.name}>
       <dl className="grid grid-cols-2 gap-2">
         <Stat label="Orders collected" value={String(stats.collected)} />
-        <Stat label="Collected sales" value={formatPaise(stats.salesPaise)} />
+        <Stat label="Counter orders" value={String(stats.counterOrders)} />
         <Stat
           label="Accept to ready (median)"
           value={stats.medianReadyMin === null ? 'No data yet' : `${Math.round(stats.medianReadyMin)} min`}
@@ -36,18 +36,16 @@ export function TodaySheet({ vendor, open, onClose, onPrint }: { vendor: Vendor;
 
       <section aria-labelledby="source-split-title" className="mt-4 rounded-card bg-surface-2 p-4">
         <h3 id="source-split-title" className="text-sm font-semibold text-ink">
-          Sales by source
+          Orders by source
         </h3>
         <dl className="mt-2.5 grid grid-cols-2 gap-3 text-sm">
           <div className="rounded-[10px] bg-surface p-3 ring-1 ring-inset ring-line/80">
-            <dt className="text-xs font-medium text-ink-3">App orders</dt>
+            <dt className="text-xs font-medium text-ink-3">Online orders</dt>
             <dd className="mt-1 text-lg font-semibold tabular-nums text-ink">{stats.appOrders}</dd>
-            <dd className="mt-0.5 text-xs font-medium tabular-nums text-ink-2">{formatPaise(stats.appSalesPaise)}</dd>
           </div>
           <div className="rounded-[10px] bg-surface p-3 ring-1 ring-inset ring-line/80">
             <dt className="text-xs font-medium text-ink-3">Counter orders</dt>
             <dd className="mt-1 text-lg font-semibold tabular-nums text-ink">{stats.counterOrders}</dd>
-            <dd className="mt-0.5 text-xs font-medium tabular-nums text-ink-2">{formatPaise(stats.counterSalesPaise)}</dd>
           </div>
         </dl>
       </section>
@@ -140,7 +138,6 @@ function FinishedRow({ sub, onPrint }: { sub: SubOrder; onPrint?: (sub: SubOrder
         </p>
       </div>
       <div className="flex shrink-0 items-center gap-2">
-        <p className="text-sm font-semibold tabular-nums text-ink">{formatPaise(sub.subtotalPaise)}</p>
         {onPrint && (
           <button
             type="button"

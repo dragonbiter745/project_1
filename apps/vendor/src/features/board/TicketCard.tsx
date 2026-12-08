@@ -52,9 +52,6 @@ export const TicketCard = memo(function TicketCard({ sub, now, compact, onAccept
             {sub.token}
           </p>
           <div className="mt-2 flex flex-wrap items-center gap-2">
-            <span className="inline-flex h-6 items-center rounded-[7px] bg-ink px-2 font-mono text-xs font-semibold text-surface">
-              {sub.tableLabel}
-            </span>
             {sub.source === 'counter' && (
               <span className="inline-flex h-6 items-center rounded-[7px] bg-prep-tint px-2 font-mono text-xs font-semibold text-prep ring-1 ring-inset ring-prep/20">
                 Counter

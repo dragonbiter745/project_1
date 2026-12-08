@@ -39,7 +39,7 @@ export function NewOrderAlert({ sub, onAccept, onView, onDismiss }: NewOrderAler
             <BellRing key={shown.id} className="bell-ring h-5 w-5" strokeWidth={2} />
           </span>
           <span className="min-w-0">
-            <span className="block text-xs font-semibold text-accent-ink">New order · {shown.tableLabel}</span>
+            <span className="block text-xs font-semibold text-accent-ink">New order{shown.customerDisplay ? ` · ${shown.customerDisplay}` : ''}</span>
             <span className="block font-mono text-lg font-semibold leading-tight text-ink">{shown.token}</span>
             <span className="block truncate text-xs text-ink-3">
               {items} {items === 1 ? 'item' : 'items'} · {shown.items.map((i) => i.name).join(', ')}

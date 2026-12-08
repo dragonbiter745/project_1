@@ -26,7 +26,7 @@ export function MoreSheet(props: MoreSheetProps) {
     <Sheet open={props.open} onClose={props.onClose} title="Kitchen controls" description={vendor.name}>
       <ul className="space-y-2">
         <Row icon={PlusCircle} tone="bg-ready-tint text-ready" label="Counter Order" hint="Create a new counter order and mark paid" onClick={props.onCounterOrder} />
-        <Row icon={BarChart3} tone="bg-accent-tint text-accent-ink" label="Today" hint="Sales, speed and finished orders" onClick={props.onToday} />
+        <Row icon={BarChart3} tone="bg-accent-tint text-accent-ink" label="Today" hint="Orders, speed and finished orders" onClick={props.onToday} />
         <Row
           icon={PackageX}
           tone={soldOutCount > 0 ? 'bg-danger-tint text-danger' : 'bg-surface-2 text-ink-2'}
