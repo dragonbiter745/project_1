@@ -43,8 +43,29 @@ export function SearchOverlay({ open, onClose, inputRef, vegOnly, onVegToggle }:
   const onCloseRef = useRef(onClose);
   onCloseRef.current = onClose;
   const wasOpen = useRef(false);
+  const rootRef = useRef<HTMLDivElement>(null);
 
   useBackDismiss(open, onClose);
+
+  // On a phone the field sits at the bottom, so the overlay tracks the visible area above the on-screen keyboard.
+  useEffect(() => {
+    const vv = window.visualViewport;
+    const el = rootRef.current;
+    if (!open || !vv || !el || window.matchMedia('(min-width: 1024px)').matches) return;
+    const fit = () => {
+      el.style.top = `${vv.offsetTop}px`;
+      el.style.height = `${vv.height}px`;
+      el.style.bottom = 'auto';
+    };
+    fit();
+    vv.addEventListener('resize', fit);
+    vv.addEventListener('scroll', fit);
+    return () => {
+      vv.removeEventListener('resize', fit);
+      vv.removeEventListener('scroll', fit);
+      el.style.top = el.style.height = el.style.bottom = '';
+    };
+  }, [open, visible]);
 
   useEffect(() => {
     if (open) {
@@ -117,8 +138,8 @@ export function SearchOverlay({ open, onClose, inputRef, vegOnly, onVegToggle }:
     openDish({ item: r.item, vendorId: r.vendor.id, section: r.section, tone: r.tone, blocked: !r.vendor.acceptingOrders || Boolean(availability[r.vendor.id]?.unavailable[r.item.id]) });
 
   return createPortal(
-    <div role="dialog" aria-modal="true" aria-label="Search all shops" data-visible={visible} className="search-overlay fixed inset-0 z-search flex flex-col bg-bg">
-      <div className="mx-auto w-full max-w-md shrink-0 px-4 pb-3 pt-[max(14px,env(safe-area-inset-top))]">
+    <div ref={rootRef} role="dialog" aria-modal="true" aria-label="Search all shops" data-visible={visible} className="search-overlay fixed inset-0 z-search flex flex-col bg-bg">
+      <div className="order-3 mx-auto w-full max-w-md shrink-0 border-t border-line/70 px-4 pb-[max(12px,env(safe-area-inset-bottom))] pt-3 lg:order-1 lg:border-t-0 lg:pb-3 lg:pt-[max(14px,env(safe-area-inset-top))]">
         <div className="flex items-center gap-3">
           <button type="button" onClick={onClose} aria-label="Close search" className="pressable grid h-11 w-11 shrink-0 place-items-center rounded-full text-ink">
             <ArrowLeft className="h-6 w-6" strokeWidth={2.2} />
@@ -148,7 +169,7 @@ export function SearchOverlay({ open, onClose, inputRef, vegOnly, onVegToggle }:
         </div>
       </div>
       {trimmed && (
-        <div className="mx-auto w-full max-w-md shrink-0 border-t border-line/70 px-4 py-3">
+        <div className="order-2 mx-auto w-full max-w-md shrink-0 border-t border-line/70 px-4 py-3">
           <div className="flex gap-2.5 overflow-x-auto">
             <span className={cx(chip, 'bg-ink text-white ring-ink')}>All <span className="ml-1 text-white/60">{rows.length}</span></span>
             <button type="button" onClick={nextSort} className={cx(chip, 'bg-surface text-ink ring-line-strong')}>Sort: {SORTS[sort]} ▾</button>
@@ -158,7 +179,7 @@ export function SearchOverlay({ open, onClose, inputRef, vegOnly, onVegToggle }:
         </div>
       )}
 
-      <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain border-t border-line/70">
+      <div className="order-1 min-h-0 flex-1 overflow-y-auto overscroll-contain lg:order-3 lg:border-t lg:border-line/70">
         <div className="mx-auto max-w-md px-4 pb-40">
           {!trimmed ? (
             <div className="pt-6">

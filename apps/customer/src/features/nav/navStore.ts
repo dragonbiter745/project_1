@@ -42,13 +42,35 @@ interface NavState {
   go: (page: Page) => void;
 }
 
+// Where each page was scrolled to, so Back (or the browser's Back) returns to the same spot, not the top.
+const scrolled = new Map<string, number>();
+let navigating = false;
+
 export const useNav = create<NavState>()((set) => ({
   page: parseHash(window.location.hash),
   go: (page) => {
-    if (window.location.hash !== hashOf(page)) window.location.hash = hashOf(page);
+    scrolled.set(window.location.hash || '#/', window.scrollY);
+    if (window.location.hash !== hashOf(page)) {
+      navigating = true;
+      window.location.hash = hashOf(page);
+    }
     set({ page });
     window.scrollTo(0, 0);
   },
 }));
 
-window.addEventListener('hashchange', () => useNav.setState({ page: parseHash(window.location.hash) }));
+let leaving = window.location.hash || '#/';
+window.addEventListener('hashchange', () => {
+  const here = window.location.hash || '#/';
+  if (navigating) {
+    // Our own go(): already positioned.
+    navigating = false;
+    leaving = here;
+    return;
+  }
+  scrolled.set(leaving, window.scrollY);
+  leaving = here;
+  useNav.setState({ page: parseHash(here) });
+  const y = scrolled.get(here) ?? 0;
+  requestAnimationFrame(() => requestAnimationFrame(() => window.scrollTo(0, y)));
+});

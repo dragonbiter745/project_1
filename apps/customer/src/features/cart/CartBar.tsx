@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef } from 'react';
 import { ArrowRight } from 'lucide-react';
 import { computeOrderTotals, formatPaise } from '@foodcourt/shared';
+import { useNavHidden } from '@foodcourt/ui';
 import { pluralize, prefersReducedMotion } from '../../lib/format';
 import { CART_TARGET_ID } from '../menu/flyToCart';
 import { jsonEqual, useLocal } from '../../lib/store';
@@ -8,6 +9,8 @@ import { useUi } from '../ui/uiStore';
 import { selectCartCount, useCart } from './cartStore';
 
 export function CartBar() {
+  const navHidden = useNavHidden();
+  const searching = useUi((s) => s.open.search);
   const count = useCart(selectCartCount);
   const items = useCart((s) => s.items);
   const config = useLocal((s) => s.config, jsonEqual);
@@ -41,7 +44,7 @@ export function CartBar() {
   }, [items, vendors]);
 
   return (
-    <div className="pointer-events-none fixed inset-x-0 bottom-[calc(76px+env(safe-area-inset-bottom))] z-float px-3 md:bottom-4 lg:hidden">
+    <div className={`pointer-events-none fixed inset-x-0 z-float px-3 transition-[bottom] duration-300 ease-[cubic-bezier(0.23,1,0.32,1)] md:bottom-4 lg:hidden ${searching ? 'bottom-[calc(92px+env(safe-area-inset-bottom))]' : navHidden ? 'bottom-[calc(14px+env(safe-area-inset-bottom))]' : 'bottom-[calc(88px+env(safe-area-inset-bottom))]'}`}>
       <div data-visible={visible} inert={!visible} className="float-bar pointer-events-auto mx-auto max-w-md data-[visible=false]:opacity-0">
         <button
           ref={buttonRef}

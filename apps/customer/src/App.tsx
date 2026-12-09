@@ -1,11 +1,8 @@
 import { Suspense, lazy, useEffect, useState } from 'react';
 import { warmAuthWhenIdle } from './lib/firebase';
-import { DetailsSheet } from './features/auth/DetailsSheet';
-import { LoginSheet } from './features/auth/LoginSheet';
 
 import { CartBar } from './features/cart/CartBar';
 import { useCheckoutRecovery } from './features/checkout/useCheckout';
-import { CouponSheet } from './features/coupons/CouponSheet';
 import { useDish } from './features/menu/dishStore';
 import { HomeScreen } from './features/home/HomeScreen';
 import { DesktopFrame } from './features/layout/DesktopFrame';
@@ -18,7 +15,6 @@ import { usePickupSession } from './features/session/usePickupSession';
 import { useActiveOrderSync, useCatalog, useHistorySync, useInboxSync, useProfileSync, useReturnFromPayment } from './features/session/useLiveData';
 import type { TableSession } from './features/session/useTableSession';
 import { ActiveOrderBar } from './features/tracking/ActiveOrderBar';
-import { TrackingSheet } from './features/tracking/TrackingSheet';
 import { AppToaster } from './features/ui/AppToaster';
 import { OfflineBanner } from './features/ui/OfflineBanner';
 import { ReloadGate } from './features/ui/Reload';
@@ -30,6 +26,11 @@ const CategoryScreen = lazy(() => import('./features/category/CategoryScreen'));
 
 // The account hub is its own chunk: it loads the first time a diner opens their account.
 const AccountHub = lazy(() => import('./features/account/AccountHub'));
+// Sheets a diner opens on purpose, each in its own chunk, so the first screen stays under the size budget.
+const TrackingSheet = lazy(() => import('./features/tracking/TrackingSheet').then((m) => ({ default: m.TrackingSheet })));
+const LoginSheet = lazy(() => import('./features/auth/LoginSheet').then((m) => ({ default: m.LoginSheet })));
+const DetailsSheet = lazy(() => import('./features/auth/DetailsSheet').then((m) => ({ default: m.DetailsSheet })));
+const CouponSheet = lazy(() => import('./features/coupons/CouponSheet').then((m) => ({ default: m.CouponSheet })));
 const DishSheet = lazy(() => import('./features/menu/DishSheet'));
 const CartSheet = lazy(() => import('./features/cart/CartSheet').then((m) => ({ default: m.CartSheet })));
 
@@ -108,6 +109,7 @@ function WebApp() {
 function Layers({ session }: { session: TableSession | null }) {
   const cartOpen = useUi((s) => s.open.cart);
   const dishOpen = useDish((s) => s.open);
+  const open = useUi((s) => s.open);
   return (
     <>
       <ActiveOrderBar />
@@ -119,10 +121,18 @@ function Layers({ session }: { session: TableSession | null }) {
       <OnFirstOpen open={dishOpen}>
         <DishSheet />
       </OnFirstOpen>
-      <TrackingSheet session={session} />
-      <LoginSheet session={session} />
-      <DetailsSheet session={session} />
-      <CouponSheet />
+      <OnFirstOpen open={open.tracking}>
+        <TrackingSheet session={session} />
+      </OnFirstOpen>
+      <OnFirstOpen open={open.login}>
+        <LoginSheet session={session} />
+      </OnFirstOpen>
+      <OnFirstOpen open={open.details}>
+        <DetailsSheet session={session} />
+      </OnFirstOpen>
+      <OnFirstOpen open={open.coupons}>
+        <CouponSheet />
+      </OnFirstOpen>
       <LazyAccountHub session={session} />
       <OfflineBanner />
       <ReloadGate />

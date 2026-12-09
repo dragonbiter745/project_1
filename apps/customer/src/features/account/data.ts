@@ -81,6 +81,9 @@ export function reorder(order: Order, onDone?: () => void): void {
   if (skipped.length > 0) notify('Some dishes were left out', { description: `Not available now: ${skipped.join(', ')}` });
 }
 
+/** One of this phone's orders by id, for the tab bar's "Reorder my last order" shortcut. */
+export const orderById = (id: string): Order | undefined => liveStore.getState().orders[id];
+
 /** Opens live tracking for an order still in the kitchen. */
 export function track(orderId: string, onDone?: () => void): void {
   useCart.getState().setActiveOrder(orderId);

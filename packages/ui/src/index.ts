@@ -18,3 +18,5 @@ export * from './kit/useWakeLock';
 export * from './kit/useStoreSelector';
 export * from './kit/utils';
 export * from './kit/errorReporting';
+export * from './kit/FloatingTabBar';
+export * from './kit/navChrome';
