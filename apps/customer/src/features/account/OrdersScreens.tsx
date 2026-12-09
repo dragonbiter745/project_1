@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import { Copy, MessageSquareWarning, Printer, Radio, ReceiptText, RotateCcw, Share2, ShoppingBag } from 'lucide-react';
-import { formatPaise, placeName, type Order, type SubOrder, type SubOrderStatus } from '@foodcourt/shared';
+import { formatPaise, placeName, thumbUrlOf, type Order, type SubOrder, type SubOrderStatus } from '@foodcourt/shared';
 import { Button } from '@foodcourt/ui';
 import { useAuth } from '../../lib/authStore';
 import { cx } from '../../lib/format';
@@ -116,34 +116,49 @@ export function OrdersScreen() {
   );
 }
 
-function OrderCard({ order, shops, onOpen }: { order: Order; shops: string; onOpen: () => void }) {
-  const { closeHub } = useHub();
+export function OrderCard({ order, shops, onOpen }: { order: Order; shops: string; onOpen: () => void }) {
+  const { closeHub, push } = useHub();
   const status = ORDER_STATUS[order.status];
-  const items = order.items.reduce((n, i) => n + i.qty, 0);
+  const menus = useLocal((s) => s.menus);
+  const photos = order.items
+    .map((i) => menus[i.vendorId]?.categories.flatMap((c) => c.items).find((x) => x.id === i.itemId)?.imageUrl)
+    .filter((u): u is string => Boolean(u))
+    .slice(0, 2);
+  const summary = order.items.map((i) => (i.qty > 1 ? `${i.qty} × ${i.name}` : i.name)).join(', ');
   return (
-    <div className="overflow-hidden rounded-card bg-surface ring-1 ring-inset ring-line/70">
-      <button type="button" onClick={onOpen} className="hover-surface block w-full px-4 pb-3 pt-3.5 text-left transition-colors">
-        <span className="flex items-start justify-between gap-3">
-          <span className="min-w-0">
-            <span className="block truncate text-base font-semibold text-ink">{shops}</span>
-            <span className="block text-sm tabular-nums text-ink-3">
-              {timeFormat.format(order.createdAt)} · {shortOrderNo(order.id)} · {items} {items === 1 ? 'item' : 'items'}
+    <div className="overflow-hidden rounded-[20px] border border-line bg-surface p-3.5">
+      <button type="button" onClick={onOpen} className="flex w-full items-center gap-3 text-left" aria-label={`Order ${shortOrderNo(order.id)} from ${shops}. Open details`}>
+        <span className="flex shrink-0 -space-x-3">
+          {photos.length > 0 ? (
+            photos.map((u, k) => <img key={k} src={thumbUrlOf(u) ?? u} alt="" loading="lazy" width={56} height={56} className="h-14 w-14 rounded-[14px] border-2 border-surface object-cover" />)
+          ) : (
+            <span aria-hidden className="grid h-14 w-14 place-items-center rounded-[14px] bg-surface-2 text-ink-3">
+              <ShoppingBag className="h-5 w-5" />
             </span>
+          )}
+        </span>
+        <span className="min-w-0">
+          <span className="block text-[15.5px] font-extrabold leading-snug text-ink [overflow-wrap:anywhere]">{summary}</span>
+          <span className="mt-0.5 block text-[12.5px] tabular-nums text-ink-3">
+            {dayFormat.format(order.createdAt)}, {timeFormat.format(order.createdAt)} · {shortOrderNo(order.id)} · {formatPaise(order.totals.totalPaise)}
           </span>
+        </span>
+      </button>
+      <div className="mt-3 flex items-center gap-2.5">
+        <span className="min-w-0 flex-1">
           <Pill tone={status.tone}>{status.label}</Pill>
         </span>
-        <span className="mt-2 line-clamp-2 block text-sm text-ink-2">{order.items.map((i) => `${i.qty} × ${i.name}`).join(', ')}</span>
-      </button>
-      <div className="flex items-center justify-between gap-2 border-t border-line px-4 py-2">
-        <span className="text-base font-semibold tabular-nums text-ink">{formatPaise(order.totals.totalPaise)}</span>
+        <button type="button" onClick={() => push({ name: 'receipt', id: order.id })} className="pressable h-11 rounded-[12px] border border-line px-4 text-[14px] font-bold text-ink">
+          Receipt
+        </button>
         {isLive(order) ? (
-          <Button size="sm" variant="tint" icon={<Radio className="h-4 w-4" />} onClick={() => track(order.id, closeHub)}>
-            Track
-          </Button>
+          <button type="button" onClick={() => track(order.id, closeHub)} className="pressable inline-flex h-11 items-center gap-1.5 rounded-[12px] border-[1.5px] border-[#C2410C] bg-accent-tint px-4 text-[14px] font-extrabold text-accent-ink">
+            <Radio className="h-4 w-4" /> Track
+          </button>
         ) : (
-          <Button size="sm" variant="ghost" icon={<RotateCcw className="h-4 w-4" />} onClick={() => reorder(order, closeHub)}>
-            Reorder
-          </Button>
+          <button type="button" onClick={() => reorder(order, closeHub)} className="pressable inline-flex h-11 items-center gap-1.5 rounded-[12px] border-[1.5px] border-[#C2410C] bg-accent-tint px-4 text-[14px] font-extrabold text-accent-ink">
+            <RotateCcw className="h-4 w-4" /> Reorder
+          </button>
         )}
       </div>
     </div>

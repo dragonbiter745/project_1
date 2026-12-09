@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { BellRing, CircleHelp, Gift, Heart, Inbox, LockKeyhole, LogOut, Radio, ReceiptText, TicketPercent, UserRound, Wallet } from 'lucide-react';
-import { formatPaise, type CustomerRecord } from '@foodcourt/shared';
+import { type CustomerRecord } from '@foodcourt/shared';
 import { Button, lockScroll, unlockScroll } from '@foodcourt/ui';
 import { useAuth } from '../../lib/authStore';
 import { useLocal } from '../../lib/store';
@@ -13,14 +13,14 @@ import { useUi } from '../ui/uiStore';
 import { LegalLinks } from '../ui/LegalLinks';
 import { Avatar } from './Avatar';
 import { HubContext, track, useHub, useInbox, useMyOrders, useMyProfile, useVendorNames, type Hub, type Route } from './data';
-import { Group, Panel, Row, isLive, isPaid, monthFormat, shortOrderNo } from './hubParts';
+import { Group, Panel, Row, isLive, isPaid, shortOrderNo } from './hubParts';
 import { CouponsScreen, FavouritesScreen, HelpScreen, InboxScreen, NotificationsScreen, PaymentsScreen, PointsScreen, PrivacyScreen, ProfileScreen } from './MoreScreens';
-import { OrderDetailScreen, OrdersScreen, ReceiptScreen } from './OrdersScreens';
+import { OrderCard, OrderDetailScreen, OrdersScreen, ReceiptScreen } from './OrdersScreens';
 
 const EXIT_MS = 300;
 
 const TITLES: Record<Route['name'], string> = {
-  home: 'Account',
+  home: 'You',
   inbox: 'Inbox',
   orders: 'Your orders',
   order: 'Order details',
@@ -175,43 +175,57 @@ function Home() {
     }
   };
 
+  const points = profile?.pointsBalance ?? 0;
+  const recent = orders.slice(0, 4);
+  const tile = 'pressable flex flex-col items-center gap-2 rounded-[18px] border border-line bg-surface px-2 py-4 text-[14px] font-extrabold text-ink';
+
   return (
     <>
       {member ? (
-        <section className="enter-up flex items-center gap-4 rounded-card bg-surface p-4 ring-1 ring-inset ring-line/70">
-          <Avatar name={name} photoURL={user?.photoURL} size={60} />
+        <section className="enter-up flex items-center gap-4 rounded-[22px] bg-[rgb(var(--plum))] p-4 text-[rgb(var(--plum-ink))]">
+          <span className="grid h-14 w-14 shrink-0 place-items-center rounded-full bg-accent font-display text-[24px] font-extrabold text-ink">{name.slice(0, 1).toUpperCase()}</span>
           <div className="min-w-0 flex-1">
-            <p className="truncate text-xl font-semibold tracking-tight text-ink">{name}</p>
-            <p className="truncate text-sm text-ink-3">{user?.email}</p>
-            {profile?.createdAt && <p className="mt-0.5 text-xs text-ink-3">Member since {monthFormat.format(profile.createdAt)}</p>}
+            <p className="truncate text-[20px] font-extrabold tracking-tight">{name}</p>
+            <p className="truncate text-[13px] opacity-75">{user?.email}</p>
           </div>
-          <Button size="sm" variant="quiet" onClick={() => push({ name: 'profile' })}>
-            Edit
-          </Button>
+          {loyalty ? (
+            <button type="button" onClick={() => push({ name: 'points' })} className="pressable shrink-0 text-right">
+              <span className="block font-display text-[24px] font-extrabold tabular-nums text-[#FFB27A]">{points}</span>
+              <span className="block text-[11.5px] opacity-75">Qrave points</span>
+            </button>
+          ) : (
+            <button type="button" onClick={() => push({ name: 'profile' })} className="pressable shrink-0 rounded-full bg-white/10 px-4 py-2 text-[13px] font-bold">
+              Edit
+            </button>
+          )}
         </section>
       ) : (
-        <section className="enter-up relative overflow-hidden rounded-card bg-ink p-5 text-surface shadow-float">
-                    <p className="relative text-xl font-semibold tracking-tight">You're ordering as a guest</p>
-          <p className="relative mt-1 text-sm text-surface/75">Sign in to keep your orders on any phone, save favourites, and get member-only coupons.</p>
-          <button type="button" onClick={() => showLogin()} className="pressable relative mt-4 inline-flex h-11 items-center rounded-full bg-accent px-5 text-base font-semibold text-on-accent">
+        <section className="enter-up relative overflow-hidden rounded-[22px] bg-[rgb(var(--plum))] p-5 text-[rgb(var(--plum-ink))]">
+          <p className="text-xl font-extrabold tracking-tight">You're ordering as a guest</p>
+          <p className="mt-1 text-sm opacity-75">Sign in to keep your orders on any phone, save favourites, and get member-only coupons.</p>
+          <button type="button" onClick={() => showLogin()} className="pressable mt-4 inline-flex h-11 items-center rounded-full bg-accent px-5 text-base font-extrabold text-ink">
             Sign in or create account
           </button>
         </section>
       )}
 
-      {orderCount > 0 && (
-        <dl className="enter-up mt-3 grid grid-cols-3 gap-2" style={{ ['--i' as string]: 1 }}>
-          <Stat label={summary && summary.visits > 1 ? `Orders · ${summary.visits} visits` : 'Orders'} value={String(orderCount)} />
-          <Stat label="Spent" value={formatPaise(spent)} />
-          <Stat label="Your usual" value={usual ?? '—'} small />
-        </dl>
-      )}
+      <div className="mt-3 grid grid-cols-3 gap-2.5">
+        <button type="button" className={tile} onClick={() => push({ name: 'favourites' })}>
+          <Heart className="h-5 w-5 text-accent-ink" /> Favourites
+        </button>
+        <button type="button" className={tile} onClick={() => push({ name: 'coupons' })}>
+          <TicketPercent className="h-5 w-5 text-accent-ink" /> Coupons
+        </button>
+        <button type="button" className={tile} onClick={() => push({ name: 'help' })}>
+          <CircleHelp className="h-5 w-5 text-accent-ink" /> Help
+        </button>
+      </div>
 
       {active && (
         <button
           type="button"
           onClick={() => track(active.id, closeHub)}
-          className="enter-up pressable mt-3 flex w-full items-center gap-3 rounded-card bg-ink px-4 py-3.5 text-left text-surface shadow-float"
+          className="enter-up pressable mt-3 flex w-full items-center gap-3 rounded-[18px] bg-ink px-4 py-3.5 text-left text-surface shadow-float"
           style={{ ['--i' as string]: 2 }}
         >
           <span className="live-dot h-2.5 w-2.5 shrink-0 rounded-full bg-accent" aria-hidden />
@@ -222,6 +236,26 @@ function Home() {
           <Radio className="h-5 w-5 shrink-0" strokeWidth={1.75} />
         </button>
       )}
+
+      <section className="mt-6" aria-label="Your orders">
+        <div className="mb-3 flex items-baseline justify-between">
+          <h3 className="font-display text-[24px] font-extrabold text-ink">Your orders</h3>
+          <button type="button" onClick={() => push({ name: 'orders' })} className="text-[13px] font-bold text-accent-ink">
+            {orders.length > recent.length ? 'See all' : orderCount > 0 ? `${orderCount} in all` : ''}
+          </button>
+        </div>
+        {recent.length === 0 ? (
+          <p className="rounded-[18px] border border-line bg-surface px-4 py-6 text-center text-sm text-ink-3">Receipts, refunds and reorders show up here after your first order.</p>
+        ) : (
+          <ul className="space-y-3">
+            {recent.map((o) => (
+              <li key={o.id}>
+                <OrderCard order={o} shops={o.items.map((i) => names[i.vendorId]).filter(Boolean).join(', ')} onOpen={() => push({ name: 'order', id: o.id })} />
+              </li>
+            ))}
+          </ul>
+        )}
+      </section>
 
       {member && (
         <Group className="mt-6">
@@ -234,17 +268,6 @@ function Home() {
           />
         </Group>
       )}
-
-      <Group title="Food" className="mt-6">
-        <Row
-          icon={ReceiptText}
-          label="Your orders"
-          detail={orders.length > 0 ? `${orders.length} ${orders.length === 1 ? 'order' : 'orders'}${member ? '' : ' on this phone'}` : 'Receipts, refunds, reorder'}
-          onClick={() => push({ name: 'orders' })}
-        />
-        <Row icon={Heart} label="Favourites" detail={profile?.favourites?.length ? `${profile.favourites.length} saved` : 'Dishes you love'} onClick={() => push({ name: 'favourites' })} />
-        <Row icon={TicketPercent} label="Coupons" detail="Offers you get show up here" onClick={() => push({ name: 'coupons' })} />
-      </Group>
 
       <Group title="Money" className="mt-6">
         <Row icon={Wallet} label="Payments and refunds" detail="How you paid, refund status" onClick={() => push({ name: 'payments' })} />
