@@ -1,5 +1,5 @@
 import { collection, doc, documentId, getDoc, getDocs, limit, onSnapshot, orderBy, query, updateDoc, where, type DocumentData, type Query, type Unsubscribe } from 'firebase/firestore';
-import { getIstDateKey, type Announcement, type CustomerRecord, type GlobalConfig, type InboxMessage, type Order, type SubOrder, type Table, type UserProfile, type Vendor, type VendorAvailability, type VendorMenu } from '@foodcourt/shared';
+import { getIstDateKey, type Announcement, type CustomerRecord, type GlobalConfig, type InboxMessage, type Order, type SubOrder, type UserProfile, type Vendor, type VendorAvailability, type VendorMenu } from '@foodcourt/shared';
 import { getDb } from './db';
 import { liveStore, type LiveStore } from './liveStore';
 
@@ -141,7 +141,7 @@ export async function loadShopList(store: LiveStore = liveStore): Promise<void> 
   store.markLoaded('vendors');
 }
 
-/** The court manager: every shop, every table and today's tickets across the court. */
+/** The court manager: every shop and today's tickets across the court. */
 export function connectMaster(store: LiveStore = liveStore): Unsubscribe {
   const db = getDb();
   let shopSubs: Unsubscribe[] = [];
@@ -157,9 +157,6 @@ export function connectMaster(store: LiveStore = liveStore): Unsubscribe {
         shopSubs = watchShop(store, rows.map((r) => r.id));
       }
     }, 'vendors'),
-    watchQuery<Table>(store, query(collection(db, 'tables'), where('active', 'in', [true, false]), limit(1000)), (rows) => {
-      store.getState().tables = rows.sort((a, b) => a.code.localeCompare(b.code, undefined, { numeric: true }));
-    }, 'tables'),
     daily((dateKey) => [
       watchQuery<SubOrder>(store, query(collection(db, 'subOrders'), where('dateKey', '==', dateKey), orderBy('ts.placed', 'desc'), limit(3000)), (rows) => {
         store.getState().subOrders = Object.fromEntries(rows.map((r) => [r.id, r]));

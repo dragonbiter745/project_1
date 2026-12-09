@@ -79,15 +79,6 @@ export const ReportIssueSchema = z.object({
   text: z.string().trim().max(600).optional(),
 });
 
-export const AdminActionSchema = z.discriminatedUnion('action', [
-  // Gives every table without one an unguessable QR token.
-  z.object({ action: z.literal('ENSURE_QR_TOKENS') }),
-  // Issues a new token for one table; the old QR stops working immediately.
-  z.object({ action: z.literal('ROTATE_QR'), tableId: z.string().min(1).max(100) }),
-]);
-
-export type AdminActionInput = z.infer<typeof AdminActionSchema>;
-
 export type ReportIssueInput = z.infer<typeof ReportIssueSchema>;
 
 const ID = z.string().min(1).max(200);

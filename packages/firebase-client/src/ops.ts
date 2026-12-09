@@ -64,17 +64,6 @@ export const setPaymentsEnabled = (enabled: boolean) => write(() => updateDoc(do
 export const setMaintenance = (on: boolean) => write(() => updateDoc(doc(getDb(), 'config', 'global'), { 'flags.maintenance': on }));
 export const setKitchenScreenRequired = (on: boolean) => write(() => updateDoc(doc(getDb(), 'config', 'global'), { 'flags.kitchenScreenRequired': on }));
 
-/** Master: gives every table an unguessable QR token, or replaces one table's token. */
-export async function ensureQrTokens(): Promise<{ updated: number; total: number }> {
-  const res = await httpsCallable<unknown, { updated: number; total: number }>(getFunctionsClient(), 'adminAction')({ action: 'ENSURE_QR_TOKENS' });
-  return res.data;
-}
-
-export async function rotateQr(tableId: string): Promise<string> {
-  const res = await httpsCallable<unknown, { qrToken: string }>(getFunctionsClient(), 'adminAction')({ action: 'ROTATE_QR', tableId });
-  return res.data.qrToken;
-}
-
 export interface CreateCounterOrderInput {
   vendorId: string;
   items: Array<{
