@@ -63,6 +63,8 @@ export interface Vendor {
     open: string;
     close: string;
   };
+  /** Today's special: one dish the shop pushes on the diner's Home. Set from shop admin. */
+  special?: { itemId: string; note?: string; setAt: number };
 }
 
 // Menu structures

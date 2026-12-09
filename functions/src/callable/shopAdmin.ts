@@ -169,6 +169,20 @@ export const shopAdmin = onCall({ region: REGION, maxInstances: 10, timeoutSecon
     return { ok: true };
   }
 
+  if (input.action === 'SET_SPECIAL') {
+    if (input.itemId === null) {
+      await vendorRef.update({ special: FieldValue.delete(), updatedAt: Date.now() });
+      await audit({ action: 'SET_SPECIAL', summary: "Cleared today's special" });
+      return { ok: true };
+    }
+    const menuSnap = await db.doc(`menus/${vendorId}`).get();
+    const dish = ((menuSnap.data() as VendorMenu | undefined)?.categories ?? []).flatMap((c) => c.items).find((i) => i.id === input.itemId);
+    if (!dish) throw new HttpsError('not-found', 'That dish is not on the menu.');
+    await vendorRef.update({ special: { itemId: dish.id, ...(input.note ? { note: input.note } : {}), setAt: Date.now() }, updatedAt: Date.now() });
+    await audit({ action: 'SET_SPECIAL', summary: `Today's special: ${dish.name}` });
+    return { ok: true };
+  }
+
   if (input.action === 'SET_KITCHEN_PASSWORD') {
     await limitShared(`kitchen-password:${vendorId}`, 10, 3600);
     const auth = authClient();

@@ -154,4 +154,23 @@ describe('shop admin', () => {
     expect(logs).toHaveLength(1);
     expect(logs[0]).not.toContain('Sunny-Day-42');
   });
+
+  it("sets, changes and clears today's special; only a dish on the menu; shows in the diner catalogue", async () => {
+    await act({ action: 'SET_SPECIAL', itemId: 'rm-2', note: 'Until closing' });
+    const vendor = async () => (await db.doc('vendors/v-rm').get()).data() as { special?: { itemId: string; note?: string; setAt: number } };
+    expect((await vendor()).special).toMatchObject({ itemId: 'rm-2', note: 'Until closing' });
+    expect(typeof (await vendor()).special!.setAt).toBe('number');
+    await act({ action: 'SET_SPECIAL', itemId: 'rm-1' });
+    expect((await vendor()).special).toMatchObject({ itemId: 'rm-1' });
+    expect((await vendor()).special!.note).toBeUndefined();
+    await expect(act({ action: 'SET_SPECIAL', itemId: 'sv-1' })).rejects.toMatchObject({ code: 'not-found' });
+    await expect(act({ action: 'SET_SPECIAL', itemId: 'rm-1', note: 'x'.repeat(61) })).rejects.toMatchObject({ code: 'invalid-argument' });
+    await expect(act({ action: 'SET_SPECIAL', itemId: 'rm-1' }, { role: 'vendorStaff', vendorId: 'v-rm' })).rejects.toMatchObject({ code: 'permission-denied' });
+    const { staticVendor } = await import('../src/lib/catalog');
+    expect(staticVendor('v-rm', await vendor() as never)).toMatchObject({ special: { itemId: 'rm-1' } });
+    await act({ action: 'SET_SPECIAL', itemId: null });
+    expect((await vendor()).special).toBeUndefined();
+    const logs = (await db.collection('auditLogs').where('vendorId', '==', 'v-rm').get()).docs.map((d) => d.data().summary as string);
+    expect(logs.some((l) => l.includes("Today's special"))).toBe(true);
+  });
 });

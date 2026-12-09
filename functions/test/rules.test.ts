@@ -195,7 +195,7 @@ describe('firestore.rules', () => {
     const owner = env.authenticatedContext('fin-rm', { role: 'vendorFinance', vendorId: 'v-rm' }).firestore();
     await assertFails(setDoc(doc(owner, 'menus/v-rm'), { categories: [] }));
     await assertFails(updateDoc(doc(owner, 'vendors/v-rm'), { defaultPrepMin: 5 }));
-    await assertFails(updateDoc(doc(owner, 'availability/v-rm'), { unavailable: {} }));
+    // (The shop admin login may flip its own stock and pause its own shop: covered by its own test below.)
     await assertFails(getDoc(doc(env.unauthenticatedContext().firestore(), 'config/global')));
     await assertSucceeds(getDoc(doc(staff(), 'config/global')));
     await assertFails(updateDoc(doc(staff(), 'config/global'), { 'flags.maintenance': true }));
@@ -307,5 +307,44 @@ describe('firestore.rules', () => {
     await assertSucceeds(updateDoc(doc(master(), 'venues/venue-new'), { 'launch.deal': true }));
     await assertFails(updateDoc(doc(staff(), 'venues/venue-new'), { status: 'live' }));
     await assertFails(setDoc(doc(diner(), 'venues/venue-x'), { name: 'x' }));
+  });
+
+  it('lets a shop admin login pause its own shop and flip stock, and nothing else', async () => {
+    const fin = env.authenticatedContext('fin-rm', { role: 'vendorFinance', vendorId: 'v-rm' }).firestore();
+    const other = env.authenticatedContext('fin-sv', { role: 'vendorFinance', vendorId: 'v-sv' }).firestore();
+    await assertSucceeds(updateDoc(doc(fin, 'vendors/v-rm'), { acceptingOrders: false, pausedUntil: null, updatedAt: 5 }));
+    await assertSucceeds(updateDoc(doc(fin, 'vendors/v-rm'), { acceptingOrders: true, pausedUntil: '2026-12-10T10:00:00.000Z', updatedAt: 6 }));
+    // Not the money terms, the name, the status, or the special (that goes through shopAdmin).
+    await assertFails(updateDoc(doc(fin, 'vendors/v-rm'), { feePct: 0 }));
+    await assertFails(updateDoc(doc(fin, 'vendors/v-rm'), { name: 'Free Food', acceptingOrders: true }));
+    await assertFails(updateDoc(doc(fin, 'vendors/v-rm'), { status: 'suspended' }));
+    await assertFails(updateDoc(doc(fin, 'vendors/v-rm'), { special: { itemId: 'x', setAt: 1 } }));
+    await assertFails(updateDoc(doc(fin, 'vendors/v-rm'), { acceptingOrders: 'yes' }));
+    // Not another shop's.
+    await assertFails(updateDoc(doc(other, 'vendors/v-rm'), { acceptingOrders: false, updatedAt: 7 }));
+    // Stock: its own map only.
+    await assertSucceeds(setDoc(doc(fin, 'availability/v-rm'), { vendorId: 'v-rm', unavailable: { 'rm-1': true }, updatedAt: 8 }));
+    await assertFails(setDoc(doc(fin, 'availability/v-rm'), { vendorId: 'v-rm', unavailable: {}, updatedAt: 9, extra: 1 }));
+    await assertFails(setDoc(doc(other, 'availability/v-rm'), { vendorId: 'v-rm', unavailable: {}, updatedAt: 9 }));
+    await assertFails(setDoc(doc(diner(), 'availability/v-rm'), { vendorId: 'v-rm', unavailable: {}, updatedAt: 9 }));
+  });
+
+  it("lets a shop admin read the problems reported on its own tickets, not other shops' or a diner's", async () => {
+    await env.withSecurityRulesDisabled(async (ctx) => {
+      const db = ctx.firestore();
+      await setDoc(doc(db, 'issues/i1'), { orderId: 'o1', subOrderId: 'o1__v-rm', vendorId: 'v-rm', reason: 'cold', uid: 'alice', status: 'open', createdAt: 1 });
+      await setDoc(doc(db, 'issues/i2'), { orderId: 'o2', subOrderId: 'o2__v-sv', vendorId: 'v-sv', reason: 'late', uid: 'bob', status: 'open', createdAt: 2 });
+      await setDoc(doc(db, 'issues/i3'), { orderId: 'o3', subOrderId: null, vendorId: null, reason: 'chargeback', uid: null, status: 'open', createdAt: 3 });
+    });
+    const fin = env.authenticatedContext('fin-rm', { role: 'vendorFinance', vendorId: 'v-rm' }).firestore();
+    await assertSucceeds(getDoc(doc(fin, 'issues/i1')));
+    await assertSucceeds(getDocs(query(collection(fin, 'issues'), where('vendorId', '==', 'v-rm'))));
+    await assertFails(getDoc(doc(fin, 'issues/i2')));
+    await assertFails(getDoc(doc(fin, 'issues/i3')));
+    await assertFails(getDocs(collection(fin, 'issues')));
+    await assertFails(getDoc(doc(diner('alice'), 'issues/i1')));
+    await assertFails(getDoc(doc(staff(), 'issues/i1')));
+    await assertFails(updateDoc(doc(fin, 'issues/i1'), { status: 'resolved' }));
+    await assertSucceeds(getDoc(doc(master(), 'issues/i1')));
   });
 });

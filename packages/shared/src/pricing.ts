@@ -4,11 +4,14 @@ import { calculateSubtotalPaise } from './money';
 export interface ComputeOrderTotalsOptions {
   items: Array<{ pricePaise: number; qty: number }>;
   config: GlobalConfig;
+  /** Orders paid at the shop counter carry no Qrave fee. Default: an app order. */
+  channel?: 'app' | 'counter';
 }
 
 export function computeOrderTotals({
   items,
   config,
+  channel = 'app',
 }: ComputeOrderTotalsOptions): OrderTotals {
   const subtotalPaise = calculateSubtotalPaise(items);
   let taxPaise = 0;
@@ -23,7 +26,9 @@ export function computeOrderTotals({
     taxPaise = Math.round((subtotalPaise * config.gstPct) / 100);
   }
 
-  const platformFeePaise = config.platformFeePaise || 0;
+  // Qrave's fee is charged per dish on app orders (config.platformFeePaise is the fee for one dish).
+  const dishes = items.reduce((n, i) => n + i.qty, 0);
+  const platformFeePaise = channel === 'counter' ? 0 : (config.platformFeePaise || 0) * dishes;
   const totalPaise = config.taxInclusive
     ? subtotalPaise + platformFeePaise
     : subtotalPaise + taxPaise + platformFeePaise;

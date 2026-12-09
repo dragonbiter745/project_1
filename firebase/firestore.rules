@@ -76,6 +76,12 @@ service cloud.firestore {
       allow create: if isMaster();
       allow delete: if false;
       allow update: if isMaster()
+        // The shop admin login may pause and resume its own shop from Home, and nothing else on this document.
+        || (isShopFinance(vendorId) && onlyChanges(['acceptingOrders', 'pausedUntil', 'updatedAt'])
+            && request.resource.data.acceptingOrders is bool
+            && (!('pausedUntil' in request.resource.data) || request.resource.data.pausedUntil == null
+                || (request.resource.data.pausedUntil is string && request.resource.data.pausedUntil.size() <= 40))
+            && (!('updatedAt' in request.resource.data) || request.resource.data.updatedAt is int))
         || (isVendor(vendorId) && onlyChanges(['acceptingOrders', 'pausedUntil', 'defaultPrepMin', 'updatedAt'])
             && request.resource.data.acceptingOrders is bool
             // Rendered by the master and kitchen screens: an ISO time or null, and a numeric stamp.
@@ -107,7 +113,7 @@ service cloud.firestore {
     match /availability/{vendorId} {
       allow read: if canSeeShop(vendorId);
       allow create, update: if isMaster()
-        || (isVendor(vendorId)
+        || ((isVendor(vendorId) || isShopFinance(vendorId))
             && request.resource.data.vendorId == vendorId
             && request.resource.data.unavailable is map
             && request.resource.data.unavailable.size() <= 500
@@ -214,7 +220,9 @@ service cloud.firestore {
 
     // Reports arrive through the reportIssue function (validated, rate-limited).
     match /issues/{id} {
-      allow read, update: if isMaster();
+      // A shop admin sees the problems diners reported on its own tickets (queried by its vendorId).
+      allow read: if isMaster() || (resource.data.vendorId is string && isShopFinance(resource.data.vendorId));
+      allow update: if isMaster();
       allow create, delete: if false;
     }
 

@@ -217,7 +217,7 @@ export const createCheckout = onCall(
       };
     });
 
-    const fullTotals = computeOrderTotals({ items: verified, config });
+    const fullTotals = computeOrderTotals({ items: verified, config, channel: isCounter ? 'counter' : 'app' });
     if (fullTotals.totalPaise < 100) throw new HttpsError('invalid-argument', 'That order is too small.');
 
     if (isCounter) {

@@ -321,6 +321,13 @@ export const ShopAdminActionSchema = z.discriminatedUnion('action', [
     fulfilmentMode: z.enum(['pickup', 'table_service']),
     logoUrl: z.string().url().max(600).nullish(),
   }),
+  // Today's special: pick one dish (and a short line), or itemId null to clear it.
+  z.object({
+    action: z.literal('SET_SPECIAL'),
+    vendorId: SHOP_ID.optional(),
+    itemId: z.string().min(1).max(100).nullable(),
+    note: z.string().trim().max(60, 'Keep the line under 60 letters').nullish(),
+  }),
   // The owner sets the password of the shop's kitchen (order screen) login.
   z.object({
     action: z.literal('SET_KITCHEN_PASSWORD'),

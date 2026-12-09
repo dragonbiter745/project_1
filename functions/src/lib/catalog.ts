@@ -27,7 +27,7 @@ export const versionOf = (value: unknown): string => crypto.createHash('sha1').u
  * What a diner's phone may know about a shop. An allowlist, not a denylist: commission terms, payout
  * accounts and any field added later stay out of the public catalogue unless they are listed here.
  */
-const PUBLIC_VENDOR_FIELDS = ['name', 'code', 'logoUrl', 'status', 'defaultPrepMin', 'fulfilmentMode', 'acceptSlaSec', 'hours'] as const;
+const PUBLIC_VENDOR_FIELDS = ['name', 'code', 'logoUrl', 'status', 'defaultPrepMin', 'fulfilmentMode', 'acceptSlaSec', 'hours', 'special'] as const;
 
 export function staticVendor(id: string, data: Fields): CatalogVendor {
   const out: Fields = {};
