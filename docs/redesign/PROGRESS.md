@@ -24,24 +24,24 @@ Status key: `[x]` built and checked, `[~]` partly built (see note), `[ ]` not st
 - [~] 015 `AccountSettings.dc.html` — Profile, notifications, privacy, help (390×1050) Built (no check yet): big in-page page titles on every account page, white 52px fields. Profile fields otherwise as before.
 - [~] 016 `InboxFavs.dc.html` — Inbox, favourites, coupons and points (390×900) Built (no check yet): same page titles and cards; inbox / favourites / coupons layouts unchanged inside.
 - [~] 017 `MoreStates.dc.html` — Offline, closed, paused, empty results, legal (390×780) Partly: offline pill already matches; maintenance / paused banners keep their current look.
-- [ ] 018 `Desktop.dc.html` — 11 Desktop home (1440×1900)
-- [ ] 019 `DeskSearch.dc.html` — Search (1440×1250)
-- [ ] 020 `DeskCategory.dc.html` — Category: Boba & Drinks (1440×1300)
-- [ ] 021 `DeskStorefront.dc.html` — Full menu: Taamara (1440×3500)
-- [ ] 022 `DeskDish.dc.html` — Dish details (1440×1000)
-- [ ] 023 `DeskCart.dc.html` — Cart and checkout (1440×1150)
-- [ ] 024 `DeskTracking.dc.html` — Order tracking (1440×900)
-- [ ] 025 `DeskAccount.dc.html` — Account and orders (1440×950)
-- [ ] 026 `DeskComingSoon.dc.html` — Coming soon shops (1440×820)
-- [ ] 027 `DeskSignIn.dc.html` — Sign in and accounts (1440×1000)
-- [ ] 028 `DeskPayFlow.dc.html` — Checkout steps (1440×950)
-- [ ] 029 `DeskReadyAlerts.dc.html` — Ready, alerts, report a problem (1440×950)
-- [ ] 030 `DeskOrdersReceipt.dc.html` — Orders and receipt (1440×1100)
-- [ ] 031 `DeskAccountSettings.dc.html` — Account settings and help (1440×1000)
-- [ ] 032 `DeskInboxFavs.dc.html` — Inbox, favourites, coupons (1440×900)
-- [ ] 033 `DeskMoreStates.dc.html` — More states and edge cases (1440×780)
-- [ ] 034 `States.dc.html` — 10 Loading, empty, closed, error and sold-out states (1340×1060)
-- [ ] 035 `System.dc.html` — 12 Design system (1210×1200)
+- [~] 018 `Desktop.dc.html` — 11 Desktop home (1440×1900) Built (no check yet): desktop frame (`features/layout/DesktopFrame.tsx`): top bar with search, status chip and account, menu list on the left, Your order panel on the right (steppers, totals, Pay), page in the middle.
+- [~] 019 `DeskSearch.dc.html` — Search (1440×1250) Partly: the desktop frame (menu list, top bar, Your order panel) wraps this page at 1024 px and up; the page itself is the phone layout widened, not re-laid-out like the canvas.
+- [~] 020 `DeskCategory.dc.html` — Category: Boba & Drinks (1440×1300) Partly: the desktop frame (menu list, top bar, Your order panel) wraps this page at 1024 px and up; the page itself is the phone layout widened, not re-laid-out like the canvas.
+- [~] 021 `DeskStorefront.dc.html` — Full menu: Taamara (1440×3500) Partly: the desktop frame (menu list, top bar, Your order panel) wraps this page at 1024 px and up; the page itself is the phone layout widened, not re-laid-out like the canvas.
+- [~] 022 `DeskDish.dc.html` — Dish details (1440×1000) Partly: the desktop frame (menu list, top bar, Your order panel) wraps this page at 1024 px and up; the page itself is the phone layout widened, not re-laid-out like the canvas.
+- [~] 023 `DeskCart.dc.html` — Cart and checkout (1440×1150) Partly: the desktop frame (menu list, top bar, Your order panel) wraps this page at 1024 px and up; the page itself is the phone layout widened, not re-laid-out like the canvas.
+- [~] 024 `DeskTracking.dc.html` — Order tracking (1440×900) Partly: the desktop frame (menu list, top bar, Your order panel) wraps this page at 1024 px and up; the page itself is the phone layout widened, not re-laid-out like the canvas.
+- [~] 025 `DeskAccount.dc.html` — Account and orders (1440×950) Partly: the desktop frame (menu list, top bar, Your order panel) wraps this page at 1024 px and up; the page itself is the phone layout widened, not re-laid-out like the canvas.
+- [~] 026 `DeskComingSoon.dc.html` — Coming soon shops (1440×820) Partly: the desktop frame (menu list, top bar, Your order panel) wraps this page at 1024 px and up; the page itself is the phone layout widened, not re-laid-out like the canvas.
+- [~] 027 `DeskSignIn.dc.html` — Sign in and accounts (1440×1000) Partly: the desktop frame (menu list, top bar, Your order panel) wraps this page at 1024 px and up; the page itself is the phone layout widened, not re-laid-out like the canvas.
+- [~] 028 `DeskPayFlow.dc.html` — Checkout steps (1440×950) Partly: the desktop frame (menu list, top bar, Your order panel) wraps this page at 1024 px and up; the page itself is the phone layout widened, not re-laid-out like the canvas.
+- [~] 029 `DeskReadyAlerts.dc.html` — Ready, alerts, report a problem (1440×950) Partly: the desktop frame (menu list, top bar, Your order panel) wraps this page at 1024 px and up; the page itself is the phone layout widened, not re-laid-out like the canvas.
+- [~] 030 `DeskOrdersReceipt.dc.html` — Orders and receipt (1440×1100) Partly: the desktop frame (menu list, top bar, Your order panel) wraps this page at 1024 px and up; the page itself is the phone layout widened, not re-laid-out like the canvas.
+- [~] 031 `DeskAccountSettings.dc.html` — Account settings and help (1440×1000) Partly: the desktop frame (menu list, top bar, Your order panel) wraps this page at 1024 px and up; the page itself is the phone layout widened, not re-laid-out like the canvas.
+- [~] 032 `DeskInboxFavs.dc.html` — Inbox, favourites, coupons (1440×900) Partly: the desktop frame (menu list, top bar, Your order panel) wraps this page at 1024 px and up; the page itself is the phone layout widened, not re-laid-out like the canvas.
+- [~] 033 `DeskMoreStates.dc.html` — More states and edge cases (1440×780) Partly: the desktop frame (menu list, top bar, Your order panel) wraps this page at 1024 px and up; the page itself is the phone layout widened, not re-laid-out like the canvas.
+- [~] 034 `States.dc.html` — 10 Loading, empty, closed, error and sold-out states (1340×1060) Not a separate page: loading, empty, closed, paused and sold-out states exist across the app; not matched one by one.
+- [~] 035 `System.dc.html` — 12 Design system (1210×1200) Reference only: the colours and type are in `packages/design/qrave.css`; nothing to build.
 
 ### Shop admin — apps/admin
 

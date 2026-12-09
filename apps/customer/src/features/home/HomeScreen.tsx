@@ -94,7 +94,7 @@ export function HomeScreen() {
       <button
         type="button"
         onClick={openSearch}
-        className="pressable mx-4 mb-3 mt-1 flex h-[52px] w-[calc(100%-2rem)] items-center gap-2.5 rounded-2xl border-[1.5px] border-ink bg-surface px-4 text-left shadow-[0_3px_0_rgb(var(--ink))]"
+        className="pressable mx-4 mb-3 mt-1 flex h-[52px] w-[calc(100%-2rem)] items-center gap-2.5 rounded-2xl border-[1.5px] border-ink bg-surface px-4 text-left shadow-[0_3px_0_rgb(var(--ink))] lg:hidden"
       >
         <Search className="h-5 w-5 text-ink" strokeWidth={2.4} />
         <span className="text-[15px] text-ink-3">Search “masala dosa”, “boba”, “waffle”</span>
@@ -157,7 +157,7 @@ function TopBar() {
   const name = (member ? profile?.name || user?.name : null) ?? 'Guest';
   const unread = useLocal((s) => Object.values(s.inbox).filter((m) => m.uid === user?.uid && !m.readAt).length);
   return (
-    <div className="flex items-center justify-between px-4 pb-2 pt-3.5">
+    <div className="flex items-center justify-between px-4 pb-2 pt-3.5 lg:hidden">
       <a href={LANDING_URL} aria-label="Qrave, home">
         <img src="/qrave-wordmark.png" alt="Qrave" width="420" height="149" className="block h-[26px] w-auto select-none" draggable={false} />
       </a>

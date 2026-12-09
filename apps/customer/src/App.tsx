@@ -8,6 +8,7 @@ import { useCheckoutRecovery } from './features/checkout/useCheckout';
 import { CouponSheet } from './features/coupons/CouponSheet';
 import { useDish } from './features/menu/dishStore';
 import { HomeScreen } from './features/home/HomeScreen';
+import { DesktopFrame } from './features/layout/DesktopFrame';
 import { BottomNav } from './features/nav/BottomNav';
 import { useNav } from './features/nav/navStore';
 import { SearchHost } from './features/search/SearchHost';
@@ -82,7 +83,8 @@ function WebApp() {
   const session = usePickupSession();
   const page = useNav((s) => s.page);
   return (
-    <div className="mx-auto min-h-[100dvh] max-w-6xl">
+    <div className="min-h-[100dvh]">
+      <DesktopFrame>
       {page.name === 'home' ? (
         <HomeScreen />
       ) : page.name === 'category' ? (
@@ -94,6 +96,7 @@ function WebApp() {
           <MenuScreen key={`${page.vendorId ?? ''}|${page.section ?? ''}|${page.underPaise ?? ''}`} session={session} web target={page} />
         </Suspense>
       )}
+      </DesktopFrame>
       <BottomNav />
       <Layers session={session} />
     </div>

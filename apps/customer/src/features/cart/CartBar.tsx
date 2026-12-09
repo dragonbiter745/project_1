@@ -41,7 +41,7 @@ export function CartBar() {
   }, [items, vendors]);
 
   return (
-    <div className="pointer-events-none fixed inset-x-0 bottom-[calc(76px+env(safe-area-inset-bottom))] z-float px-3 md:bottom-4">
+    <div className="pointer-events-none fixed inset-x-0 bottom-[calc(76px+env(safe-area-inset-bottom))] z-float px-3 md:bottom-4 lg:hidden">
       <div data-visible={visible} inert={!visible} className="float-bar pointer-events-auto mx-auto max-w-md data-[visible=false]:opacity-0">
         <button
           ref={buttonRef}
