@@ -23,9 +23,9 @@ export function MoreSheet(props: MoreSheetProps) {
   const { vendor, alarmOn, soldOutCount } = props;
   const paused = !vendor.acceptingOrders;
   return (
-    <Sheet open={props.open} onClose={props.onClose} title="Kitchen controls" description={vendor.name}>
+    <Sheet open={props.open} onClose={props.onClose} title="Kitchen controls" description={`${vendor.name} kitchen`}>
       <ul className="space-y-2">
-        <Row icon={PlusCircle} tone="bg-ready-tint text-ready" label="Counter Order" hint="Create a new counter order and mark paid" onClick={props.onCounterOrder} />
+        <Row icon={PlusCircle} tone="bg-ready-tint text-ready" label="New order" hint="Take a walk-in order and send it to the board" onClick={props.onCounterOrder} />
         <Row icon={BarChart3} tone="bg-accent-tint text-accent-ink" label="Today" hint="Orders, speed and finished orders" onClick={props.onToday} />
         <Row
           icon={PackageX}
@@ -64,13 +64,13 @@ function Row({ icon: Icon, tone, label, hint, onClick }: { icon: LucideIcon; ton
       <button
         type="button"
         onClick={onClick}
-        className="pressable flex w-full items-center gap-4 rounded-card bg-bg p-3 text-left ring-1 ring-inset ring-line/60 transition-colors duration-150 hover:bg-surface-2"
+        className="pressable flex w-full items-center gap-4 rounded-[18px] border border-line bg-surface p-3.5 text-left transition-colors duration-150 hover:bg-surface-2"
       >
         <span className={cx('grid h-11 w-11 shrink-0 place-items-center rounded-[13px] transition-colors', tone)}>
           <Icon className="h-5 w-5" strokeWidth={2} />
         </span>
         <span className="min-w-0 flex-1">
-          <span className="block text-base font-semibold text-ink">{label}</span>
+          <span className="block text-[16px] font-extrabold text-ink">{label}</span>
           <span className="block truncate text-sm text-ink-3">{hint}</span>
         </span>
         <ChevronRight className="h-5 w-5 shrink-0 text-ink-3" strokeWidth={2} />

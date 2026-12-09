@@ -68,16 +68,16 @@ Status key: `[x]` built and checked, `[~]` partly built (see note), `[ ]` not st
 - [~] 053 `KitchenCounter.dc.html` — K4 New order from the kitchen, and stock (1366×900) Partly: kitchen top bar button is "+ New order"; the order sheet itself keeps its current layout.
 - [~] 054 `KitchenReject.dc.html` — K3 Reject and refund (1366×900) Built (no check yet): "Reject order 47?" with two-column reasons, Keep order / Reject and refund. No money shown (kitchen rule).
 - [~] 055 `KitchenToday.dc.html` — K5 Today: orders, wait time, pause (no money) (1366×900) Built (no check yet): white stat cards, cooking now, app-vs-counter bar, typical wait, finished list. No money.
-- [ ] 056 `KitchenExtras.dc.html` — Court message, undo, swipe, offline (1366×900)
+- [~] 056 `KitchenExtras.dc.html` — Court message, undo, swipe, offline (1366×900) Partly: undo bar and announcement bar exist; layout not changed.
 - [~] 057 `KitchenPickPhone.dc.html` — Pick kitchen (phone) (390×900) Same picker, phone width.
 - [~] 058 `KitchenStartPhone.dc.html` — Sign in and start (phone) (390×844) Same sign-in and start, phone width.
-- [ ] 059 `KitchenPhone.dc.html` — K6 Order board on a phone (390×844)
-- [ ] 060 `KitchenCounterPhone.dc.html` — New order (phone) (390×1100)
+- [~] 059 `KitchenPhone.dc.html` — K6 Order board on a phone (390×844) Partly: phone board keeps swipe tickets (restyle of SwipeTicket not done).
+- [~] 060 `KitchenCounterPhone.dc.html` — New order (phone) (390×1100) Partly: same sheet as tablet.
 - [~] 061 `KitchenRejectPhone.dc.html` — Reject and refund (phone) (390×844) Same sheet at phone width.
 - [~] 062 `KitchenTodayPhone.dc.html` — Today (phone) (390×1000) Same sheet at phone width.
-- [ ] 063 `KitchenControls.dc.html` — K7 Kitchen controls and no-internet (390×844)
-- [ ] 064 `KitchenExtrasPhone.dc.html` — Court message, undo, swipe (phone) (390×844)
-- [ ] 065 `KitchenBill.dc.html` — K8 Printed bill with pickup coupon (420×1000)
+- [~] 063 `KitchenControls.dc.html` — K7 Kitchen controls and no-internet (390×844) Built (no check yet): New order / Today / Stock / Pause / sound rows as white cards; red "No internet · reconnecting" banner.
+- [~] 064 `KitchenExtrasPhone.dc.html` — Court message, undo, swipe (phone) (390×844) Partly: same as tablet.
+- [~] 065 `KitchenBill.dc.html` — K8 Printed bill with pickup coupon (420×1000) Already the 80 mm bill with GST lines and tear-off pickup coupon; left as is (shows board prices, no Qrave fee).
 
 ### Company console — apps/master
 

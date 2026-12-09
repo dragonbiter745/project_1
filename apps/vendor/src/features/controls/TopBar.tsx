@@ -101,6 +101,15 @@ export function TopBar(props: TopBarProps) {
         </div>
       </header>
 
+      {sync === 'disconnected' && (
+        <div role="alert" className="flex shrink-0 items-center gap-3 bg-[#B3261E] px-5 py-3 text-white">
+          <Loader2 className="spinner h-5 w-5 shrink-0" strokeWidth={2.5} aria-hidden />
+          <div>
+            <p className="text-[15px] font-extrabold">No internet · reconnecting</p>
+            <p className="text-[13px] opacity-90">Paid orders are saved. They'll appear the moment Wi-Fi is back.</p>
+          </div>
+        </div>
+      )}
       {paused && (
         <p role="status" className="shrink-0 border-b border-danger/15 bg-danger-tint px-6 py-2.5 text-sm font-medium text-danger">
           Not taking new orders
