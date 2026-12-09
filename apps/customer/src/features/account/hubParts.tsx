@@ -51,9 +51,11 @@ export function Panel({
         <IconButton label={close ? 'Close account' : 'Back'} onClick={onBack}>
           {close ? <X className="h-[18px] w-[18px]" strokeWidth={2} /> : <ChevronLeft className="h-5 w-5" strokeWidth={2} />}
         </IconButton>
-        <h2 className="truncate text-lg font-semibold tracking-tight text-ink">{title}</h2>
       </header>
-      <div className="hub-scroll min-h-0 flex-1 overflow-y-auto overscroll-contain px-4 pb-10 pt-4">{children}</div>
+      <div className="hub-scroll min-h-0 flex-1 overflow-y-auto overscroll-contain px-4 pb-10 pt-2">
+        <h1 className="mb-4 font-display text-[34px] font-extrabold leading-[1.05] tracking-tight text-ink">{title}</h1>
+        {children}
+      </div>
       {footer && <div className="safe-bottom shrink-0 border-t border-line bg-surface px-4 pt-3">{footer}</div>}
     </section>
   );

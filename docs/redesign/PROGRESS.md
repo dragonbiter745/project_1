@@ -21,9 +21,9 @@ Status key: `[x]` built and checked, `[~]` partly built (see note), `[ ]` not st
 - [~] 012 `PayFlow.dc.html` — Checkout: details, coupons, payment states (390×1000) Built (no check yet): details sheet and sign-in fields restyled (white 52px fields, orange primary). Left: coupons / confirming / failed / counter-mode / paused states keep their current layout.
 - [~] 013 `ReadyAlerts.dc.html` — Token ready, several shops, alerts, report a problem (390×1000) Built (no check yet): full-screen green READY TO COLLECT token with Done. Left: part-refunded card, phone alerts and order-bar variants keep their current look.
 - [~] 014 `OrdersReceipt.dc.html` — Orders list and receipt (390×1150) Built (no check yet): order cards (photos, status, Receipt, Reorder), Orders and Spent tiles, filters. Left: Visits tile and "Your usual" strip, receipt layout unchanged.
-- [ ] 015 `AccountSettings.dc.html` — Profile, notifications, privacy, help (390×1050)
-- [ ] 016 `InboxFavs.dc.html` — Inbox, favourites, coupons and points (390×900)
-- [ ] 017 `MoreStates.dc.html` — Offline, closed, paused, empty results, legal (390×780)
+- [~] 015 `AccountSettings.dc.html` — Profile, notifications, privacy, help (390×1050) Built (no check yet): big in-page page titles on every account page, white 52px fields. Profile fields otherwise as before.
+- [~] 016 `InboxFavs.dc.html` — Inbox, favourites, coupons and points (390×900) Built (no check yet): same page titles and cards; inbox / favourites / coupons layouts unchanged inside.
+- [~] 017 `MoreStates.dc.html` — Offline, closed, paused, empty results, legal (390×780) Partly: offline pill already matches; maintenance / paused banners keep their current look.
 - [ ] 018 `Desktop.dc.html` — 11 Desktop home (1440×1900)
 - [ ] 019 `DeskSearch.dc.html` — Search (1440×1250)
 - [ ] 020 `DeskCategory.dc.html` — Category: Boba & Drinks (1440×1300)
