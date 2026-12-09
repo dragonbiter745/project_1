@@ -1,5 +1,34 @@
 # Website-only redesign verification (2026-12-09)
 
+## Update: all 100 screens built, then tested (2026-12-09, later)
+
+Everything below ran on the local emulators in a sandbox copy (ports +10000). Nothing touched production except what is listed under "Production changes".
+
+| Check | Result |
+| --- | --- |
+| `pnpm turbo run lint build` (all apps and packages) | 13 of 13 pass |
+| Backend and rules tests (Vitest on emulators) | **278 of 278** pass, 33 files (new: per-dish fee, shop-admin pause / stock / problem-report rules, Today's special) |
+| Browser suite, journeys A to P | **40 of 40** pass after updating the tests for the redesign (round 1: 18 pass, round 2: 24, round 3: 38, then 2 fixes: 40) |
+| Console sweep, 14 sections at 1440 and 390 px | no console errors, no overflow, no broken images, no table wording |
+| Shop admin sweep (home, menu, money, today's special, settings) at 1280 and 390 px | pass; money controls (Day / Week / Month, compare, top dishes, search, show more) and settings (save, copy, sign out) pass |
+| Kitchen sweep at 1440 and 390 px (board, tabs, controls) | pass |
+| Customer sweep on a production build at 390 and 1440 px (home, add, cart, search, account, category, dish sheet, shop page) | pass, no console errors |
+| New features end to end | Pause / Resume orders, stock toggle, Today's special (set in shop admin, shown on the customer Home, switched off), "Customer reported a problem" row (with a planted report): pass |
+| Per-dish fee in the UI (fee set to ₹1 locally) | menu ₹35 shows ₹36; two dishes: ₹70 + ₹2 Qrave fee = ₹72 |
+| Customer initial JS, gzipped | 149.1 KB (budget 150 KB) |
+
+**What the redesign broke in the old tests, and how it was fixed:** the shared helper waited for a shop tab that the new shop page does not have; renamed buttons ("Welcome to Qrave", "Create free account", "App vs counter", "Counter price"); on desktop the floating "View cart" bar is replaced by the Your order panel (its Pay button is named "View cart, Pay ₹X"); the tracking screen now also prints the token text.
+
+**Known gaps (not hidden)**
+- Of the 100 screens, about half are only partly matched to the canvas: the console pages other than Overview and sign-in, the customer desktop pages (they get the new desktop frame but keep the phone layout inside it), and a few kitchen and customer variants. Each is marked `[~]` with a note in `docs/redesign/PROGRESS.md`.
+- No pixel-diff images were made for the screens built after the first nine.
+- In the plain dev server (not in a production build) closing a sheet can send the browser to a blank page: React strict mode runs the back-button logic twice. Production builds, and the live site, do not do this.
+- Real payment through Razorpay was not exercised; the backend tests use a fake Razorpay.
+- Not built: "Tell me when it opens" (needs a backend list), drag to reorder dishes, an inline side panel for editing a dish.
+
+**Production changes made on 2026-12-09 with the owner's explicit yes:** the 155 `tables` documents were deleted (backup in `~/Developer/qrave-backups/2026-12-09-retire-tables/`). Functions, rules and hosting were NOT deployed by this work; run `bash scripts/deploy-all.sh` when ready.
+
+
 Branch `feat/qrave-redesign`. Everything ran locally; nothing touched production.
 
 **Setup (differs from a stock run):** a copy of the branch with every emulator and dev port shifted by +10000; `firebase-tools` 15.38.1; placeholder environment values; Razorpay stand-in; test shops set to open 00:00-23:59.
