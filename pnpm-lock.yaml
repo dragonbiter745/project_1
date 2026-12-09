@@ -313,6 +313,9 @@ importers:
       vite:
         specifier: ^6.1.0
         version: 6.4.4(@types/node@20.19.43)(jiti@1.21.7)
+      vitest:
+        specifier: 3.2.4
+        version: 3.2.4(@types/node@20.19.43)(jiti@1.21.7)
 
   apps/landing:
     dependencies:

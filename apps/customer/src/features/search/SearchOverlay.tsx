@@ -14,7 +14,7 @@ import { DishPhoto } from '../home/DishPhoto';
 import { openDish } from '../menu/dishStore';
 import { buzz, flyToCart } from '../menu/flyToCart';
 import { type Tone } from '../menu/tones';
-import { searchMenu } from './searchMenu';
+import { didYouMean, searchMenus } from './searchMenu';
 
 interface SearchOverlayProps {
   open: boolean;
@@ -145,12 +145,12 @@ export function SearchOverlay({ open, onClose, inputRef, vegOnly, onVegToggle }:
   }, [open]);
 
   const rows = useMemo(() => {
-    const out: Array<{ item: MenuItem; vendor: Vendor; tone: Tone; section: string; score: number }> = [];
-    for (const vendor of vendors) {
-      if (openNow && (!vendor.acceptingOrders || !isOpenAt(vendor.hours, new Date()))) continue;
-      const menu = menus[vendor.id];
-      if (!menu) continue;
-      for (const hit of searchMenu(menu, deferredQuery, vegOnly)) out.push({ item: hit.item, vendor, score: hit.score, ...toneOfItem(menu.categories, hit.item.id) });
+    const out: Array<{ item: MenuItem; vendor: Vendor; tone: Tone; section: string; score: number; weak: boolean }> = [];
+    const sources = vendors
+      .filter((v) => menus[v.id] && !(openNow && (!v.acceptingOrders || !isOpenAt(v.hours, new Date()))))
+      .map((v) => ({ key: v, menu: menus[v.id]! }));
+    for (const { key: vendor, hit } of searchMenus(sources, deferredQuery, vegOnly)) {
+      out.push({ item: hit.item, vendor, score: hit.score, weak: hit.weak, ...toneOfItem(menus[vendor.id]!.categories, hit.item.id) });
     }
     if (sort === 'low') out.sort((a, b) => a.item.pricePaise - b.item.pricePaise);
     else if (sort === 'high') out.sort((a, b) => b.item.pricePaise - a.item.pricePaise);
@@ -161,15 +161,21 @@ export function SearchOverlay({ open, onClose, inputRef, vegOnly, onVegToggle }:
   // What to show before anything is typed: best sellers, shops taking orders first (a paused shop's dishes still show,
   // with Add switched off, so the screen is never empty).
   const picks = useMemo(() => {
-    const out: Array<{ item: MenuItem; vendor: Vendor; tone: Tone; section: string; score: number }> = [];
+    const out: Array<{ item: MenuItem; vendor: Vendor; tone: Tone; section: string; score: number; weak: boolean }> = [];
     for (const vendor of [...vendors].sort((x, y) => Number(y.acceptingOrders) - Number(x.acceptingOrders))) {
       const menu = menus[vendor.id];
       if (!menu) continue;
       const pool = menu.categories.flatMap((c) => c.items).filter((i) => !availability[vendor.id]?.unavailable[i.id] && (!vegOnly || i.veg));
-      for (const item of byPopularity(pool, popularSales?.[vendor.id]).slice(0, 6)) out.push({ item, vendor, score: 0, ...toneOfItem(menu.categories, item.id) });
+      for (const item of byPopularity(pool, popularSales?.[vendor.id]).slice(0, 6)) out.push({ item, vendor, score: 0, weak: false, ...toneOfItem(menu.categories, item.id) });
     }
     return out.slice(0, 6);
   }, [vendors, menus, availability, popularSales, vegOnly]);
+
+  // What a misspelt query was most likely meant to be ("biriyni" -> "biriyani"), for the line above the results.
+  const mean = useMemo(
+    () => (deferredQuery.trim().length >= 3 ? didYouMean(vendors.flatMap((v) => (menus[v.id] ? [menus[v.id]!] : [])), deferredQuery) : null),
+    [vendors, menus, deferredQuery]
+  );
 
   // Every section of every shop as a tile: the way into the menu without typing.
   const tiles = useMemo(() => {
@@ -373,9 +379,24 @@ export function SearchOverlay({ open, onClose, inputRef, vegOnly, onVegToggle }:
               </span>
               <p className="mt-4 text-base font-semibold text-ink">Nothing matches “{trimmed}”</p>
               <p className="mt-1 text-sm text-ink-3">{vegOnly ? 'Veg only is on. Turn it off to see every dish.' : 'Check the spelling or try a shorter word.'}</p>
+              {mean && (
+                <button type="button" onClick={() => setQuery(mean)} className="pressable mt-4 inline-flex h-11 items-center rounded-full bg-accent-tint px-5 text-[14.5px] font-extrabold text-accent-ink ring-1 ring-inset ring-accent-line">
+                  Did you mean “{mean}”?
+                </button>
+              )}
             </div>
           ) : (
             <>
+              {(mean || best.weak) && (
+                <p className="sx-rise mt-3 flex flex-wrap items-center gap-x-1.5 text-[13.5px] leading-snug text-ink-2" aria-live="polite">
+                  {best.weak ? <>No exact match for “{trimmed}”.{mean ? ' Closest matches for' : ' Showing the closest matches.'}</> : <>Showing results for</>}
+                  {mean && (
+                    <button type="button" onClick={() => { setQuery(mean); setSection(null); }} className="pressable font-extrabold text-accent-ink underline decoration-dotted underline-offset-4">
+                      “{mean}”
+                    </button>
+                  )}
+                </p>
+              )}
               <section aria-label="Best match" className="sx-rise mt-4 overflow-hidden rounded-[20px] border border-line bg-surface">
                 <div className="flex gap-4 p-4">
                   <button type="button" onClick={() => details(best)} aria-label={`${best.item.name}. Open for details`} className="shrink-0">
