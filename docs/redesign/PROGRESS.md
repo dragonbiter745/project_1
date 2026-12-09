@@ -13,7 +13,7 @@ Status key: `[x]` built and checked, `[~]` partly built (see note), `[ ]` not st
 - [~] 004 `Storefront.dc.html` — 04 Full menu: Taamara (390×2900) Built (no check yet): dark shop header, sticky section chips with scroll spy, sections in order, canvas dish rows. Left: tagline (needs a field), "Showing 4 of 10 sections" footer not needed (all sections show).
 - [~] 005 `Dish.dc.html` — 05 Dish sheet with add-ons (390×1120) Built (no check yet): big photo, note chips, Goes well with add-ons, sticky add bar. Left: ingredient chips line (no field). Dish and cart sheets now load on first open to keep the first load small.
 - [~] 006 `Cart.dc.html` — 06 Cart and checkout (390×1640) Built (no check yet): plum shop card, photo lines, Forgot something, dashed coupon, totals card, Place order button. Left: Pay with UPI/Card/Netbanking choice (Razorpay picks the method), per-item Qrave fee line (fee is per order).
-- [ ] 007 `Tracking.dc.html` — 07 Order placed and tracking (390×1040)
+- [~] 007 `Tracking.dc.html` — 07 Order placed and tracking (390×1040) Built (no check yet): dark panel, big token, paid pill, progress nodes with ETA, items card with Receipt / Report. Shared Sheet got an optional `dark` style.
 - [ ] 008 `Account.dc.html` — 08 Account and order history (390×1080)
 - [ ] 009 `ComingSoon.dc.html` — 09 Coming soon: shops joining later (390×900)
 - [ ] 010 `Reload.dc.html` — 14 Reload animation (Qrave tawa) (390×844)

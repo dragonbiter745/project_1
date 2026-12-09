@@ -12,6 +12,8 @@ interface SheetProps {
   description?: ReactNode;
   children: ReactNode;
   footer?: ReactNode;
+  /** A dark panel (the order tracking screen); off by default. */
+  dark?: boolean;
 }
 
 const EXIT_MS = 280;
@@ -22,7 +24,7 @@ const FOCUSABLE = 'a[href],button:not([disabled]),input:not([disabled]),select:n
 const openSheets: HTMLElement[] = [];
 const DISMISS_VELOCITY = 0.11; // px per ms; a quick flick closes regardless of distance
 
-export function Sheet({ open, onClose, title, description, children, footer }: SheetProps) {
+export function Sheet({ open, onClose, title, description, children, footer, dark = false }: SheetProps) {
   const [mounted, setMounted] = useState(open);
   const [visible, setVisible] = useState(false);
   const panelRef = useRef<HTMLDivElement>(null);
@@ -148,7 +150,7 @@ export function Sheet({ open, onClose, title, description, children, footer }: S
         aria-labelledby={titleId}
         tabIndex={-1}
         data-visible={visible}
-        className="sheet-panel absolute inset-x-0 bottom-0 mx-auto flex max-h-[90dvh] w-full max-w-md flex-col rounded-t-sheet bg-surface shadow-sheet outline-none"
+        className={`sheet-panel absolute inset-x-0 bottom-0 mx-auto flex max-h-[90dvh] w-full max-w-md flex-col rounded-t-sheet shadow-sheet outline-none ${dark ? 'bg-[rgb(var(--plum))] text-white' : 'bg-surface'}`}
       >
         <div
           className="shrink-0 cursor-grab touch-none active:cursor-grabbing"
@@ -157,13 +159,13 @@ export function Sheet({ open, onClose, title, description, children, footer }: S
           onPointerUp={endDrag}
           onPointerCancel={endDrag}
         >
-          <div className="mx-auto mt-2 h-[5px] w-9 rounded-full bg-line-strong" aria-hidden />
+          <div className={`mx-auto mt-2 h-[5px] w-9 rounded-full ${dark ? 'bg-white/25' : 'bg-line-strong'}`} aria-hidden />
           <div className="flex items-start justify-between gap-3 pb-3 pl-5 pr-2 pt-2">
             <div className="min-w-0 pt-1.5">
-              <h2 id={titleId} className="font-display text-2xl font-bold leading-tight text-ink">
+              <h2 id={titleId} className={`font-display text-2xl font-bold leading-tight ${dark ? 'text-white' : 'text-ink'}`}>
                 {title}
               </h2>
-              {description && <p className="mt-0.5 text-sm text-ink-3">{description}</p>}
+              {description && <p className={`mt-0.5 text-sm ${dark ? 'text-white/60' : 'text-ink-3'}`}>{description}</p>}
             </div>
             <IconButton label="Close" onClick={onClose} tone="quiet">
               <X className="h-[18px] w-[18px]" strokeWidth={2} />
@@ -171,7 +173,7 @@ export function Sheet({ open, onClose, title, description, children, footer }: S
           </div>
         </div>
         <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-5 pb-5">{children}</div>
-        {footer && <div className="safe-bottom shrink-0 border-t border-line bg-surface px-5 pt-3">{footer}</div>}
+        {footer && <div className={`safe-bottom shrink-0 border-t px-5 pt-3 ${dark ? 'border-white/10' : 'border-line bg-surface'}`}>{footer}</div>}
       </div>
     </div>,
     document.body

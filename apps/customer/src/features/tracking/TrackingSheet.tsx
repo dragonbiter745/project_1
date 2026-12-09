@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { Maximize2, MessageSquareWarning } from 'lucide-react';
+import { Check } from 'lucide-react';
 import { formatPaise, type Order, type SubOrder } from '@foodcourt/shared';
 import { cx, prefersReducedMotion } from '../../lib/format';
 import { jsonEqual, useLocal } from '../../lib/store';
@@ -11,7 +11,7 @@ import { placeLabel, type TableSession } from '../session/useTableSession';
 import { useUi } from '../ui/uiStore';
 import { ReportProblemSheet, type ReportTarget } from './ReportProblemSheet';
 import { TokenSpotlight, type Spotlight } from './TokenSpotlight';
-import { STEP_LABELS, isClosedWithRefund, stepIndex, useActiveOrder, useReadyAlert } from './useActiveOrder';
+import { isClosedWithRefund, stepIndex, useActiveOrder, useReadyAlert } from './useActiveOrder';
 import { Button, Sheet, useNow, useWakeLock } from '@foodcourt/ui';
 
 const MINUTE = 60_000;
@@ -43,6 +43,7 @@ export function TrackingSheet({ session }: { session: TableSession | null }) {
   return (
     <>
       <Sheet
+        dark
         open={open && Boolean(orderId)}
         onClose={close}
         title={orderId ? `Order #${orderId.slice(-4).toUpperCase()}` : 'Your order'}
@@ -60,9 +61,9 @@ export function TrackingSheet({ session }: { session: TableSession | null }) {
               Done
             </Button>
           ) : (
-            <Button size="lg" variant="outline" block onClick={close}>
-              Order more
-            </Button>
+            <button type="button" onClick={close} className="pressable mb-1 h-[52px] w-full rounded-[16px] border border-white/25 text-[15px] font-bold text-white">
+              Add something while you wait
+            </button>
           )
         }
       >
@@ -151,20 +152,6 @@ function statusMessage(sub: SubOrder, displayName: string): string {
   }
 }
 
-// Based on the shop's usual prep time, so it is phrased as a typical wait, not a promise.
-function timing(sub: SubOrder, prepMin: number, now: number): string | null {
-  const placed = sub.ts?.placed;
-  if (!placed) return null;
-  const elapsed = Math.floor((now - placed) / MINUTE);
-  const placedText = elapsed < 1 ? 'Placed just now' : `Placed ${elapsed} min ago`;
-  if (sub.status !== 'NEW' && sub.status !== 'ACCEPTED' && sub.status !== 'PREPARING') return placedText;
-  const start = sub.ts.accepted ?? placed;
-  const remaining = Math.ceil((start + prepMin * MINUTE - now) / MINUTE);
-  return remaining > 0
-    ? `${placedText} · usually ready in about ${remaining} min`
-    : `${placedText} · should be ready any minute`;
-}
-
 interface SubOrderCardProps {
   sub: SubOrder;
   displayName: string;
@@ -174,103 +161,117 @@ interface SubOrderCardProps {
   onReport: () => void;
 }
 
+const NODES = ['Paid', 'Accepted', 'Cooking', 'Ready'] as const;
+const clockTime = new Intl.DateTimeFormat('en-IN', { hour: 'numeric', minute: '2-digit', hour12: true, timeZone: 'Asia/Kolkata' });
+
+/** One shop's part of the order, like the canvas (07): big token, where to show it, progress, and the items. */
 function SubOrderCard({ sub, displayName, prepMin, now, onShowToken, onReport }: SubOrderCardProps) {
-  const index = stepIndex(sub.status);
   const ready = sub.status === 'READY';
   const done = sub.status === 'COLLECTED';
   const closed = isClosedWithRefund(sub.status);
   const cardRef = useRef<HTMLElement>(null);
   const previousStatus = useRef(sub.status);
-  const when = timing(sub, prepMin, now);
+  // Which node is current: NEW waits to be accepted, cooking covers accepted and preparing, then ready.
+  const current = sub.status === 'NEW' ? 1 : sub.status === 'ACCEPTED' || sub.status === 'PREPARING' ? 2 : 3;
+  const placed = sub.ts?.placed ?? now;
+  const eta = (sub.ts?.accepted ?? placed) + prepMin * MINUTE;
+  const remaining = Math.max(0, Math.ceil((eta - now) / MINUTE));
+  const number = String(Number.parseInt(sub.token.split('-').pop() ?? '', 10) || sub.token);
+  const count = sub.items.reduce((n, i) => n + i.qty, 0);
+  const headline = ready ? 'Ready for pickup' : done ? 'Collected' : sub.status === 'NEW' ? 'Waiting for the shop' : sub.status === 'ACCEPTED' ? 'Accepted' : 'Being prepared';
 
   // One small pop the moment this shop's food turns ready; not on first render.
   useEffect(() => {
     if (sub.status === 'READY' && previousStatus.current !== 'READY' && !prefersReducedMotion()) {
-      cardRef.current?.animate(
-        [{ transform: 'scale(1)' }, { transform: 'scale(1.02)' }, { transform: 'scale(1)' }],
-        { duration: 360, easing: 'cubic-bezier(0.23, 1, 0.32, 1)' }
-      );
+      cardRef.current?.animate([{ transform: 'scale(1)' }, { transform: 'scale(1.02)' }, { transform: 'scale(1)' }], { duration: 360, easing: 'cubic-bezier(0.23, 1, 0.32, 1)' });
     }
     previousStatus.current = sub.status;
   }, [sub.status]);
 
   return (
-    <article
-      ref={cardRef}
-      className={cx(
-        'rounded-card p-4 ring-1 ring-inset transition-colors duration-500',
-        ready ? 'bg-ready-tint ring-ready/25' : closed ? 'bg-danger-tint ring-danger/20' : 'bg-surface ring-line'
-      )}
-    >
-      <div className="flex items-start justify-between gap-3">
-        <div className="min-w-0">
-          <p className="text-sm font-medium text-ink-3">{sub.vendorName}</p>
-          <p className="mt-0.5 font-mono text-3xl font-semibold tracking-tight text-ink">{sub.token}</p>
-        </div>
-        {!closed && !done && (
-          <button
-            type="button"
-            onClick={onShowToken}
-            aria-label={`Show token ${sub.token} full screen`}
-            className="pressable -mr-1.5 -mt-1 grid h-11 w-11 shrink-0 place-items-center rounded-full text-ink-2"
-          >
-            <span className="grid h-9 w-9 place-items-center rounded-full bg-surface-2">
-              <Maximize2 className="h-4 w-4" strokeWidth={2} />
-            </span>
-          </button>
-        )}
-      </div>
-      <p className={cx('mt-2 text-sm', ready ? 'font-semibold text-ready' : 'text-ink-2')} aria-live="polite">
-        {statusMessage(sub, displayName)}
+    <article ref={cardRef} className="space-y-3 text-center" aria-label={`${sub.vendorName ?? 'Shop'}, token ${sub.token}`}>
+      <p className="mx-auto inline-flex items-center gap-2 rounded-full bg-white/10 px-4 py-2 text-[13.5px] font-bold text-[#7CF0B0]">
+        <i className="h-2 w-2 rounded-full bg-[#7CF0B0]" /> Paid {formatPaise(sub.subtotalPaise)} · order placed {clockTime.format(placed)}
       </p>
-      {when && <p className="mt-0.5 text-xs tabular-nums text-ink-3">{when}</p>}
 
       {!closed && (
-        <div className="mt-4">
-          <div className="grid grid-cols-4 gap-1.5" aria-hidden>
-            {STEP_LABELS.map((label, i) => (
-              <div key={label} className="h-1.5 overflow-hidden rounded-full bg-line">
-                <div
-                  className={cx('progress-fill h-full', ready || done ? 'bg-ready' : 'bg-accent')}
-                  style={{ transform: `scaleX(${i <= index ? 1 : 0})` }}
-                />
-              </div>
-            ))}
-          </div>
-          <ol className="mt-1.5 grid grid-cols-4 text-2xs text-ink-3">
-            {STEP_LABELS.map((label, i) => (
-              <li
-                key={label}
-                className={cx(i === index && 'font-semibold text-ink')}
-                aria-current={i === index ? 'step' : undefined}
-              >
-                {label}
-              </li>
-            ))}
-          </ol>
-        </div>
+        <>
+          <p className="pt-3 text-[13px] font-extrabold uppercase tracking-[0.18em] text-[#FFB27A]">Your token</p>
+          <p className="font-display text-[150px] font-extrabold leading-[0.9] tracking-tight text-accent" aria-hidden>
+            {number}
+          </p>
+          <button type="button" onClick={onShowToken} aria-label={`Show token ${sub.token} full screen`} className="pressable mx-auto flex items-center gap-3 rounded-full bg-white/10 py-2 pl-2 pr-5 text-[15px] font-bold text-white">
+            <span className="grid h-10 w-10 place-items-center rounded-full bg-white/15 text-[13px] font-extrabold">{(sub.vendorName ?? 'S').slice(0, 2).toUpperCase()}</span>
+            Show this at the {sub.vendorName} counter
+          </button>
+        </>
       )}
 
-      <ul className="mt-4 space-y-1 border-t border-ink/10 pt-3 text-sm text-ink-2">
-        {sub.items.map((item, i) => (
-          <li key={`${item.id}-${i}`} className="flex justify-between gap-3">
-            <span className="min-w-0 [overflow-wrap:anywhere]">
-              {item.qty} × {item.name}
-              {item.note && <span className="block text-xs text-ink-3">Note: {item.note}</span>}
-            </span>
-            <span className="shrink-0 tabular-nums">{formatPaise(item.pricePaise * item.qty)}</span>
-          </li>
-        ))}
-      </ul>
+      <div className={cx('rounded-[22px] p-5 text-left', ready ? 'bg-[#E3F6EA]' : closed ? 'bg-danger-tint' : 'bg-[#FFF6EE]')}>
+        <div className="flex items-start justify-between gap-3">
+          <div>
+            <p className="text-[12px] font-extrabold uppercase tracking-wide text-accent-ink">{closed ? 'Update' : 'Now'}</p>
+            <h3 className="font-display text-[26px] font-extrabold leading-tight text-ink" aria-live="polite">{closed ? 'Refund on its way' : headline}</h3>
+          </div>
+          {!closed && !ready && !done && (
+            <div className="shrink-0 text-right">
+              <p className="font-display text-[26px] font-extrabold leading-tight text-ink">~{remaining} min</p>
+              <p className="text-[12px] text-ink-3">ready by {clockTime.format(eta)}</p>
+            </div>
+          )}
+        </div>
+        {!closed && (
+          <ol className="mt-4 flex items-start" aria-label="Order progress">
+            {NODES.map((label, i) => {
+              const reached = i < current || (i === current && done) || (i === 3 && ready);
+              const isNow = i === current && !done && !(i === 3 && ready);
+              return (
+                <li key={label} className="relative flex flex-1 flex-col items-center" aria-current={isNow ? 'step' : undefined}>
+                  {i > 0 && <span className={cx('absolute left-[-50%] right-[50%] top-[17px] h-1', i <= current ? 'bg-ready' : 'bg-line')} aria-hidden />}
+                  <span className={cx('relative z-10 grid h-9 w-9 place-items-center rounded-full', reached ? 'bg-ready text-white' : isNow ? 'bg-accent ring-4 ring-accent/25' : 'bg-line')}>
+                    {reached && <Check className="h-4 w-4" strokeWidth={3} />}
+                  </span>
+                  <span className={cx('mt-2 text-[13px]', isNow ? 'font-extrabold text-accent-ink' : 'font-semibold text-ink-2')}>{label}</span>
+                </li>
+              );
+            })}
+          </ol>
+        )}
+        <p className="mt-4 rounded-[14px] bg-accent-tint px-4 py-3 text-[14px] leading-snug text-ink-2">
+          {statusMessage(sub, displayName)}
+          {!closed && !done && !ready && (
+            <>
+              {' '}
+              We'll buzz your phone and flash this screen when token <b className="text-ink">{number}</b> is ready. You can close the app.
+            </>
+          )}
+        </p>
+      </div>
 
-      <button
-        type="button"
-        onClick={onReport}
-        className="-mb-2 -ml-1 mt-1 inline-flex h-11 items-center gap-1.5 px-1 text-sm font-medium text-ink-3"
-      >
-        <MessageSquareWarning className="h-4 w-4" strokeWidth={1.75} />
-        Report a problem
-      </button>
+      <div className="rounded-[22px] bg-surface p-5 text-left">
+        <h3 className="text-[17px] font-extrabold text-ink">
+          {count} {count === 1 ? 'item' : 'items'} · {formatPaise(sub.subtotalPaise)}
+        </h3>
+        <ul className="mt-2.5 space-y-1.5 text-[15px] text-ink">
+          {sub.items.map((item, i) => (
+            <li key={`${item.id}-${i}`} className="flex justify-between gap-3">
+              <span className="min-w-0 [overflow-wrap:anywhere]">
+                {item.qty} × {item.name}
+                {item.note && <span className="text-ink-3"> · {item.note}</span>}
+              </span>
+              <span className="shrink-0 tabular-nums">{formatPaise(item.pricePaise * item.qty)}</span>
+            </li>
+          ))}
+        </ul>
+        <div className="mt-4 grid grid-cols-2 gap-2.5">
+          <button type="button" onClick={() => useUi.getState().showHub()} className="pressable h-12 rounded-[14px] border border-line text-[14.5px] font-bold text-ink">
+            Receipt
+          </button>
+          <button type="button" onClick={onReport} className="pressable h-12 rounded-[14px] border border-line text-[14.5px] font-bold text-ink">
+            Report a problem
+          </button>
+        </div>
+      </div>
     </article>
   );
 }
