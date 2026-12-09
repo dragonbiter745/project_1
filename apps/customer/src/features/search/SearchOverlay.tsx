@@ -47,15 +47,15 @@ export function SearchOverlay({ open, onClose, inputRef, vegOnly, onVegToggle }:
 
   useBackDismiss(open, onClose);
 
-  // On a phone the field sits at the bottom, so the overlay tracks the visible area above the on-screen keyboard.
+  // On a phone the field sits at the bottom. The screen keeps covering everything (so the page never shows through the
+  // gap iPhones leave around the keyboard's toolbar), and only lifts its content by however much the keyboard covers.
   useEffect(() => {
     const vv = window.visualViewport;
     const el = rootRef.current;
     if (!open || !vv || !el || window.matchMedia('(min-width: 1024px)').matches) return;
     const fit = () => {
-      el.style.top = `${vv.offsetTop}px`;
-      el.style.height = `${vv.height}px`;
-      el.style.bottom = 'auto';
+      const covered = Math.max(0, window.innerHeight - vv.offsetTop - vv.height);
+      el.style.paddingBottom = `${Math.round(covered)}px`;
     };
     fit();
     vv.addEventListener('resize', fit);
@@ -63,7 +63,7 @@ export function SearchOverlay({ open, onClose, inputRef, vegOnly, onVegToggle }:
     return () => {
       vv.removeEventListener('resize', fit);
       vv.removeEventListener('scroll', fit);
-      el.style.top = el.style.height = el.style.bottom = '';
+      el.style.paddingBottom = '';
     };
   }, [open, visible]);
 

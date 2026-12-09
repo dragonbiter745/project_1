@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import { notify } from '../../lib/toast';
-import { ArrowRight, ChevronRight, Gift, Plus, ShoppingBag, TicketPercent, X } from 'lucide-react';
+import { ArrowRight, ChevronRight, Gift, ShoppingBag, TicketPercent, Trash2, X } from 'lucide-react';
 import { LegalLink } from '../ui/LegalLinks';
 import { calculatePointsEarned, computeOrderTotals, formatPaise, thumbUrlOf, withDiscount, type CartItem, type MenuItem } from '@foodcourt/shared';
 import { couponLines, previewSaving, useCoupon } from '../coupons/couponStore';
@@ -14,7 +14,7 @@ import { SignInNudge } from '../auth/SignInNudge';
 import { preloadCheckout, useCheckout } from '../checkout/useCheckout';
 import { isWebMode } from '../session/orderMode';
 import { placeLabel, type TableSession } from '../session/useTableSession';
-import { byPopularity } from '../menu/meals';
+import { pairingsFor } from './pairings';
 import { useNav } from '../nav/navStore';
 import { useUi } from '../ui/uiStore';
 import { useCart } from './cartStore';
@@ -58,13 +58,18 @@ export function CartSheet({ session }: { session: TableSession | null }) {
     const url = menus[vendorId]?.categories.flatMap((c) => c.items).find((i) => i.id === itemId)?.imageUrl;
     return url ? (thumbUrlOf(url) ?? url) : null;
   };
-  // Up to three popular dishes not in the cart yet: "Forgot something?".
-  const forgot = useMemo(() => {
-    const v = vendors.find((x) => list.some((i) => i.vendorId === x.id));
-    if (!v) return [] as Array<{ item: MenuItem; vendorId: string }>;
-    const pool = (menus[v.id]?.categories ?? []).flatMap((c) => c.items.map((item) => ({ id: item.id, item }))).filter((r) => !items[r.id] && !availability[v.id]?.unavailable[r.id]);
-    return byPopularity(pool, popular?.[v.id]).slice(0, 4).map((r) => ({ item: r.item, vendorId: v.id }));
-  }, [vendors, list, menus, items, availability, popular]);
+  // Dishes that go with what is in the cart (a drink, something sweet, a side), then the shop's best sellers.
+  const suggestions = useMemo(
+    () =>
+      pairingsFor({
+        cart: list,
+        menus,
+        openVendors: new Set(vendors.filter((v) => v.acceptingOrders).map((v) => v.id)),
+        unavailable: (vendorId, itemId) => Boolean(availability[vendorId]?.unavailable[itemId]),
+        popular: (vendorId) => popular?.[vendorId],
+      }),
+    [list, menus, vendors, availability, popular]
+  );
   const groups = vendors
     .map((vendor) => ({ vendor, items: list.filter((i) => i.vendorId === vendor.id) }))
     .filter((g) => g.items.length > 0);
@@ -153,6 +158,15 @@ export function CartSheet({ session }: { session: TableSession | null }) {
         </div>
       ) : (
         <>
+          <div className="mb-3 flex items-center justify-between">
+            <p className="text-[15px] font-bold text-ink-2">
+              {list.reduce((n, i) => n + i.qty, 0)} {list.reduce((n, i) => n + i.qty, 0) === 1 ? 'item' : 'items'}
+            </p>
+            <button type="button" onClick={clearAll} className="pressable inline-flex h-10 items-center gap-1.5 rounded-full px-3.5 text-[14px] font-bold text-danger ring-1 ring-inset ring-danger/30">
+              <Trash2 className="h-4 w-4" strokeWidth={2.2} />
+              Clear cart
+            </button>
+          </div>
           <div className="space-y-5">
             {groups.map(({ vendor, items: vendorItems }) => (
               <section key={vendor.id} aria-label={vendor.name}>
@@ -182,18 +196,27 @@ export function CartSheet({ session }: { session: TableSession | null }) {
             ))}
           </div>
 
-          {forgot.length > 0 && (
-            <section aria-label="Forgot something?" className="mt-3">
-              <h3 className="mb-2.5 text-[17px] font-extrabold text-ink">Forgot something?</h3>
-              <ul className="-mx-1 flex gap-2.5 overflow-x-auto px-1 pb-1">
-                {forgot.map(({ item, vendorId }) => (
-                  <li key={item.id} className="w-[132px] shrink-0 overflow-hidden rounded-[16px] border border-line bg-surface">
-                    <div className="h-[84px] bg-surface-2">{item.imageUrl && <img src={thumbUrlOf(item.imageUrl) ?? item.imageUrl} alt="" loading="lazy" className="h-full w-full object-cover" />}</div>
-                    <p className="truncate px-2.5 pt-2 text-[13.5px] font-bold text-ink">{item.name}</p>
-                    <div className="flex items-center justify-between px-2.5 pb-2.5 pt-2">
-                      <b className="font-display text-[16px] tabular-nums text-ink">{formatPaise(price(item.pricePaise))}</b>
-                      <button type="button" aria-label={`Add ${item.name}`} onClick={() => add({ id: item.id, name: item.name, pricePaise: item.pricePaise, veg: item.veg }, vendorId)} className="pressable grid h-9 w-9 place-items-center rounded-[10px] border-[1.5px] border-[#C2410C] bg-accent-tint text-accent-ink">
-                        <Plus className="h-4 w-4" strokeWidth={2.8} />
+          {suggestions.length > 0 && (
+            <section aria-label="Complete your meal" className="mt-5">
+              <h3 className="mb-0.5 text-[18px] font-extrabold text-ink">Complete your meal</h3>
+              <p className="mb-3 text-[13px] text-ink-3">Picked to go with what is in your cart</p>
+              <ul className="-mx-4 flex snap-x gap-3 overflow-x-auto px-4 pb-2">
+                {suggestions.map(({ item, vendorId, reason }) => (
+                  <li key={item.id} className="w-[148px] shrink-0 snap-start overflow-hidden rounded-[18px] border border-line bg-surface">
+                    <div className="relative h-[104px] bg-surface-2">
+                      {item.imageUrl && <img src={thumbUrlOf(item.imageUrl) ?? item.imageUrl} alt="" loading="lazy" className="h-full w-full object-cover" />}
+                      <span className="absolute left-2 top-2 rounded-full bg-white/90 px-2 py-0.5 text-[11px] font-extrabold text-ink backdrop-blur">{reason}</span>
+                    </div>
+                    <p className="line-clamp-2 min-h-[2.6em] px-3 pt-2.5 text-[14px] font-bold leading-tight text-ink">{item.name}</p>
+                    <div className="flex items-center justify-between px-3 pb-3 pt-2">
+                      <b className="font-display text-[17px] tabular-nums text-ink">{formatPaise(price(item.pricePaise))}</b>
+                      <button
+                        type="button"
+                        aria-label={`Add ${item.name}`}
+                        onClick={() => add({ id: item.id, name: item.name, pricePaise: item.pricePaise, veg: item.veg }, vendorId)}
+                        className="pressable h-9 rounded-[10px] border-[1.5px] border-[#C2410C] bg-accent-tint px-4 text-[13px] font-extrabold tracking-wide text-accent-ink"
+                      >
+                        ADD
                       </button>
                     </div>
                   </li>
@@ -202,9 +225,6 @@ export function CartSheet({ session }: { session: TableSession | null }) {
             </section>
           )}
 
-          <Button variant="ghost" size="sm" className="-ml-3 mt-1" onClick={clearAll}>
-            Clear cart
-          </Button>
 
           {config.flags.paymentsEnabled && (
             <CouponRow
@@ -328,7 +348,7 @@ function CartLine({ item, photo, blocked, onAdd, onRemove, onNote }: CartLinePro
           </Button>
         ) : (
           <div className="flex shrink-0 flex-col items-end gap-1.5">
-            <QtyStepper tone="outline" className="w-[104px]" qty={item.qty} itemName={item.name} onIncrement={onAdd} onDecrement={onRemove} />
+            <QtyStepper tone="outline" trashAtOne className="w-[112px]" qty={item.qty} itemName={item.name} onIncrement={onAdd} onDecrement={onRemove} />
             <b className="font-display text-[17px] tabular-nums text-ink">{formatPaise(price(item.pricePaise) * item.qty)}</b>
           </div>
         )}
