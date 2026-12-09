@@ -324,7 +324,7 @@ function Craving({ cats, tones, vendorId }: { cats: MenuCategory[]; tones: Map<s
         What are you craving?
       </h2>
       <div className="mt-3 grid auto-rows-[104px] grid-cols-3 gap-2">
-        <button type="button" onClick={() => open(big)} className="pressable relative col-span-2 row-span-2 overflow-hidden rounded-[20px] p-3.5 text-left" style={{ background: 'rgb(var(--tile-1))' }}>
+        <button type="button" onClick={() => open(big)} className="pressable relative col-span-2 row-span-2 flex flex-col items-start justify-start overflow-hidden rounded-[20px] p-3.5 text-left" style={{ background: 'rgb(var(--tile-1))' }}>
           <span className="relative z-[1] block font-display text-2xl font-extrabold leading-none text-[#3B1A06]">{cleanLabel(big.name)}</span>
           <span className="relative z-[1] mt-1.5 block text-xs font-semibold text-[#7A3A12]">
             {dishes(big)} · from {formatPaise(cheapest(big))}
@@ -332,13 +332,13 @@ function Craving({ cats, tones, vendorId }: { cats: MenuCategory[]; tones: Map<s
           <DishPhoto url={photoOf(big.items)} tone={tones.get(big.id)!} className="absolute -bottom-3.5 -right-[18px] h-[150px] w-[170px] rounded-full border-[5px] border-bg" />
         </button>
         {small.map((c, i) => (
-          <button key={c.id} type="button" onClick={() => open(c)} className="pressable relative overflow-hidden rounded-[20px] p-2.5 text-left" style={{ background: `rgb(var(${TILE_COLOURS[(i + 1) % TILE_COLOURS.length]}))` }}>
+          <button key={c.id} type="button" onClick={() => open(c)} className="pressable relative flex flex-col items-start justify-start overflow-hidden rounded-[20px] p-2.5 text-left" style={{ background: `rgb(var(${TILE_COLOURS[(i + 1) % TILE_COLOURS.length]}))` }}>
             <span className="relative z-[1] block text-sm font-extrabold leading-[1.1] text-ink">{cleanLabel(c.name)}</span>
             <DishPhoto url={photoOf(c.items)} tone={tones.get(c.id)!} className="absolute -bottom-3 -right-2.5 h-[70px] w-[70px] rounded-full" />
           </button>
         ))}
         {wide && (
-          <button type="button" onClick={() => open(wide)} className="pressable relative col-span-2 overflow-hidden rounded-[20px] bg-[rgb(var(--plum))] px-3.5 py-3 text-left text-[rgb(var(--plum-ink))]">
+          <button type="button" onClick={() => open(wide)} className="pressable relative col-span-2 flex flex-col items-start justify-start overflow-hidden rounded-[20px] bg-[rgb(var(--plum))] px-3.5 py-3 text-left text-[rgb(var(--plum-ink))]">
             <span className="block text-[15px] font-extrabold">{cleanLabel(wide.name)}</span>
             <span className="mt-[3px] block text-xs text-[#E9D6CC]">
               {dishes(wide)} · from {formatPaise(cheapest(wide))}
