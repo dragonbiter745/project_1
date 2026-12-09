@@ -65,16 +65,16 @@ Status key: `[x]` built and checked, `[~]` partly built (see note), `[ ]` not st
 - [~] 050 `KitchenPick.dc.html` — Pick or switch kitchen (1366×900) Built (no check yet): bigger heading, orange-ringed kitchen cards.
 - [~] 051 `KitchenStart.dc.html` — K1 Sign in and start service (1366×900) Built (no check yet): split sign-in with the three steps (`apps/vendor/src/login/KitchenLogin.tsx`), orange Start service.
 - [~] 052 `KitchenBoard.dc.html` — K2 Live order board (new-order alarm) (1366×900) Built (no check yet): canvas ticket cards (peach new, timers, "Accept · start cooking", "Ready · call A-39"), green Ready column with big tokens, "To make now" side panel, "+ New order" and "N out" buttons. Phone swipe tickets not restyled yet.
-- [ ] 053 `KitchenCounter.dc.html` — K4 New order from the kitchen, and stock (1366×900)
-- [ ] 054 `KitchenReject.dc.html` — K3 Reject and refund (1366×900)
-- [ ] 055 `KitchenToday.dc.html` — K5 Today: orders, wait time, pause (no money) (1366×900)
+- [~] 053 `KitchenCounter.dc.html` — K4 New order from the kitchen, and stock (1366×900) Partly: kitchen top bar button is "+ New order"; the order sheet itself keeps its current layout.
+- [~] 054 `KitchenReject.dc.html` — K3 Reject and refund (1366×900) Built (no check yet): "Reject order 47?" with two-column reasons, Keep order / Reject and refund. No money shown (kitchen rule).
+- [~] 055 `KitchenToday.dc.html` — K5 Today: orders, wait time, pause (no money) (1366×900) Built (no check yet): white stat cards, cooking now, app-vs-counter bar, typical wait, finished list. No money.
 - [ ] 056 `KitchenExtras.dc.html` — Court message, undo, swipe, offline (1366×900)
 - [~] 057 `KitchenPickPhone.dc.html` — Pick kitchen (phone) (390×900) Same picker, phone width.
 - [~] 058 `KitchenStartPhone.dc.html` — Sign in and start (phone) (390×844) Same sign-in and start, phone width.
 - [ ] 059 `KitchenPhone.dc.html` — K6 Order board on a phone (390×844)
 - [ ] 060 `KitchenCounterPhone.dc.html` — New order (phone) (390×1100)
-- [ ] 061 `KitchenRejectPhone.dc.html` — Reject and refund (phone) (390×844)
-- [ ] 062 `KitchenTodayPhone.dc.html` — Today (phone) (390×1000)
+- [~] 061 `KitchenRejectPhone.dc.html` — Reject and refund (phone) (390×844) Same sheet at phone width.
+- [~] 062 `KitchenTodayPhone.dc.html` — Today (phone) (390×1000) Same sheet at phone width.
 - [ ] 063 `KitchenControls.dc.html` — K7 Kitchen controls and no-internet (390×844)
 - [ ] 064 `KitchenExtrasPhone.dc.html` — Court message, undo, swipe (phone) (390×844)
 - [ ] 065 `KitchenBill.dc.html` — K8 Printed bill with pickup coupon (420×1000)

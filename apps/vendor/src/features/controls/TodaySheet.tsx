@@ -25,7 +25,7 @@ export function TodaySheet({ vendor, open, onClose, onPrint }: { vendor: Vendor;
     <Sheet open={open} onClose={onClose} title="Today" description={vendor.name}>
       <dl className="grid grid-cols-2 gap-2">
         <Stat label="Orders collected" value={String(stats.collected)} />
-        <Stat label="Counter orders" value={String(stats.counterOrders)} />
+        <Stat label="Cooking right now" value={String(subs.filter((x) => x.status === 'ACCEPTED' || x.status === 'PREPARING').length)} />
         <Stat
           label="Accept to ready (median)"
           value={stats.medianReadyMin === null ? 'No data yet' : `${Math.round(stats.medianReadyMin)} min`}
@@ -34,26 +34,24 @@ export function TodaySheet({ vendor, open, onClose, onPrint }: { vendor: Vendor;
         <Stat label="Rejected or missed" value={String(stats.rejected)} warn={stats.rejected > 0} />
       </dl>
 
-      <section aria-labelledby="source-split-title" className="mt-4 rounded-card bg-surface-2 p-4">
-        <h3 id="source-split-title" className="text-sm font-semibold text-ink">
-          Orders by source
+      <section aria-labelledby="source-split-title" className="mt-3 rounded-[18px] border border-line bg-surface p-4">
+        <h3 id="source-split-title" className="text-[15px] font-extrabold text-ink">
+          App vs counter
         </h3>
-        <dl className="mt-2.5 grid grid-cols-2 gap-3 text-sm">
-          <div className="rounded-[10px] bg-surface p-3 ring-1 ring-inset ring-line/80">
-            <dt className="text-xs font-medium text-ink-3">Online orders</dt>
-            <dd className="mt-1 text-lg font-semibold tabular-nums text-ink">{stats.appOrders}</dd>
-          </div>
-          <div className="rounded-[10px] bg-surface p-3 ring-1 ring-inset ring-line/80">
-            <dt className="text-xs font-medium text-ink-3">Counter orders</dt>
-            <dd className="mt-1 text-lg font-semibold tabular-nums text-ink">{stats.counterOrders}</dd>
-          </div>
-        </dl>
+        <div className="mt-2.5 flex h-3.5 overflow-hidden rounded-full bg-surface-2" aria-hidden>
+          <div className="bg-accent" style={{ width: `${stats.appOrders + stats.counterOrders ? (stats.appOrders / (stats.appOrders + stats.counterOrders)) * 100 : 0}%` }} />
+          <div className="bg-[#1E7A45]" style={{ width: `${stats.appOrders + stats.counterOrders ? (stats.counterOrders / (stats.appOrders + stats.counterOrders)) * 100 : 0}%` }} />
+        </div>
+        <p className="mt-2 flex justify-between text-[13px] text-ink-3">
+          <span><b className="text-ink">{stats.appOrders}</b> app orders</span>
+          <span><b className="text-ink">{stats.counterOrders}</b> counter orders</span>
+        </p>
       </section>
 
-      <section aria-labelledby="prep-title" className="mt-5 flex items-center justify-between gap-4 rounded-card p-4 ring-1 ring-inset ring-line">
+      <section aria-labelledby="prep-title" className="mt-3 flex items-center justify-between gap-4 rounded-[18px] border border-line bg-surface p-4">
         <div className="min-w-0">
           <h3 id="prep-title" className="text-base font-semibold text-ink">
-            Usual prep time
+            Typical wait shown to customers
           </h3>
           <p className="mt-0.5 text-sm text-ink-3">Diners see this as their typical wait.</p>
         </div>
@@ -74,7 +72,7 @@ export function TodaySheet({ vendor, open, onClose, onPrint }: { vendor: Vendor;
       {stats.finished.length === 0 ? (
         <p className="mt-2 rounded-card bg-surface-2 p-4 text-sm text-ink-3">Orders appear here once they are collected or rejected.</p>
       ) : (
-        <ul className="mt-2 divide-y divide-line overflow-hidden rounded-card ring-1 ring-inset ring-line">
+        <ul className="mt-2 divide-y divide-line overflow-hidden rounded-[18px] border border-line bg-surface">
           {stats.finished.map((sub) => (
             <FinishedRow key={sub.id} sub={sub} onPrint={onPrint} />
           ))}
@@ -86,13 +84,13 @@ export function TodaySheet({ vendor, open, onClose, onPrint }: { vendor: Vendor;
 
 function Stat({ label, value, muted, warn }: { label: string; value: string; muted?: boolean; warn?: boolean }) {
   return (
-    <div className="rounded-card bg-surface-2 p-4">
-      <dt className="text-sm text-ink-3">{label}</dt>
+    <div className={cx('rounded-[18px] border p-4', warn ? 'border-[#F4B6B2] bg-[#FDE2E2]' : 'border-line bg-surface')}>
+      <dt className={cx('text-[13px]', warn ? 'text-[#8A1C16]' : 'text-ink-3')}>{label}</dt>
       <dd
         className={cx(
-          'mt-1 font-semibold tabular-nums tracking-tight',
-          muted ? 'text-base text-ink-3' : 'text-2xl',
-          warn ? 'text-danger' : !muted && 'text-ink'
+          'mt-1 font-mono font-extrabold tabular-nums tracking-tight',
+          muted ? 'text-base text-ink-3' : 'text-[34px] leading-tight',
+          warn ? 'text-[#B3261E]' : !muted && 'text-ink'
         )}
       >
         {value}
