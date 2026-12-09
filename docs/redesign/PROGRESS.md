@@ -15,7 +15,7 @@ Status key: `[x]` built and checked, `[~]` partly built (see note), `[ ]` not st
 - [~] 006 `Cart.dc.html` — 06 Cart and checkout (390×1640) Built (no check yet): plum shop card, photo lines, Forgot something, dashed coupon, totals card, Place order button. Left: Pay with UPI/Card/Netbanking choice (Razorpay picks the method), per-item Qrave fee line (fee is per order).
 - [~] 007 `Tracking.dc.html` — 07 Order placed and tracking (390×1040) Built (no check yet): dark panel, big token, paid pill, progress nodes with ETA, items card with Receipt / Report. Shared Sheet got an optional `dark` style.
 - [~] 008 `Account.dc.html` — 08 Account and order history (390×1080) Built (no check yet): plum profile card with points, Favourites / Coupons / Help tiles, recent order cards (photos, status, Receipt, Reorder), settings rows. Phone number not shown (not stored).
-- [ ] 009 `ComingSoon.dc.html` — 09 Coming soon: shops joining later (390×900)
+- [~] 009 `ComingSoon.dc.html` — 09 Coming soon: shops joining later (390×900) Built (no check yet) as a sheet: dashed card with initials, Hungry now (Order), Also coming soon. Left: "Tell me when it opens" (needs a backend list).
 - [ ] 010 `Reload.dc.html` — 14 Reload animation (Qrave tawa) (390×844)
 - [ ] 011 `SignIn.dc.html` — Sign in, create account, forgot password (390×1100)
 - [ ] 012 `PayFlow.dc.html` — Checkout: details, coupons, payment states (390×1000)

@@ -90,10 +90,49 @@ export function CourtShops({ vendors, activeId, onPick }: CourtShopsProps) {
           </button>
         ))}
       </div>
-      <Sheet open={opened !== null} onClose={() => setOpened(null)} title={opened ?? ''} description="Shop coming soon">
-        <p className="text-base leading-relaxed text-ink-2">
-          This shop is joining Qrave. Its menu isn't on the app yet, so you can't order from it here. We'll let you know when it opens.
-        </p>
+      <Sheet open={opened !== null} onClose={() => setOpened(null)} title="" description={undefined}>
+        {opened && (
+          <div className="pb-2">
+            <div className="rounded-[26px] border-[1.5px] border-dashed border-line-strong bg-surface-2/60 px-5 py-7 text-center">
+              <span aria-hidden className="mx-auto grid h-24 w-24 place-items-center rounded-full bg-line font-display text-[34px] font-extrabold text-ink-2">
+                {soon.find((x) => x.name === opened)?.mono}
+              </span>
+              <p className="mx-auto mt-4 inline-block rounded-full border border-line bg-surface px-4 py-1.5 text-[12px] font-extrabold uppercase tracking-wider text-accent-ink">Coming soon</p>
+              <h3 className="mt-3 font-display text-[28px] font-extrabold leading-tight text-ink">{opened}</h3>
+              <p className="mx-auto mt-2 max-w-[30ch] text-[15px] leading-relaxed text-ink-2">
+                This shop is joining Qrave. Its menu isn't on the app yet, so you can't order from it here for now.
+              </p>
+            </div>
+            {vendors.filter(isOpen).slice(0, 1).map((v) => (
+              <div key={v.id} className="mt-5">
+                <h4 className="mb-2.5 text-[17px] font-extrabold text-ink">Hungry now?</h4>
+                <div className="flex items-center gap-3 rounded-[18px] border-[1.5px] border-ready bg-surface p-3">
+                  {v.logoUrl ? <img src={v.logoUrl} alt="" className="h-14 w-14 rounded-full object-cover" /> : <span className="grid h-14 w-14 place-items-center rounded-full bg-surface-2 font-display text-xl text-ink-3">{v.name.slice(0, 1)}</span>}
+                  <div className="min-w-0 flex-1">
+                    <p className="text-[16px] font-extrabold text-ink">{v.name} is open</p>
+                    <p className="text-[13px] text-ink-3">ready in ~{v.defaultPrepMin} min</p>
+                  </div>
+                  <button type="button" onClick={() => { setOpened(null); onPick(v.id); }} className="pressable h-12 rounded-[12px] bg-accent px-5 text-[15px] font-extrabold text-ink">
+                    Order
+                  </button>
+                </div>
+              </div>
+            ))}
+            {soon.length > 1 && (
+              <>
+                <h4 className="mb-2.5 mt-5 text-[17px] font-extrabold text-ink">Also coming soon</h4>
+                <div className="flex flex-wrap gap-2">
+                  {soon.filter((x) => x.name !== opened).map((x) => (
+                    <button key={x.name} type="button" onClick={() => setOpened(x.name)} className="pressable flex items-center gap-2 rounded-full border border-line bg-surface py-1.5 pl-1.5 pr-4 text-[14px] font-bold text-ink">
+                      <span aria-hidden className="grid h-8 w-8 place-items-center rounded-full bg-surface-2 text-[11px] font-extrabold text-ink-2">{x.mono}</span>
+                      {x.name}
+                    </button>
+                  ))}
+                </div>
+              </>
+            )}
+          </div>
+        )}
       </Sheet>
     </section>
   );
