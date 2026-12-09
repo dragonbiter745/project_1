@@ -795,3 +795,38 @@ body {
   display: none !important;
   pointer-events: none !important;
 }
+
+/* Canvas dish rows (Storefront): white card, 84px photo, outlined ADD, rust stepper. */
+.dish-card {
+  border-radius: 20px;
+  border: 1px solid rgb(var(--line));
+  padding: 12px;
+}
+.dish-card.is-in {
+  border-color: rgb(var(--line));
+  background: #fff;
+}
+.dish-tile {
+  width: 84px;
+  height: 84px;
+  border-radius: 14px;
+}
+.dish-tile-glyph {
+  width: 52px;
+  height: 52px;
+}
+.dish-add-btn,
+.dish-stepper {
+  border-radius: 12px;
+}
+.dish-add-btn {
+  background: rgb(var(--accent-tint));
+  border: 1.5px solid #c2410c;
+  color: rgb(var(--accent-ink));
+  font-weight: 800;
+  letter-spacing: 0.02em;
+}
+.dish-stepper {
+  background: rgb(var(--rust));
+  color: #fff;
+}

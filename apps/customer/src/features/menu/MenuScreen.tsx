@@ -1,54 +1,45 @@
-import { useEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
-import { Search, Store, UserRound, UtensilsCrossed } from 'lucide-react';
-import { formatDailyCustomerNo, placeName } from '@foodcourt/shared';
-import { LegalLinks } from '../ui/LegalLinks';
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { ChevronLeft, Search, Store, UtensilsCrossed } from 'lucide-react';
+import { isOpenAt, thumbUrlOf } from '@foodcourt/shared';
+import { Button, Skeleton } from '@foodcourt/ui';
 import { useAuth } from '../../lib/authStore';
 import { cleanLabel, cx, prefersReducedMotion } from '../../lib/format';
 import { jsonEqual, useLocal } from '../../lib/store';
-import { Avatar } from '../account/Avatar';
-import { useProfile } from '../auth/profileStore';
 import { SignInNudge } from '../auth/SignInNudge';
+import { DishPhoto } from '../home/DishPhoto';
+import { useNav, type ShopTarget } from '../nav/navStore';
 import { openSearch } from '../search/SearchHost';
-import type { ShopTarget } from '../nav/navStore';
-import { LANDING_URL } from '../session/orderMode';
 import type { TableSession } from '../session/useTableSession';
-import { useUi } from '../ui/uiStore';
-import { ProductCard } from './ProductCard';
-import { CategoryStrip, Shelf, shelfDomId } from './Shelf';
-import { ShopSwitcher } from './ShopSwitcher';
+import { LegalLinks } from '../ui/LegalLinks';
 import { CourtShops } from './CourtShops';
-import { ShopHero } from './ShopHero';
-import { tonesFor, toneStyle } from './tones';
-import { MealBar } from './MealBar';
-import { TABS, byPopularity, shelvesForTab, type TabKey } from './meals';
-import { BrandMark, Button, Skeleton, VegDot } from '@foodcourt/ui';
+import { ItemRow } from './ItemRow';
+import { byPopularity } from './meals';
+import { shelfDomId } from './Shelf';
+import { tonesFor } from './tones';
 
 const NONE_UNAVAILABLE: Record<string, boolean> = {};
-let entrancePlayed = false;
 
 interface MenuScreenProps {
   /** Null on the website: browsing needs no session. */
   session: TableSession | null;
-  /** The website: the header shows the court instead of a table, and links to the landing page. */
   web?: boolean;
   /** Where Home sent the diner: a shop, a section to scroll to, or only dishes under a price. */
   target?: ShopTarget;
 }
 
-export default function MenuScreen({ session, web, target }: MenuScreenProps) {
+const clock = (hhmm: string): string => {
+  const [h = 0, m = 0] = hhmm.split(':').map(Number);
+  return `${h % 12 || 12}${m ? `:${String(m).padStart(2, '0')}` : ''} ${h >= 12 ? 'PM' : 'AM'}`;
+};
+
+/** A shop's full menu, like the canvas (04): dark shop header, sticky section chips, then every section in order. */
+export default function MenuScreen({ target }: MenuScreenProps) {
+  const go = useNav((s) => s.go);
   const vendors = useLocal((s) => s.vendors, jsonEqual);
   const [vendorId, setVendorId] = useState(() => target?.vendorId ?? vendors[0]?.id ?? '');
   const [vegOnly, setVegOnly] = useState(false);
-  const [mealKey, setMealKey] = useState<TabKey | null>(null);
-  /** After the first tab pick, shelves crossfade instead of replaying the page entrance. */
-  const [tabbed, setTabbed] = useState(false);
-  const [playEntrance] = useState(() => !entrancePlayed);
-  const identityRef = useRef<HTMLDivElement>(null);
-  const headerRef = useRef<HTMLElement>(null);
-
-  useEffect(() => {
-    entrancePlayed = true;
-  }, []);
+  const [active, setActive] = useState('');
+  const railRef = useRef<HTMLElement>(null);
 
   // A signed-in diner's "Veg only by default" applies once, when their profile arrives.
   const prefersVeg = useLocal((s) => {
@@ -71,89 +62,39 @@ export default function MenuScreen({ session, web, target }: MenuScreenProps) {
   const vendor = vendors.find((v) => v.id === vendorId);
   const menu = useLocal((s) => s.menus[vendorId]);
   const unavailable = useLocal((s) => s.availability[vendorId]?.unavailable ?? NONE_UNAVAILABLE, jsonEqual);
+  const popular = useLocal((s) => s.popular?.[vendorId], jsonEqual);
   const paused = vendor ? !vendor.acceptingOrders : false;
   const maintenance = useLocal((s) => s.config.flags.maintenance);
 
-  const popular = useLocal((s) => s.popular?.[vendorId], jsonEqual);
-  const sections = useMemo(
-    () =>
-      menu
-        ? menu.categories
-            .map((cat) => ({
-              ...cat,
-              items: cat.items.filter((i) => (!vegOnly || i.veg) && (!target?.underPaise || i.pricePaise <= target.underPaise)),
-            }))
-            .filter((cat) => cat.items.length > 0)
-        : [],
-    [menu, vegOnly, target?.underPaise]
-  );
-  // Colours come from the full menu so a section keeps its colour when the Veg filter hides others.
   const toneById = useMemo(() => {
     const cats = menu?.categories ?? [];
     const list = tonesFor(cats.map((c) => cleanLabel(c.name)));
     return new Map(cats.map((c, i) => [c.id, list[i]!]));
   }, [menu]);
-  const meal = TABS.find((m) => m.key === mealKey);
-  // No box picked: every dish, most ordered first. A box picked: that meal's sections, each most ordered first.
-  const ranked = useMemo(
-    () => byPopularity(sections.flatMap((cat) => cat.items.map((item) => ({ id: item.id, item, cat }))), popular),
-    [sections, popular]
+  const sections = useMemo(
+    () =>
+      (menu?.categories ?? [])
+        .map((cat) => ({ ...cat, items: cat.items.filter((i) => (!vegOnly || i.veg) && (!target?.underPaise || i.pricePaise <= target.underPaise)) }))
+        .filter((cat) => cat.items.length > 0),
+    [menu, vegOnly, target?.underPaise]
   );
-  // The shelves: every section, or the picked meal's sections; each shelf most ordered first.
-  const shelves = useMemo(
-    () => (meal ? shelvesForTab(sections, meal.key) : sections).map((cat) => ({ ...cat, items: byPopularity(cat.items, popular) })),
-    [sections, meal, popular]
-  );
-  const topPicks = useMemo(() => {
-    const ids = new Set(shelves.map((c) => c.id));
-    return ranked.filter((r) => ids.has(r.cat.id)).slice(0, 12);
-  }, [ranked, shelves]);
-  const tiles = useMemo(
-    () => shelves.map((cat) => ({ id: cat.id, label: cleanLabel(cat.name), tone: toneById.get(cat.id)!, imageUrl: cat.items.find((i) => i.imageUrl)?.imageUrl })),
-    [shelves, toneById]
-  );
-  // Each meal tab shows its most ordered dish that has a photo, from the meal's best-matching section.
-  const mealPhotos = useMemo(() => {
-    const out: Partial<Record<TabKey, string>> = {};
-    for (const t of TABS) {
-      const shelves = shelvesForTab(menu?.categories ?? [], t.key);
-      // Favourites: the most ordered favourite overall; a meal: the top dish of its best-matching section.
-      const pool = t.key === 'favourites' ? shelves.flatMap((c) => c.items) : (shelves[0]?.items ?? []);
-      const url = byPopularity(pool, popular).find((i) => i.imageUrl)?.imageUrl ?? shelves.flatMap((c) => c.items).find((i) => i.imageUrl)?.imageUrl;
-      if (url) out[t.key] = url;
-    }
-    return out;
-  }, [menu, popular]);
-  // The All tab tiles the four most ordered dishes that have photos.
-  const allPhotos = useMemo(() => ranked.flatMap(({ item }) => (item.imageUrl ? [item.imageUrl] : [])).slice(0, 4), [ranked]);
-  const dishCount = useMemo(() => shelves.reduce((n, c) => n + c.items.length, 0), [shelves]);
+  const dishCount = sections.reduce((n, c) => n + c.items.length, 0);
+  const allVeg = Boolean(menu?.categories.length) && (menu?.categories ?? []).every((c) => c.items.every((i) => i.veg));
+  const open = vendor ? vendor.acceptingOrders && isOpenAt(vendor.hours) : false;
+  const heroItem = useMemo(() => {
+    const all = sections.flatMap((c) => c.items.map((item) => ({ id: item.id, item })));
+    return byPopularity(all, popular).find((r) => r.item.imageUrl)?.item;
+  }, [sections, popular]);
+  const heroTone = toneById.get(sections[0]?.id ?? '') ?? [...toneById.values()][0];
 
-  /** Scrolls a shelf to just under the pinned meal boxes. */
   const jumpTo = (id: string) => {
     const el = document.getElementById(shelfDomId(id));
     if (!el) return;
-    const offset = (headerRef.current?.getBoundingClientRect().height ?? 0) + 4;
+    const offset = (railRef.current?.getBoundingClientRect().height ?? 0) + 8;
     window.scrollTo({ top: el.getBoundingClientRect().top + window.scrollY - offset, behavior: prefersReducedMotion() ? 'auto' : 'smooth' });
   };
 
-  /** Keep the boxes pinned if they already are, so the list starts right under them. */
-  const toListTop = () => {
-    const pinnedAt = identityRef.current?.offsetHeight ?? 0;
-    if (window.scrollY > pinnedAt) window.scrollTo({ top: pinnedAt, behavior: 'instant' });
-  };
-  const pickMeal = (key: TabKey | null) => {
-    setMealKey(key);
-    setTabbed(true);
-    toListTop();
-  };
-
-  const switchVendor = (id: string) => {
-    if (id === vendorId) return;
-    setVendorId(id);
-    toListTop();
-  };
-
-  // Arriving from a Home tile: scroll to that section once the menu is on screen.
+  // Arriving from a Home tile or the price strip: scroll to that section once the menu is on screen.
   const scrolledTo = useRef<string | null>(null);
   useEffect(() => {
     if (!target?.section || !menu || scrolledTo.current === target.section) return;
@@ -161,31 +102,83 @@ export default function MenuScreen({ session, web, target }: MenuScreenProps) {
     requestAnimationFrame(() => jumpTo(target.section!));
   });
 
+  // The chip for the section under the rail stays picked as you scroll.
+  useEffect(() => {
+    if (sections.length === 0) return;
+    const els = sections.map((c) => document.getElementById(shelfDomId(c.id))).filter((e): e is HTMLElement => Boolean(e));
+    const io = new IntersectionObserver(
+      (entries) => {
+        const hit = entries.filter((e) => e.isIntersecting).sort((a, b) => a.boundingClientRect.top - b.boundingClientRect.top)[0];
+        if (hit) setActive(hit.target.id.replace(/^shelf-/, ''));
+      },
+      { rootMargin: '-90px 0px -65% 0px' }
+    );
+    els.forEach((el) => io.observe(el));
+    return () => io.disconnect();
+  }, [sections]);
+  const current = active || sections[0]?.id || '';
+
+  const chip = 'pressable h-11 shrink-0 rounded-full px-4 text-[14.5px] font-bold ring-1 ring-inset';
+
   return (
     <>
-      {/* Everything above the sticky header is measured as one block for the pin-on-switch logic. */}
-      <div ref={identityRef}>
-        <ShopHero vendor={vendor} menu={menu} top={<IdentityRow session={session} web={web} onSearch={openSearch} />} />
-      </div>
-
-      <header
-        ref={headerRef}
-        className="menu-rail sticky top-0 z-header bg-white/95 pt-2 backdrop-blur-xl backdrop-saturate-150"
-      >
-        {vendors.length > 1 && (
-          <div className="mx-auto max-w-5xl px-4 pb-3">
-            <ShopSwitcher vendors={vendors} activeId={vendorId} onChange={switchVendor} />
+      <header className="bg-[rgb(var(--plum))] px-4 pb-5 pt-[max(14px,env(safe-area-inset-top))] text-[rgb(var(--plum-ink))]">
+        <div className="relative mx-auto max-w-md md:max-w-5xl">
+          <div className="flex items-center justify-between">
+            <button type="button" onClick={() => go({ name: 'home' })} aria-label="Back to Home" className="pressable grid h-11 w-11 place-items-center rounded-2xl bg-white/10">
+              <ChevronLeft className="h-6 w-6" strokeWidth={2.4} />
+            </button>
+            <button type="button" onClick={openSearch} aria-label="Search all shops" className="pressable relative z-10 grid h-11 w-11 place-items-center rounded-2xl bg-white/10">
+              <Search className="h-5 w-5" strokeWidth={2.4} />
+            </button>
           </div>
-        )}
-        <MealBar selected={mealKey} onSelect={pickMeal} photos={mealPhotos} allPhotos={allPhotos} />
+          {heroItem && heroTone && (
+            <DishPhoto url={heroItem.imageUrl} tone={heroTone} className="absolute -right-10 top-2 h-[190px] w-[190px] rounded-full ring-4 ring-white/10" />
+          )}
+          {vendor ? (
+            <div className="relative mt-5 max-w-[70%]">
+              {vendor.logoUrl ? (
+                <img src={thumbUrlOf(vendor.logoUrl) ?? vendor.logoUrl} alt="" width={52} height={52} className="h-[52px] w-[52px] rounded-full object-cover" />
+              ) : (
+                <span className="grid h-[52px] w-[52px] place-items-center rounded-full bg-white/15 text-[17px] font-extrabold">{vendor.code}</span>
+              )}
+              <h1 className="mt-3 font-display text-[40px] font-extrabold leading-none tracking-tight">{vendor.name}</h1>
+              <div className="mt-4 flex flex-wrap gap-2 text-[13px] font-bold">
+                <span className={cx('inline-flex items-center gap-1.5 rounded-full px-3 py-1.5', open ? 'bg-ready text-white' : 'bg-white/15')}>
+                  <i className={cx('h-2 w-2 rounded-full', open ? 'bg-white' : 'bg-white/60')} />
+                  {open ? `Open till ${clock(vendor.hours.close)}` : vendor.acceptingOrders ? `Opens ${clock(vendor.hours.open)}` : 'Closed now'}
+                </span>
+                <span className="rounded-full bg-white/10 px-3 py-1.5">~{vendor.defaultPrepMin} min</span>
+                {allVeg && <span className="rounded-full bg-white/10 px-3 py-1.5">100% veg</span>}
+                {menu && <span className="rounded-full bg-white/10 px-3 py-1.5">{dishCount} dishes</span>}
+              </div>
+            </div>
+          ) : (
+            <Skeleton className="mt-6 h-32 w-3/4 rounded-2xl bg-white/10" />
+          )}
+        </div>
       </header>
 
-      <main className="mx-auto max-w-5xl pb-44">
+      <nav ref={railRef} aria-label="Sections" className="sticky top-0 z-header border-b border-line/80 bg-white/95 backdrop-blur-xl">
+        <div className="mx-auto flex max-w-md gap-2.5 overflow-x-auto px-4 py-3 md:max-w-5xl">
+          {sections.map((c) => (
+            <button key={c.id} type="button" aria-current={c.id === current ? 'true' : undefined} onClick={() => jumpTo(c.id)} className={cx(chip, c.id === current ? 'bg-ink text-white ring-ink' : 'bg-surface text-ink ring-line-strong')}>
+              {cleanLabel(c.name)} <span className={c.id === current ? 'text-white/60' : 'text-ink-3'}>{c.items.length}</span>
+            </button>
+          ))}
+          {menu && (
+            <button type="button" aria-pressed={vegOnly} onClick={() => setVegOnly((v) => !v)} className={cx(chip, vegOnly ? 'bg-ready-tint text-veg ring-veg/40' : 'bg-surface text-ink ring-line-strong')}>
+              Veg only
+            </button>
+          )}
+        </div>
+      </nav>
+
+      <main className="mx-auto max-w-md pb-48 md:max-w-5xl">
         <div className="px-4">
           {maintenance && (
             <div role="status" className="mt-4 rounded-card bg-danger-tint p-4 text-sm text-ink-2 ring-1 ring-inset ring-danger/20">
-              <span className="font-semibold text-ink">Ordering is paused for a few minutes.</span> You can keep browsing; your
-              cart is saved.
+              <span className="font-semibold text-ink">Ordering is paused for a few minutes.</span> You can keep browsing; your cart is saved.
             </div>
           )}
           {paused && vendor && (
@@ -198,31 +191,12 @@ export default function MenuScreen({ session, web, target }: MenuScreenProps) {
           )}
         </div>
 
-        {menu && (
-          <div className="mt-4 flex items-center justify-between gap-3 px-4">
-            <p className="text-[13px] font-semibold text-ink-3">
-              {meal ? meal.label : 'All meals'} · {dishCount} {dishCount === 1 ? 'dish' : 'dishes'}
-            </p>
-            <button
-              type="button"
-              aria-pressed={vegOnly}
-              onClick={() => setVegOnly((v) => !v)}
-              className={cx(
-                'pressable inline-flex h-8 shrink-0 items-center gap-1.5 rounded-full px-3 text-[13px] font-semibold ring-1 ring-inset',
-                vegOnly ? 'bg-ready-tint text-veg ring-veg/40' : 'bg-surface text-ink-2 ring-line'
-              )}
-            >
-              <VegDot veg size="sm" />
-              Veg only
-            </button>
-          </div>
-        )}
-
-        <CourtShops vendors={vendors} activeId={vendorId} onPick={switchVendor} />
-
         {!menu ? (
-          <div className="px-4">
-            <MenuSkeleton />
+          <div className="px-4 pt-6" aria-busy="true" aria-label="Loading menu">
+            <Skeleton className="mb-3 h-6 w-40" />
+            {Array.from({ length: 4 }, (_, i) => (
+              <Skeleton key={i} className="mb-2.5 h-[108px] w-full rounded-[20px]" />
+            ))}
           </div>
         ) : sections.length === 0 ? (
           <div className="px-6 py-16 text-center">
@@ -235,148 +209,32 @@ export default function MenuScreen({ session, web, target }: MenuScreenProps) {
               Show all dishes
             </Button>
           </div>
-        ) : shelves.length === 0 ? (
-          <div className="px-6 py-16 text-center">
-            <p className="text-base font-semibold text-ink">
-              {meal?.key === 'favourites' ? `${vendor?.name ?? 'This shop'} hasn't picked everyone's favourites yet` : `No ${meal?.label.toLowerCase()} dishes at ${vendor?.name}`}
-            </p>
-            <Button variant="outline" className="mt-5" onClick={() => pickMeal(null)}>
-              Show all dishes
-            </Button>
-          </div>
         ) : (
-          <div key={mealKey ?? 'all'} className={cx(playEntrance && !tabbed ? 'enter-up' : 'tab-swap')}>
-            {shelves.length > 1 && <CategoryStrip tiles={tiles} onPick={jumpTo} />}
-            <Shelf id="most-ordered" title={!meal ? 'Most ordered' : meal.key === 'favourites' ? "Everyone's favourites" : `Top ${meal.label.toLowerCase()} picks`} note={meal?.key === 'favourites' ? 'The ones everyone keeps coming back for' : 'What students here order most'} tone={meal?.tone ?? toneById.get(topPicks[0]!.cat.id)!}>
-              {topPicks.map(({ item, cat }, i) => (
-                <ProductCard
-                  key={item.id}
-                  item={item}
-                  vendorId={vendorId}
-                  soldOut={Boolean(unavailable[item.id])}
-                  paused={paused}
-                  tone={toneById.get(cat.id)!}
-                  section={cleanLabel(cat.name)}
-                  badge={i < 3 ? 'Bestseller' : undefined}
-                />
-              ))}
-            </Shelf>
-            <div className="px-4">
-              <SignInNudge place="menu" className="mt-6" />
-            </div>
-            {shelves.map((cat) => {
-              const tone = toneById.get(cat.id)!;
-              const label = cleanLabel(cat.name);
-              return (
-                <Shelf key={cat.id} id={cat.id} title={label} note={`${cat.items.length} ${cat.items.length === 1 ? 'dish' : 'dishes'}`} tone={tone}>
-                  {cat.items.map((item) => (
-                    <ProductCard
-                      key={item.id}
-                      item={item}
-                      vendorId={vendorId}
-                      soldOut={Boolean(unavailable[item.id])}
-                      paused={paused}
-                      tone={tone}
-                      section={label}
-                    />
+          sections.map((cat, si) => {
+            const tone = toneById.get(cat.id)!;
+            const label = cleanLabel(cat.name);
+            return (
+              <section key={cat.id} id={shelfDomId(cat.id)} aria-labelledby={`${shelfDomId(cat.id)}-h`} className="px-4 pt-6">
+                <div className="mb-3 flex items-baseline justify-between gap-3">
+                  <h2 id={`${shelfDomId(cat.id)}-h`} className="font-display text-[26px] font-extrabold leading-tight tracking-tight text-ink">
+                    {label}
+                  </h2>
+                  <span className="shrink-0 text-[13px] text-ink-3">{cat.items.length} {cat.items.length === 1 ? 'dish' : 'dishes'}</span>
+                </div>
+                <ul className="grid gap-2.5 md:grid-cols-2">
+                  {byPopularity(cat.items, popular).map((item) => (
+                    <ItemRow key={item.id} item={item} vendorId={vendorId} soldOut={Boolean(unavailable[item.id])} paused={paused} tone={tone} section={label} />
                   ))}
-                </Shelf>
-              );
-            })}
-          </div>
+                </ul>
+                {si === 0 && <SignInNudge place="menu" className="mt-5" />}
+              </section>
+            );
+          })
         )}
+
+        {vendors.length > 1 && <CourtShops vendors={vendors} activeId={vendorId} onPick={(id) => id !== vendorId && setVendorId(id)} />}
         <LegalLinks className="mt-10 px-4" />
       </main>
-
     </>
-  );
-}
-
-interface IdentityRowProps {
-  session: TableSession | null;
-  web?: boolean;
-  onSearch: () => void;
-}
-
-function IdentityRow({ session, web, onSearch }: IdentityRowProps) {
-  const profile = useProfile((s) => s.profile);
-  const user = useAuth((s) => s.user);
-  const show = useUi((s) => s.show);
-  const showLogin = useUi((s) => s.showLogin);
-  const member = Boolean(user?.member);
-  const name = (member ? profile?.name || user?.name : null) ?? session?.displayName ?? 'Guest';
-  const unread = useLocal((s) => Object.values(s.inbox).filter((m) => m.uid === user?.uid && !m.readAt).length);
-  return (
-    <div className="mx-auto flex h-12 max-w-5xl items-center justify-between gap-3 pl-4 pr-2 pt-1">
-      {web ? (
-        <div className="min-w-0">
-          <a href={LANDING_URL} className="block" aria-label="Qrave, home">
-            {/* This app is light-only (color-scheme: light), so it always uses the dark-ink wordmark. */}
-            <img src="/qrave-wordmark.png" alt="Qrave" width="420" height="149" className="block h-7 w-auto select-none" draggable={false} />
-          </a>
-          
-        </div>
-      ) : (
-        <div className="flex min-w-0 items-center gap-3">
-          <BrandMark size="sm" className="h-9 w-9" />
-          <div className="min-w-0">
-            <p className="truncate text-lg font-semibold tracking-tight text-ink">{name}</p>
-            {session && (
-              <p className="text-sm tabular-nums text-ink-3">
-                {formatDailyCustomerNo(session.dailyNo)} · {placeName(session)}
-              </p>
-            )}
-          </div>
-        </div>
-      )}
-      <div className="flex shrink-0 items-center gap-1">
-        <button type="button" onClick={onSearch} aria-label="Search all shops" className="pressable grid h-10 w-10 place-items-center rounded-full bg-white text-ink ring-1 ring-inset ring-line">
-          <Search className="h-[18px] w-[18px]" strokeWidth={2.25} />
-        </button>
-        {!member && (
-          <Button variant="quiet" size="sm" onClick={() => showLogin()}>
-            Sign in
-          </Button>
-        )}
-        <button
-          type="button"
-          onClick={() => show('account')}
-          aria-label="Your account"
-          className="pressable grid h-11 w-11 shrink-0 place-items-center"
-        >
-          {member ? (
-            <span className="relative">
-              <Avatar name={name} photoURL={user?.photoURL} size={36} />
-              {unread > 0 && (
-                <span className="absolute -right-0.5 -top-0.5 h-3 w-3 rounded-full bg-accent ring-2 ring-bg" aria-label={`${unread} new ${unread === 1 ? 'message' : 'messages'}`} />
-              )}
-            </span>
-          ) : (
-            <span className="grid h-9 w-9 place-items-center rounded-full bg-white/80 text-[#4a1405]">
-              <UserRound className="h-[18px] w-[18px]" strokeWidth={1.75} />
-            </span>
-          )}
-        </button>
-      </div>
-    </div>
-  );
-}
-
-function MenuSkeleton() {
-  return (
-    <div className="pt-6" aria-busy="true" aria-label="Loading menu">
-      <Skeleton className="mb-3 h-5 w-40" />
-      <div className="divide-y divide-line overflow-hidden rounded-card bg-surface ring-1 ring-inset ring-line/70">
-        {Array.from({ length: 6 }, (_, i) => (
-          <div key={i} className="flex items-center gap-3 px-4 py-4">
-            <div className="flex-1 space-y-2">
-              <Skeleton className="h-4 w-3/5" />
-              <Skeleton className="h-4 w-16" />
-            </div>
-            <Skeleton className="h-11 w-[108px] rounded-full" />
-          </div>
-        ))}
-      </div>
-    </div>
   );
 }

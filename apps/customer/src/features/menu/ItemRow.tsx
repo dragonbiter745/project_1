@@ -1,6 +1,6 @@
 import { memo, useEffect, useRef, useState } from 'react';
 import { Heart, Minus, Plus } from 'lucide-react';
-import { favouriteKey, formatPaise, thumbUrlOf, type MenuItem } from '@foodcourt/shared';
+import { favouriteKey, formatPaise, isFavourite, thumbUrlOf, type MenuItem } from '@foodcourt/shared';
 import { VegDot } from '@foodcourt/ui';
 import { useAuth } from '../../lib/authStore';
 import { cx, prefersReducedMotion } from '../../lib/format';
@@ -37,9 +37,9 @@ function DishPhoto({ url, soldOut, fallback }: { url: string; soldOut: boolean; 
       alt=""
       loading="lazy"
       decoding="async"
-      width={68}
-      height={68}
-      className={cx('block h-[68px] w-[68px] rounded-[18px] bg-surface-2 object-cover', soldOut && 'opacity-60 grayscale')}
+      width={84}
+      height={84}
+      className={cx('block h-[84px] w-[84px] rounded-[14px] bg-surface-2 object-cover', soldOut && 'opacity-60 grayscale')}
     />
   );
 }
@@ -157,23 +157,19 @@ export const ItemRow = memo(function ItemRow({ item, vendorId, soldOut, paused, 
     >
       <span className="relative shrink-0">
         {item.imageUrl ? <DishPhoto key={item.imageUrl} url={item.imageUrl} soldOut={soldOut} fallback={tile} /> : tile}
-        {inCart && (
-          <span className="dish-count" aria-hidden>
-            {qty}
-          </span>
-        )}
+        {isFavourite(item) && <span className="absolute left-1 top-1 rounded-md bg-[rgb(var(--plum))] px-1.5 py-0.5 text-[10px] font-extrabold tracking-wide text-[#FFD9B8]">FAV</span>}
       </span>
       <div className="min-w-0 flex-1">
         <div className="flex items-start gap-2">
-          <VegDot veg={item.veg} size="sm" className="mt-[4px] shrink-0" />
-          <h3 className={cx('text-base font-semibold leading-snug [overflow-wrap:anywhere]', soldOut ? 'text-ink-3' : 'text-ink')}>{item.name}</h3>
+          {!item.veg && <VegDot veg={false} size="sm" className="mt-[5px] shrink-0" />}
+          <h3 className={cx('text-[16px] font-extrabold leading-snug [overflow-wrap:anywhere]', soldOut ? 'text-ink-3' : 'text-ink')}>{item.name}</h3>
         </div>
-        {item.desc && <p className="mt-0.5 line-clamp-2 pl-[22px] text-sm text-ink-3">{item.desc}</p>}
-        <p className={cx('mt-0.5 pl-[22px] text-base font-bold tabular-nums', soldOut ? 'text-ink-3' : 'text-ink')}>{formatPaise(item.pricePaise)}</p>
+        {item.desc && <p className="mt-0.5 line-clamp-2 text-[13px] leading-snug text-ink-3">{item.desc}</p>}
+        <p className={cx('mt-1 font-display text-[20px] font-extrabold tabular-nums', soldOut ? 'text-ink-3' : 'text-ink')}>{formatPaise(item.pricePaise)}</p>
       </div>
 
       {soldOut ? (
-        <span className="shrink-0 rounded-full bg-surface-2 px-3 py-1.5 text-sm font-semibold text-ink-3">Sold out</span>
+        <span className="shrink-0 rounded-[10px] bg-surface-2 px-3 py-2 text-[12.5px] font-bold text-ink-3">Sold out today</span>
       ) : (
         <div className="relative h-11 w-[100px] shrink-0" onClick={(e) => e.stopPropagation()}>
           <button
