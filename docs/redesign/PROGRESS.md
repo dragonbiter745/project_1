@@ -45,14 +45,14 @@ Status key: `[x]` built and checked, `[~]` partly built (see note), `[ ]` not st
 
 ### Shop admin — apps/admin
 
-- [ ] 036 `OwnerLogin.dc.html` — Sign-in, wrong login, first-time invite (1280×900)
+- [~] 036 `OwnerLogin.dc.html` — Sign-in, wrong login, first-time invite (1280×900) Built (no check yet): split brand panel + plain form, no 3D rupees; code `apps/admin/src/login/OwnerLogin.tsx`.
 - [~] 037 `OwnerHome.dc.html` — O1 Owner home (1280×900). Built and checked; diff `diffs/037-OwnerHome.png`, notes `screens/037-OwnerHome.md`. Left: Pause orders, Today's special card, problem-reported row (all need a backend change, asked).
 - [~] 038 `OwnerMenu.dc.html` — O2 Menu manager (1280×900). Built and checked; diff `diffs/038-OwnerMenu.png`, notes `screens/038-OwnerMenu.md`. Left: stock toggle (rules), app price line (fee is per order), Today's special, drag to reorder, side edit panel (039).
 - [~] 039 `OwnerMenuEdit.dc.html` — Sections, meal tabs, dish editor (1280×1000). Built and checked in a browser (order sections, edit section, edit dish, remove confirm); notes `screens/039-OwnerMenuEdit.md`. Also fixed add dish / add section / reorder sections (were failing); journey P covers it. Left: inline side panel on desktop.
 - [~] 040 `OwnerMoney.dc.html` — O3 Money: day, week, month, compare (1280×2500). Built and checked in a browser (all controls); notes `screens/040-OwnerMoney.md`. Left: counter order count per day, average-order tab, busiest-time row.
 - [ ] 041 `OwnerSpecial.dc.html` — Today's special (1280×900)
 - [~] 042 `OwnerSettings.dc.html` — O5 Settings: shop details and kitchen app login (1280×920). Built and checked in a browser; notes `screens/042-OwnerSettings.md`. Left: prefilled kitchen email.
-- [ ] 043 `PhoneOwnerLogin.dc.html` — Sign-in (phone) (390×844)
+- [~] 043 `PhoneOwnerLogin.dc.html` — Sign-in (phone) (390×844) Same component as 036 (form only on a phone).
 - [~] 044 `PhoneOwnerHome.dc.html` — P1 Home on a phone (390×1360). Same component as 037; diff `diffs/044-PhoneOwnerHome.png`. Same three items left.
 - [~] 045 `PhoneOwnerMenu.dc.html` — P2 Menu on a phone (390×1420). Same component; diff `diffs/045-PhoneOwnerMenu.png`. Same items left.
 - [~] 046 `PhoneOwnerMenuEdit.dc.html` — Sections and dish editor (phone) (390×1100). Same code as 039, checked at 390 wide.

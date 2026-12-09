@@ -4,7 +4,7 @@ import { VENDOR_LOGIN_LABEL } from '@foodcourt/shared';
 import { ActionToast, BrandMark, Button, SetPassword } from '@foodcourt/ui';
 import { finishInvite, lookupInvite } from '@foodcourt/firebase-client/vendor-access';
 import { staffSignOut, watchStaff, type StaffUser } from '@foodcourt/firebase-client/staff';
-import MoneyLogin from './login/MoneyLogin';
+import OwnerLogin from './login/OwnerLogin';
 import { Shell } from './shell/Shell';
 
 // One sign-in per shop opens its admin site (role vendorFinance + vendorId). The kitchen has its
@@ -29,11 +29,9 @@ export default function App() {
 function Main() {
   // undefined while Firebase restores the session, null when signed out.
   const [staff, setStaff] = useState<StaffUser | null | undefined>(undefined);
-  // True from the sign-in tap until the money has flown off screen.
-  const [holding, setHolding] = useState(false);
   useEffect(() => watchStaff(setStaff), []);
   if (staff === undefined) return <div className="grain min-h-[100dvh]" aria-busy="true" />;
-  if (!staff || holding) return <MoneyLogin onHold={setHolding} />;
+  if (!staff) return <OwnerLogin />;
   if (staff.role !== 'vendorFinance' || !staff.vendorId) return <NoAccess staff={staff} />;
   return (
     <>
