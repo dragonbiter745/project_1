@@ -9,7 +9,7 @@ import { notifyError } from '../../lib/toast';
 import { toggleFavourite } from '../auth/account';
 import { useCart } from '../cart/cartStore';
 import { useUi } from '../ui/uiStore';
-import { openDish } from './DishSheet';
+import { openDish } from './dishStore';
 import { buzz, flyToCart } from './flyToCart';
 import { Glyph, toneStyle, type Tone } from './tones';
 

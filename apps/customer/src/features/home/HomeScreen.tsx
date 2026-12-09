@@ -11,7 +11,7 @@ import { useProfile } from '../auth/profileStore';
 import { useCart } from '../cart/cartStore';
 import { planReorder } from '../history/reorder';
 import { CourtShops } from '../menu/CourtShops';
-import { openDish } from '../menu/DishSheet';
+import { openDish } from '../menu/dishStore';
 import { buzz, flyToCart } from '../menu/flyToCart';
 import { byPopularity, shelvesForTab, type TabKey } from '../menu/meals';
 import { tonesFor, type Tone } from '../menu/tones';

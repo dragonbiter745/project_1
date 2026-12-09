@@ -1,10 +1,10 @@
 import { useEffect, useMemo, useState } from 'react';
 import { notify } from '../../lib/toast';
-import { ChevronRight, Gift, NotebookPen, ShoppingBag, TicketPercent, X } from 'lucide-react';
+import { ArrowRight, ChevronRight, Gift, Plus, ShoppingBag, TicketPercent, X } from 'lucide-react';
 import { LegalLink } from '../ui/LegalLinks';
-import { calculatePointsEarned, computeOrderTotals, formatPaise, withDiscount, type CartItem } from '@foodcourt/shared';
+import { calculatePointsEarned, computeOrderTotals, formatPaise, thumbUrlOf, withDiscount, type CartItem, type MenuItem } from '@foodcourt/shared';
 import { couponLines, previewSaving, useCoupon } from '../coupons/couponStore';
-import { Button, QtyStepper, Sheet, VegDot } from '@foodcourt/ui';
+import { Button, QtyStepper, Sheet } from '@foodcourt/ui';
 import { cx } from '../../lib/format';
 import { jsonEqual, useLocal } from '../../lib/store';
 import { useOnline } from '../../lib/useOnline';
@@ -13,6 +13,8 @@ import { SignInNudge } from '../auth/SignInNudge';
 import { preloadCheckout, useCheckout } from '../checkout/useCheckout';
 import { isWebMode } from '../session/orderMode';
 import { placeLabel, type TableSession } from '../session/useTableSession';
+import { byPopularity } from '../menu/meals';
+import { useNav } from '../nav/navStore';
 import { useUi } from '../ui/uiStore';
 import { useCart } from './cartStore';
 
@@ -48,6 +50,19 @@ export function CartSheet({ session }: { session: TableSession | null }) {
   const discountPaise = saving?.ok ? saving.discountPaise : 0;
   const payable = withDiscount(totals, discountPaise);
   const points = calculatePointsEarned(totals.subtotalPaise, config.pointsPerRupee);
+  const popular = useLocal((s) => s.popular, jsonEqual);
+  const go = useNav((s) => s.go);
+  const photoOf = (vendorId: string, itemId: string) => {
+    const url = menus[vendorId]?.categories.flatMap((c) => c.items).find((i) => i.id === itemId)?.imageUrl;
+    return url ? (thumbUrlOf(url) ?? url) : null;
+  };
+  // Up to three popular dishes not in the cart yet: "Forgot something?".
+  const forgot = useMemo(() => {
+    const v = vendors.find((x) => list.some((i) => i.vendorId === x.id));
+    if (!v) return [] as Array<{ item: MenuItem; vendorId: string }>;
+    const pool = (menus[v.id]?.categories ?? []).flatMap((c) => c.items.map((item) => ({ id: item.id, item }))).filter((r) => !items[r.id] && !availability[v.id]?.unavailable[r.id]);
+    return byPopularity(pool, popular?.[v.id]).slice(0, 4).map((r) => ({ item: r.item, vendorId: v.id }));
+  }, [vendors, list, menus, items, availability, popular]);
   const groups = vendors
     .map((vendor) => ({ vendor, items: list.filter((i) => i.vendorId === vendor.id) }))
     .filter((g) => g.items.length > 0);
@@ -101,16 +116,18 @@ export function CartSheet({ session }: { session: TableSession | null }) {
                 {payBlocker}
               </p>
             )}
-            <Button
-              size="lg"
-              block
-              loading={pending}
-              disabled={payBlocker !== null}
+            <button
+              type="button"
+              disabled={payBlocker !== null || pending}
               onClick={() => checkout(list, payable, discountPaise > 0 ? coupon?.coupon.code : undefined)}
+              className="pressable flex h-[60px] w-full items-center justify-between rounded-[18px] bg-accent px-5 text-[17px] font-extrabold text-ink shadow-[0_4px_0_rgb(var(--ink))] disabled:opacity-60"
             >
-              Pay {formatPaise(payable.totalPaise)}
-              {discountPaise > 0 && <span className="ml-1 text-sm font-medium line-through opacity-60">{formatPaise(totals.totalPaise)}</span>}
-            </Button>
+              <span>
+                Pay {formatPaise(payable.totalPaise)}
+                {discountPaise > 0 && <span className="ml-1.5 text-sm font-medium line-through opacity-60">{formatPaise(totals.totalPaise)}</span>}
+              </span>
+              <span className="flex items-center gap-1.5">{pending ? 'Placing…' : 'Place order'} <ArrowRight className="h-5 w-5" strokeWidth={2.6} /></span>
+            </button>
             {isWebMode && (
               <p className="mt-2 text-center text-xs text-ink-3">Collect at the shop counter when your token is ready.</p>
             )}
@@ -137,15 +154,16 @@ export function CartSheet({ session }: { session: TableSession | null }) {
           <div className="space-y-5">
             {groups.map(({ vendor, items: vendorItems }) => (
               <section key={vendor.id} aria-label={vendor.name}>
-                <div className="flex items-baseline justify-between gap-3">
-                  <h3 className="text-base font-semibold text-ink">{vendor.name}</h3>
-                  <span className="shrink-0 text-sm text-ink-3">About {vendor.defaultPrepMin} min</span>
+                <div className="mb-3 rounded-[20px] bg-[rgb(var(--plum))] px-4 py-3.5 text-[rgb(var(--plum-ink))]">
+                  <h3 className="text-[17px] font-extrabold">{vendor.name} · Pickup</h3>
+                  <p className="text-[13px] opacity-80">Ready in ~{vendor.defaultPrepMin} min · we'll call your token</p>
                 </div>
-                <ul className="divide-y divide-line">
+                <ul className="divide-y divide-line overflow-hidden rounded-[20px] border border-line bg-surface px-3">
                   {vendorItems.map((item) => (
                     <CartLine
                       key={item.id}
                       item={item}
+                      photo={photoOf(item.vendorId, item.itemId)}
                       blocked={blockedReason(item)}
                       onAdd={() =>
                         add({ id: item.itemId, name: item.name, pricePaise: item.pricePaise, veg: item.veg }, item.vendorId)
@@ -155,9 +173,32 @@ export function CartSheet({ session }: { session: TableSession | null }) {
                     />
                   ))}
                 </ul>
+                <button type="button" onClick={() => { close(); go({ name: 'shop', vendorId: vendor.id }); }} className="pressable mt-2 flex h-12 w-full items-center justify-center rounded-[16px] text-[14.5px] font-bold text-accent-ink">
+                  + Add more from {vendor.name}
+                </button>
               </section>
             ))}
           </div>
+
+          {forgot.length > 0 && (
+            <section aria-label="Forgot something?" className="mt-3">
+              <h3 className="mb-2.5 text-[17px] font-extrabold text-ink">Forgot something?</h3>
+              <ul className="-mx-1 flex gap-2.5 overflow-x-auto px-1 pb-1">
+                {forgot.map(({ item, vendorId }) => (
+                  <li key={item.id} className="w-[132px] shrink-0 overflow-hidden rounded-[16px] border border-line bg-surface">
+                    <div className="h-[84px] bg-surface-2">{item.imageUrl && <img src={thumbUrlOf(item.imageUrl) ?? item.imageUrl} alt="" loading="lazy" className="h-full w-full object-cover" />}</div>
+                    <p className="truncate px-2.5 pt-2 text-[13.5px] font-bold text-ink">{item.name}</p>
+                    <div className="flex items-center justify-between px-2.5 pb-2.5 pt-2">
+                      <b className="font-display text-[16px] tabular-nums text-ink">{formatPaise(item.pricePaise)}</b>
+                      <button type="button" aria-label={`Add ${item.name}`} onClick={() => add({ id: item.id, name: item.name, pricePaise: item.pricePaise, veg: item.veg }, vendorId)} className="pressable grid h-9 w-9 place-items-center rounded-[10px] border-[1.5px] border-[#C2410C] bg-accent-tint text-accent-ink">
+                        <Plus className="h-4 w-4" strokeWidth={2.8} />
+                      </button>
+                    </div>
+                  </li>
+                ))}
+              </ul>
+            </section>
+          )}
 
           <Button variant="ghost" size="sm" className="-ml-3 mt-1" onClick={clearAll}>
             Clear cart
@@ -173,7 +214,7 @@ export function CartSheet({ session }: { session: TableSession | null }) {
             />
           )}
 
-          <dl className="mt-4 space-y-2.5 rounded-card bg-bg p-4 text-sm">
+          <dl className="mt-4 space-y-2.5 rounded-[20px] border border-line bg-surface p-4 text-[15px]">
             <div className="flex justify-between text-ink-2">
               <dt>Item total</dt>
               <dd className="tabular-nums">{formatPaise(totals.subtotalPaise)}</dd>
@@ -194,9 +235,9 @@ export function CartSheet({ session }: { session: TableSession | null }) {
                 <dd className="tabular-nums">− {formatPaise(discountPaise)}</dd>
               </div>
             )}
-            <div className="flex justify-between border-t border-line pt-3 text-base font-semibold text-ink">
-              <dt>To pay</dt>
-              <dd className="tabular-nums">{formatPaise(payable.totalPaise)}</dd>
+            <div className="flex items-baseline justify-between border-t border-dashed border-line pt-3 text-ink">
+              <dt className="text-[17px] font-extrabold">To pay</dt>
+              <dd className="font-display text-[28px] font-extrabold tabular-nums">{formatPaise(payable.totalPaise)}</dd>
             </div>
           </dl>
 
@@ -216,9 +257,9 @@ export function CartSheet({ session }: { session: TableSession | null }) {
 function CouponRow({ code, discountPaise, reason, onOpen, onRemove }: { code: string | null; discountPaise: number; reason: string | null; onOpen: () => void; onRemove: () => void }) {
   if (!code) {
     return (
-      <button type="button" onClick={onOpen} className="hover-surface mt-4 flex w-full items-center gap-3 rounded-card px-4 py-3.5 text-left ring-1 ring-inset ring-line transition-colors">
+      <button type="button" onClick={onOpen} className="pressable mt-4 flex w-full items-center gap-3 rounded-[16px] border-[1.5px] border-dashed border-[#F4B58E] bg-accent-tint px-4 py-3.5 text-left">
         <TicketPercent className="h-5 w-5 shrink-0 text-accent-ink" strokeWidth={1.75} />
-        <span className="flex-1 text-base font-medium text-ink">Apply a coupon</span>
+        <span className="flex-1 text-[15px] font-extrabold text-accent-ink">Apply a coupon</span>
         <ChevronRight className="h-4 w-4 text-ink-3" />
       </button>
     );
@@ -246,70 +287,49 @@ function CouponRow({ code, discountPaise, reason, onOpen, onRemove }: { code: st
 
 interface CartLineProps {
   item: CartItem;
+  photo: string | null;
   blocked: Blocked | null;
   onAdd: () => void;
   onRemove: () => void;
   onNote: (note: string) => void;
 }
 
-function CartLine({ item, blocked, onAdd, onRemove, onNote }: CartLineProps) {
+function CartLine({ item, photo, blocked, onAdd, onRemove, onNote }: CartLineProps) {
   const [editingNote, setEditingNote] = useState(Boolean(item.note));
   return (
     <li className="py-3.5">
       <div className="flex items-start gap-3">
-        <VegDot veg={item.veg} size="sm" className="mt-[3px] shrink-0" />
+        {photo ? <img src={photo} alt="" loading="lazy" width={64} height={64} className="h-16 w-16 shrink-0 rounded-[12px] object-cover" /> : <span aria-hidden className="h-16 w-16 shrink-0 rounded-[12px] bg-surface-2" />}
         <div className="min-w-0 flex-1">
-          <p className={cx('text-base font-medium leading-snug [overflow-wrap:anywhere]', blocked ? 'text-ink-3' : 'text-ink')}>{item.name}</p>
+          <p className={cx('text-[16px] font-extrabold leading-snug [overflow-wrap:anywhere]', blocked ? 'text-ink-3' : 'text-ink')}>{item.name}</p>
           {blocked ? (
-            <p className="mt-0.5 text-sm font-medium text-danger">
-              {blocked === 'paused' ? 'Shop paused. Remove to continue.' : 'Sold out. Remove to continue.'}
-            </p>
+            <p className="mt-0.5 text-sm font-medium text-danger">{blocked === 'paused' ? 'Shop paused. Remove to continue.' : 'Sold out. Remove to continue.'}</p>
           ) : (
-            <p className="mt-0.5 text-sm tabular-nums text-ink-3">
-              {formatPaise(item.pricePaise * item.qty)}
-              {item.qty > 1 && ` · ${formatPaise(item.pricePaise)} each`}
-            </p>
+            <p className="mt-0.5 text-[13px] tabular-nums text-ink-3">{formatPaise(item.pricePaise)} each</p>
           )}
+          {!blocked &&
+            (editingNote ? (
+              <label className="mt-1.5 block">
+                <span className="sr-only">Cooking note for {item.name}</span>
+                <input type="text" autoFocus={!item.note} value={item.note ?? ''} maxLength={120} onChange={(e) => onNote(e.target.value)} placeholder="Less spicy, no onion…" className="h-10 w-full rounded-[10px] bg-surface-2 px-3 text-[14px] text-ink outline-none placeholder:text-ink-3 focus:bg-surface focus:ring-2 focus:ring-accent/50" />
+              </label>
+            ) : (
+              <button type="button" onClick={() => setEditingNote(true)} className="mt-1 text-[13.5px] font-bold text-accent-ink">
+                + Add a note
+              </button>
+            ))}
         </div>
         {blocked ? (
           <Button variant="outline" className="shrink-0" onClick={onRemove} aria-label={`Remove ${item.name}`}>
             Remove
           </Button>
         ) : (
-          <QtyStepper
-            tone="outline"
-            className="w-[112px] shrink-0"
-            qty={item.qty}
-            itemName={item.name}
-            onIncrement={onAdd}
-            onDecrement={onRemove}
-          />
+          <div className="flex shrink-0 flex-col items-end gap-1.5">
+            <QtyStepper tone="outline" className="w-[104px]" qty={item.qty} itemName={item.name} onIncrement={onAdd} onDecrement={onRemove} />
+            <b className="font-display text-[17px] tabular-nums text-ink">{formatPaise(item.pricePaise * item.qty)}</b>
+          </div>
         )}
       </div>
-      {!blocked &&
-        (editingNote ? (
-          <label className="mt-2.5 block pl-6">
-            <span className="sr-only">Cooking note for {item.name}</span>
-            <input
-              type="text"
-              autoFocus={!item.note}
-              value={item.note ?? ''}
-              maxLength={120}
-              onChange={(e) => onNote(e.target.value)}
-              placeholder="Less spicy, no onion…"
-              className="h-11 w-full rounded-field bg-surface-2 px-3.5 text-md text-ink outline-none transition-[background-color,box-shadow] duration-150 placeholder:text-ink-3 focus:bg-surface focus:ring-2 focus:ring-accent/50"
-            />
-          </label>
-        ) : (
-          <button
-            type="button"
-            onClick={() => setEditingNote(true)}
-            className="-mb-2 ml-6 inline-flex h-11 items-center gap-1.5 text-sm font-medium text-accent-ink"
-          >
-            <NotebookPen className="h-4 w-4" strokeWidth={1.75} />
-            Add a cooking note
-          </button>
-        ))}
     </li>
   );
 }

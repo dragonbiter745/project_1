@@ -8,7 +8,7 @@ import { jsonEqual, useLocal } from '../../lib/store';
 import { toneOfItem } from '../menu/tones';
 import { useCart } from '../cart/cartStore';
 import { DishPhoto } from '../home/DishPhoto';
-import { openDish } from '../menu/DishSheet';
+import { openDish } from '../menu/dishStore';
 import { buzz, flyToCart } from '../menu/flyToCart';
 import { type Tone } from '../menu/tones';
 import { searchMenu } from './searchMenu';

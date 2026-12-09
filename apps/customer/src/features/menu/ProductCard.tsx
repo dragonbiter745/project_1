@@ -4,7 +4,7 @@ import { formatPaise, thumbUrlOf, type MenuItem } from '@foodcourt/shared';
 import { VegDot } from '@foodcourt/ui';
 import { cx, prefersReducedMotion } from '../../lib/format';
 import { useCart } from '../cart/cartStore';
-import { openDish } from './DishSheet';
+import { openDish } from './dishStore';
 import { buzz, flyToCart } from './flyToCart';
 import { Glyph, toneStyle, type Tone } from './tones';
 

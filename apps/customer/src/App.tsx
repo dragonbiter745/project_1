@@ -4,10 +4,9 @@ import { DetailsSheet } from './features/auth/DetailsSheet';
 import { LoginSheet } from './features/auth/LoginSheet';
 
 import { CartBar } from './features/cart/CartBar';
-import { CartSheet } from './features/cart/CartSheet';
 import { useCheckoutRecovery } from './features/checkout/useCheckout';
 import { CouponSheet } from './features/coupons/CouponSheet';
-import { DishSheet } from './features/menu/DishSheet';
+import { useDish } from './features/menu/dishStore';
 import { HomeScreen } from './features/home/HomeScreen';
 import { BottomNav } from './features/nav/BottomNav';
 import { useNav } from './features/nav/navStore';
@@ -29,6 +28,15 @@ const CategoryScreen = lazy(() => import('./features/category/CategoryScreen'));
 
 // The account hub is its own chunk: it loads the first time a diner opens their account.
 const AccountHub = lazy(() => import('./features/account/AccountHub'));
+const DishSheet = lazy(() => import('./features/menu/DishSheet'));
+const CartSheet = lazy(() => import('./features/cart/CartSheet').then((m) => ({ default: m.CartSheet })));
+
+/** Mounts a sheet's code the first time it is asked for, so Home loads without it. */
+function OnFirstOpen({ open, children }: { open: boolean; children: React.ReactNode }) {
+  const [wanted, setWanted] = useState(open);
+  if (open && !wanted) setWanted(true);
+  return wanted ? <Suspense fallback={null}>{children}</Suspense> : null;
+}
 
 function LazyAccountHub({ session }: { session: TableSession | null }) {
   const open = useUi((s) => s.open.account);
@@ -94,13 +102,19 @@ function WebApp() {
 
 /** Bars and sheets shared by both ways of ordering. */
 function Layers({ session }: { session: TableSession | null }) {
+  const cartOpen = useUi((s) => s.open.cart);
+  const dishOpen = useDish((s) => s.open);
   return (
     <>
       <ActiveOrderBar />
       <SearchHost />
       <CartBar />
-      <CartSheet session={session} />
-      <DishSheet />
+      <OnFirstOpen open={cartOpen}>
+        <CartSheet session={session} />
+      </OnFirstOpen>
+      <OnFirstOpen open={dishOpen}>
+        <DishSheet />
+      </OnFirstOpen>
       <TrackingSheet session={session} />
       <LoginSheet session={session} />
       <DetailsSheet session={session} />
