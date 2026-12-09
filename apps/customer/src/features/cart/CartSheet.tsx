@@ -15,11 +15,13 @@ import { preloadCheckout, useCheckout } from '../checkout/useCheckout';
 import { isWebMode } from '../session/orderMode';
 import { placeLabel, type TableSession } from '../session/useTableSession';
 import { pairingsFor } from './pairings';
+import { openDish } from '../menu/dishStore';
+import { toneOfItem } from '../menu/tones';
 import { useNav } from '../nav/navStore';
 import { useUi } from '../ui/uiStore';
 import { useCart } from './cartStore';
 
-type Blocked = 'sold-out' | 'paused';
+type Blocked = 'sold-out' | 'paused' | 'gone';
 
 export function CartSheet({ session }: { session: TableSession | null }) {
   const open = useUi((s) => s.open.cart);
@@ -70,13 +72,23 @@ export function CartSheet({ session }: { session: TableSession | null }) {
       }),
     [list, menus, vendors, availability, popular]
   );
-  const groups = vendors
-    .map((vendor) => ({ vendor, items: list.filter((i) => i.vendorId === vendor.id) }))
-    .filter((g) => g.items.length > 0);
+  // Grouped by the shop each dish belongs to, not by the shops in today's catalogue: a dish added from a shop that has
+  // since left the list must still show (and be removable), never sit unseen in the total.
+  const groups = useMemo(
+    () =>
+      [...new Set(list.map((i) => i.vendorId))].map((id) => ({
+        id,
+        vendor: vendors.find((v) => v.id === id) ?? null,
+        items: list.filter((i) => i.vendorId === id),
+      })),
+    [list, vendors]
+  );
 
   // The server re-checks all of this; surfacing it here saves a failed payment attempt.
   const blockedReason = (item: CartItem): Blocked | null => {
-    if (vendors.find((v) => v.id === item.vendorId)?.acceptingOrders === false) return 'paused';
+    const shop = vendors.find((v) => v.id === item.vendorId);
+    if (!shop) return 'gone';
+    if (!shop.acceptingOrders) return 'paused';
     if (availability[item.vendorId]?.unavailable[item.itemId]) return 'sold-out';
     return null;
   };
@@ -103,6 +115,13 @@ export function CartSheet({ session }: { session: TableSession | null }) {
     notify(`Removed ${item.name}`, { action: { label: 'Undo', onClick: () => restore([item]) } });
   };
 
+  // Every dish that cannot be ordered right now, taken out in one tap.
+  const removeUnavailable = () => {
+    const gone = list.filter((i) => blockedReason(i) !== null);
+    if (gone.length === 0) return;
+    for (const item of gone) for (let n = 0; n < item.qty; n++) decrement(item.itemId);
+    notify(`Removed ${gone.length} unavailable ${gone.length === 1 ? 'dish' : 'dishes'}`, { action: { label: 'Undo', onClick: () => restore(gone) } });
+  };
   const clearAll = () => {
     const snapshot = list;
     clear();
@@ -111,6 +130,7 @@ export function CartSheet({ session }: { session: TableSession | null }) {
 
   return (
     <Sheet
+      page
       open={open}
       onClose={close}
       title="Your order"
@@ -162,17 +182,22 @@ export function CartSheet({ session }: { session: TableSession | null }) {
             <p className="text-[15px] font-bold text-ink-2">
               {list.reduce((n, i) => n + i.qty, 0)} {list.reduce((n, i) => n + i.qty, 0) === 1 ? 'item' : 'items'}
             </p>
+            {hasBlocked && (
+              <button type="button" onClick={removeUnavailable} className="pressable mr-auto ml-3 inline-flex h-10 items-center rounded-full bg-danger-tint px-3.5 text-[13.5px] font-bold text-danger">
+                Remove unavailable
+              </button>
+            )}
             <button type="button" onClick={clearAll} className="pressable inline-flex h-10 items-center gap-1.5 rounded-full px-3.5 text-[14px] font-bold text-danger ring-1 ring-inset ring-danger/30">
               <Trash2 className="h-4 w-4" strokeWidth={2.2} />
               Clear cart
             </button>
           </div>
           <div className="space-y-5">
-            {groups.map(({ vendor, items: vendorItems }) => (
-              <section key={vendor.id} aria-label={vendor.name}>
-                <div className="mb-3 rounded-[20px] bg-[rgb(var(--plum))] px-4 py-3.5 text-[rgb(var(--plum-ink))]">
-                  <h3 className="text-[17px] font-extrabold">{vendor.name} · Pickup</h3>
-                  <p className="text-[13px] opacity-80">Ready in ~{vendor.defaultPrepMin} min · we'll call your token</p>
+            {groups.map(({ id, vendor, items: vendorItems }) => (
+              <section key={id} aria-label={vendor?.name ?? 'Shop not available'}>
+                <div className={cx('mb-3 rounded-[20px] px-4 py-3.5', vendor ? 'bg-[rgb(var(--plum))] text-[rgb(var(--plum-ink))]' : 'bg-danger-tint text-ink')}>
+                  <h3 className="text-[17px] font-extrabold">{vendor ? `${vendor.name} · Pickup` : 'Shop not available'}</h3>
+                  <p className="text-[13px] opacity-80">{vendor ? `Ready in ~${vendor.defaultPrepMin} min · we'll call your token` : "These dishes are from a shop that isn't taking orders on Qrave. Remove them to continue."}</p>
                 </div>
                 <ul className="divide-y divide-line overflow-hidden rounded-[20px] border border-line bg-surface px-3">
                   {vendorItems.map((item) => (
@@ -189,9 +214,11 @@ export function CartSheet({ session }: { session: TableSession | null }) {
                     />
                   ))}
                 </ul>
-                <button type="button" onClick={() => { close(); go({ name: 'shop', vendorId: vendor.id }); }} className="pressable mt-2 flex h-12 w-full items-center justify-center rounded-[16px] text-[14.5px] font-bold text-accent-ink">
-                  + Add more from {vendor.name}
-                </button>
+                {vendor && (
+                  <button type="button" onClick={() => { close(); go({ name: 'shop', vendorId: vendor.id }); }} className="pressable mt-2 flex h-12 w-full items-center justify-center rounded-[16px] text-[14.5px] font-bold text-accent-ink">
+                    + Add more from {vendor.name}
+                  </button>
+                )}
               </section>
             ))}
           </div>
@@ -203,11 +230,23 @@ export function CartSheet({ session }: { session: TableSession | null }) {
               <ul className="-mx-4 flex snap-x gap-3 overflow-x-auto px-4 pb-2">
                 {suggestions.map(({ item, vendorId, reason }) => (
                   <li key={item.id} className="w-[148px] shrink-0 snap-start overflow-hidden rounded-[18px] border border-line bg-surface">
-                    <div className="relative h-[104px] bg-surface-2">
-                      {item.imageUrl && <img src={thumbUrlOf(item.imageUrl) ?? item.imageUrl} alt="" loading="lazy" className="h-full w-full object-cover" />}
-                      <span className="absolute left-2 top-2 rounded-full bg-white/90 px-2 py-0.5 text-[11px] font-extrabold text-ink backdrop-blur">{reason}</span>
-                    </div>
-                    <p className="line-clamp-2 min-h-[2.6em] px-3 pt-2.5 text-[14px] font-bold leading-tight text-ink">{item.name}</p>
+                    <button
+                      type="button"
+                      aria-label={`${item.name}. Open for details`}
+                      onClick={() => {
+                        const menu = menus[vendorId];
+                        if (!menu) return;
+                        const shop = vendors.find((v) => v.id === vendorId);
+                        openDish({ item, vendorId, blocked: !shop?.acceptingOrders || Boolean(availability[vendorId]?.unavailable[item.id]), ...toneOfItem(menu.categories, item.id) });
+                      }}
+                      className="block w-full text-left"
+                    >
+                      <div className="relative h-[104px] bg-surface-2">
+                        {item.imageUrl && <img src={thumbUrlOf(item.imageUrl) ?? item.imageUrl} alt="" loading="lazy" className="h-full w-full object-cover" />}
+                        <span className="absolute left-2 top-2 rounded-full bg-white/90 px-2 py-0.5 text-[11px] font-extrabold text-ink backdrop-blur">{reason}</span>
+                      </div>
+                      <p className="line-clamp-2 min-h-[2.6em] px-3 pt-2.5 text-[14px] font-bold leading-tight text-ink">{item.name}</p>
+                    </button>
                     <div className="flex items-center justify-between px-3 pb-3 pt-2">
                       <b className="font-display text-[17px] tabular-nums text-ink">{formatPaise(price(item.pricePaise))}</b>
                       <button
@@ -326,7 +365,7 @@ function CartLine({ item, photo, blocked, onAdd, onRemove, onNote }: CartLinePro
         <div className="min-w-0 flex-1">
           <p className={cx('text-[16px] font-extrabold leading-snug [overflow-wrap:anywhere]', blocked ? 'text-ink-3' : 'text-ink')}>{item.name}</p>
           {blocked ? (
-            <p className="mt-0.5 text-sm font-medium text-danger">{blocked === 'paused' ? 'Shop paused. Remove to continue.' : 'Sold out. Remove to continue.'}</p>
+            <p className="mt-0.5 text-sm font-medium text-danger">{blocked === 'paused' ? 'Shop paused. Remove to continue.' : blocked === 'gone' ? "This shop isn't taking orders on Qrave. Remove to continue." : 'Sold out. Remove to continue.'}</p>
           ) : (
             <p className="mt-0.5 text-[13px] tabular-nums text-ink-3">{formatPaise(price(item.pricePaise))} each</p>
           )}

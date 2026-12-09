@@ -81,10 +81,38 @@ export default function DishSheet() {
   const item = target?.item;
   const ready = item?.prepMin ?? vendor?.defaultPrepMin;
   return (
-    <Sheet open={open} onClose={closeDish} title={item ? item.name : ''} description={target ? cleanLabel(target.section) : undefined}>
+    <Sheet
+      page
+      open={open}
+      onClose={closeDish}
+      title={item ? item.name : ''}
+      description={target ? cleanLabel(target.section) : undefined}
+      footer={
+        target && item ? (
+            <div className="flex items-center gap-3 pb-3">
+              <div className="grid h-14 grid-cols-[44px_32px_44px] items-center rounded-[16px] bg-surface text-center text-lg font-extrabold ring-[1.5px] ring-ink">
+                <button type="button" onClick={() => step(-1)} aria-label="One less" className="pressable grid h-14 place-items-center disabled:opacity-40" disabled={qty <= 1}>
+                  <Minus className="h-5 w-5" strokeWidth={2.5} />
+                </button>
+                <span className="overflow-hidden">
+                  <span ref={qtyRef} className="block tabular-nums" aria-live="polite">
+                    {qty}
+                  </span>
+                </span>
+                <button type="button" onClick={() => step(1)} aria-label="One more" className="pressable grid h-14 place-items-center disabled:opacity-40" disabled={qty >= MAX_QTY}>
+                  <Plus className="h-5 w-5" strokeWidth={2.5} />
+                </button>
+              </div>
+              <button type="button" onClick={add} disabled={target.blocked} className="pressable h-14 flex-1 rounded-[16px] bg-accent text-[16px] font-extrabold text-ink shadow-[0_3px_0_rgb(var(--ink))] disabled:opacity-50">
+                {target.blocked ? 'Not taking orders' : `Add to cart · ${formatPaise(total)}`}
+              </button>
+            </div>
+        ) : undefined
+      }
+    >
       {target && item && (
         <div style={toneStyle(target.tone)}>
-          <div className="dish-hero relative -mx-1 grid h-[230px] place-items-center overflow-hidden rounded-[22px]">
+          <div className="dish-hero relative -mx-5 grid h-[300px] place-items-center overflow-hidden rounded-b-[28px] md:mx-0 md:h-[230px] md:rounded-[22px]">
             {item.imageUrl ? <img src={item.imageUrl} alt="" className="h-full w-full object-cover" /> : <Glyph name={target.tone.glyph} className="h-28 w-28 -rotate-6" />}
             {best && <span className="absolute bottom-3 left-3 rounded-[10px] bg-[rgb(var(--plum))] px-3 py-1.5 text-[12.5px] font-extrabold text-[#FFD9B8]">#1 most ordered{vendor ? ` at ${vendor.name}` : ''}</span>}
           </div>
@@ -149,24 +177,6 @@ export default function DishSheet() {
             </>
           )}
 
-          <div className="sticky bottom-0 -mx-1 mt-6 flex items-center gap-3 bg-bg pb-1 pt-3">
-            <div className="grid h-14 grid-cols-[44px_32px_44px] items-center rounded-[16px] bg-surface text-center text-lg font-extrabold ring-[1.5px] ring-ink">
-              <button type="button" onClick={() => step(-1)} aria-label="One less" className="pressable grid h-14 place-items-center disabled:opacity-40" disabled={qty <= 1}>
-                <Minus className="h-5 w-5" strokeWidth={2.5} />
-              </button>
-              <span className="overflow-hidden">
-                <span ref={qtyRef} className="block tabular-nums" aria-live="polite">
-                  {qty}
-                </span>
-              </span>
-              <button type="button" onClick={() => step(1)} aria-label="One more" className="pressable grid h-14 place-items-center disabled:opacity-40" disabled={qty >= MAX_QTY}>
-                <Plus className="h-5 w-5" strokeWidth={2.5} />
-              </button>
-            </div>
-            <button type="button" onClick={add} disabled={target.blocked} className="pressable h-14 flex-1 rounded-[16px] bg-accent text-[16px] font-extrabold text-ink shadow-[0_3px_0_rgb(var(--ink))] disabled:opacity-50">
-              {target.blocked ? 'Not taking orders' : `Add to cart · ${formatPaise(total)}`}
-            </button>
-          </div>
         </div>
       )}
     </Sheet>

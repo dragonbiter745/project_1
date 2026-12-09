@@ -14,6 +14,8 @@ interface SheetProps {
   footer?: ReactNode;
   /** A dark panel (the order tracking screen); off by default. */
   dark?: boolean;
+  /** Fills the whole screen on a phone, like a page (a dish, the cart); still a centred panel on desktop. */
+  page?: boolean;
 }
 
 const EXIT_MS = 280;
@@ -24,7 +26,7 @@ const FOCUSABLE = 'a[href],button:not([disabled]),input:not([disabled]),select:n
 const openSheets: HTMLElement[] = [];
 const DISMISS_VELOCITY = 0.11; // px per ms; a quick flick closes regardless of distance
 
-export function Sheet({ open, onClose, title, description, children, footer, dark = false }: SheetProps) {
+export function Sheet({ open, onClose, title, description, children, footer, dark = false, page = false }: SheetProps) {
   const [mounted, setMounted] = useState(open);
   const [visible, setVisible] = useState(false);
   const panelRef = useRef<HTMLDivElement>(null);
@@ -150,7 +152,9 @@ export function Sheet({ open, onClose, title, description, children, footer, dar
         aria-labelledby={titleId}
         tabIndex={-1}
         data-visible={visible}
-        className={`sheet-panel absolute inset-x-0 bottom-0 mx-auto flex max-h-[90dvh] w-full max-w-md flex-col rounded-t-sheet shadow-sheet outline-none ${dark ? 'bg-[rgb(var(--plum))] text-white' : 'bg-surface'}`}
+        className={`sheet-panel absolute mx-auto flex w-full max-w-md flex-col outline-none ${
+          page ? 'inset-0 h-full md:inset-x-0 md:bottom-0 md:top-auto md:h-auto md:max-h-[90dvh] md:rounded-t-sheet md:shadow-sheet' : 'inset-x-0 bottom-0 max-h-[90dvh] rounded-t-sheet shadow-sheet'
+        } ${dark ? 'bg-[rgb(var(--plum))] text-white' : 'bg-surface'}`}
       >
         <div
           className="shrink-0 cursor-grab touch-none active:cursor-grabbing"
@@ -159,8 +163,8 @@ export function Sheet({ open, onClose, title, description, children, footer, dar
           onPointerUp={endDrag}
           onPointerCancel={endDrag}
         >
-          <div className={`mx-auto mt-2 h-[5px] w-9 rounded-full ${dark ? 'bg-white/25' : 'bg-line-strong'}`} aria-hidden />
-          <div className="flex items-start justify-between gap-3 pb-3 pl-5 pr-2 pt-2">
+          <div className={`mx-auto mt-2 h-[5px] w-9 rounded-full ${page ? 'hidden md:block' : ''} ${dark ? 'bg-white/25' : 'bg-line-strong'}`} aria-hidden />
+          <div className={`flex items-start justify-between gap-3 pb-3 pl-5 pr-2 ${page ? 'pt-[max(10px,env(safe-area-inset-top))] md:pt-2' : 'pt-2'}`}>
             <div className="min-w-0 pt-1.5">
               <h2 id={titleId} className={`font-display text-2xl font-bold leading-tight ${dark ? 'text-white' : 'text-ink'}`}>
                 {title}
