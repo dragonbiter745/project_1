@@ -1,81 +1,318 @@
-import { useEffect, useState, type ReactNode } from 'react';
-import { ChevronRight, CookingPot, PackageX, Store, Wallet } from 'lucide-react';
+import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import { getShopReport } from '@foodcourt/firebase-client/finance';
-import { formatPaise, getIstDateKey, type ShopReport } from '@foodcourt/shared';
-import { Skeleton, cx } from '@foodcourt/ui';
+import { formatPaise, getIstDateKey, thumbUrlOf, type ShopReport, type SubOrder } from '@foodcourt/shared';
+import { Monogram, Skeleton, cx } from '@foodcourt/ui';
 import { useLocal } from '../lib/store';
 
+const PLUM = 'bg-[rgb(var(--plum))] text-[rgb(var(--plum-ink))]';
+
 /**
- * The first screen: is the shop taking orders, how is today going, and is anything waiting for
- * the owner. Plain words, a few big numbers, nothing to configure.
+ * The first screen, laid out like the design canvas (O1 on a desktop, P1 on a phone): is the shop
+ * taking orders, how is today going, what is in the kitchen, and what needs the owner. Everything
+ * except the money totals comes from tickets the app already listens to, so it costs no extra reads.
  */
 export function Home({ vendorId, onOpenMoney, onOpenMenu }: { vendorId: string; onOpenMoney: () => void; onOpenMenu: () => void }) {
   const vendor = useLocal((s) => s.vendors.find((v) => v.id === vendorId) ?? null);
-  const soldOut = useLocal((s) => Object.values(s.availability[vendorId]?.unavailable ?? {}).filter(Boolean).length);
-  const kitchen = useLocal(
-    (s) => {
-      const rows = Object.values(s.subOrders);
-      return {
-        waiting: rows.filter((t) => t.status === 'NEW').length,
-        cooking: rows.filter((t) => t.status === 'ACCEPTED' || t.status === 'PREPARING').length,
-        ready: rows.filter((t) => t.status === 'READY').length,
-      };
-    },
-    (a, b) => a.waiting === b.waiting && a.cooking === b.cooking && a.ready === b.ready
-  );
+  const menu = useLocal((s) => s.menus[vendorId] ?? null);
+  const soldOutIds = useLocal((s) => Object.entries(s.availability[vendorId]?.unavailable ?? {}).filter(([, v]) => v).map(([k]) => k), (a, b) => a.join() === b.join());
+  const tickets = useLocal((s) => s.subOrders);
   const today = useToday(vendorId);
 
+  const live = useMemo(() => Object.values(tickets).filter((t) => t.vendorId === vendorId), [tickets, vendorId]);
+  const kitchen = useMemo(
+    () => ({
+      waiting: live.filter((t) => t.status === 'NEW').length,
+      cooking: live.filter((t) => t.status === 'ACCEPTED' || t.status === 'PREPARING').length,
+      ready: live.filter((t) => t.status === 'READY').length,
+    }),
+    [live]
+  );
+  const dishes = useMemo(() => menu?.categories.flatMap((c) => c.items) ?? [], [menu]);
+  const stats = useMemo(() => dayStats(live, dishes), [live, dishes]);
+  const soldOutNames = useMemo(() => {
+    const names = new Map(dishes.map((i) => [i.id, i.name]));
+    return soldOutIds.map((id) => names.get(id)).filter((n): n is string => Boolean(n));
+  }, [soldOutIds, dishes]);
+
   const open = vendor?.acceptingOrders ?? false;
+  const dateLong = new Intl.DateTimeFormat('en-IN', { weekday: 'long', day: 'numeric', month: 'long', timeZone: 'Asia/Kolkata' }).format(new Date());
+  const dateShort = new Intl.DateTimeFormat('en-IN', { weekday: 'short', day: 'numeric', month: 'short', timeZone: 'Asia/Kolkata' }).format(new Date());
+  const hello = greeting();
+  const hoursText = vendor ? `${vendor.hours.open} – ${vendor.hours.close}` : '';
+
+  const orders = today ? today.orders + today.counterOrders : 0;
+  const soldPaise = today ? today.salesPaise + today.counterSalesPaise : 0;
+  // Whole rupees, like the canvas: the average is a guide, not a bill.
+  const average = orders > 0 ? Math.round(soldPaise / orders / 100) * 100 : 0;
+  const change = today ? pctChange(today.salesPaise, today.previous.salesPaise) : null;
+  const hours = useMemo(() => hourBars(today, vendor?.hours.open, vendor?.hours.close), [today, vendor]);
+  const soldText = today ? formatPaise(soldPaise) : '—';
+
   return (
-    <div className="space-y-5">
-      <section
-        className={cx('flex items-center gap-4 rounded-sheet p-5 ring-1 ring-inset', open ? 'bg-ready-tint ring-ready/20' : 'bg-prep-tint ring-prep/20')}
-        aria-live="polite"
-      >
-        <span className={cx('grid h-12 w-12 shrink-0 place-items-center rounded-full bg-surface', open ? 'text-ready' : 'text-prep')}>
-          <Store className="h-6 w-6" strokeWidth={2} />
+    <div className="space-y-4 md:space-y-5">
+      <header className="hidden items-end justify-between gap-4 md:flex">
+        <div>
+          <p className="text-[13px] font-medium text-ink-3">{dateLong}</p>
+          <h1 className="font-display text-[34px] font-bold leading-[1.1] tracking-tight text-ink">
+            {hello}, {vendor?.name ?? 'there'}
+          </h1>
+        </div>
+        <span className={cx('inline-flex items-center gap-2 rounded-full px-4 py-2.5 text-[14px] font-bold', open ? 'bg-ready-tint text-ready' : 'bg-prep-tint text-prep')} role="status">
+          <span className={cx('h-2 w-2 rounded-full', open ? 'bg-ready' : 'bg-prep')} aria-hidden />
+          {vendor ? (open ? `Taking orders · ${hoursText}` : 'Orders paused') : 'Loading shop…'}
         </span>
+      </header>
+
+      <header className="flex items-center gap-3 md:hidden">
+        {vendor ? <Monogram code={vendor.code} tone="solid" /> : <Skeleton className="h-11 w-11 rounded-full" />}
         <div className="min-w-0">
-          <p className={cx('text-lg font-semibold tracking-tight', open ? 'text-ready' : 'text-prep')}>{vendor ? (open ? 'Taking orders' : 'Orders paused') : 'Loading shop…'}</p>
-          <p className="text-sm text-ink-2">{vendor ? (open ? `Open ${vendor.hours.open} – ${vendor.hours.close}` : 'The kitchen paused new orders. Resume from the order screen.') : ' '}</p>
+          <h1 className="font-display text-[28px] font-bold leading-none tracking-tight text-ink">{hello}</h1>
+          <p className="mt-1 truncate text-[13px] text-ink-3">
+            {vendor?.name} · {dateShort}
+          </p>
+        </div>
+      </header>
+      <section className={cx('flex items-center gap-3 rounded-[20px] p-4 md:hidden', open ? 'bg-ready-tint' : 'bg-prep-tint')} aria-live="polite">
+        <span className={cx('h-2.5 w-2.5 rounded-full', open ? 'bg-ready' : 'bg-prep')} aria-hidden />
+        <div>
+          <p className={cx('text-[17px] font-bold leading-tight', open ? 'text-ready' : 'text-prep')}>{vendor ? (open ? 'Taking orders' : 'Orders paused') : 'Loading shop…'}</p>
+          <p className="text-[13px] text-ink-2">{vendor ? (open ? `Open ${hoursText}` : 'The kitchen paused new orders') : ' '}</p>
         </div>
       </section>
 
-      <section aria-labelledby="today-h">
-        <h2 id="today-h" className="mb-3 text-sm font-semibold uppercase tracking-wide text-ink-3">Today</h2>
-        {today ? (
-          <dl className="grid grid-cols-2 gap-3 sm:grid-cols-3">
-            <Stat label="Sold today" value={formatPaise(today.salesPaise)} wide />
-            <Stat label="Orders" value={today.orders.toLocaleString('en-IN')} />
-            <Stat label="Your share" value={formatPaise(today.payablePaise)} />
-          </dl>
-        ) : (
-          <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
-            <Skeleton className="col-span-2 h-24 rounded-sheet sm:col-span-1" />
-            <Skeleton className="h-24 rounded-sheet" />
-            <Skeleton className="h-24 rounded-sheet" />
+      <section aria-label="Today" className="hidden grid-cols-4 gap-4 md:grid">
+        <div className={cx('rounded-[20px] p-5', PLUM)}>
+          <p className="text-[13px] opacity-75">Sold today</p>
+          <p className="mt-2 font-display text-[34px] font-bold leading-none tabular-nums">{soldText}</p>
+          <Change change={change} className="mt-2" />
+        </div>
+        <Tile label="Orders" value={today ? orders.toLocaleString('en-IN') : '—'} note={today ? `${today.orders} app · ${today.counterOrders} counter` : ' '} />
+        <Tile label="Average order" value={today ? formatPaise(average) : '—'} note={stats.dishesPerOrder ? `${stats.dishesPerOrder} dishes per order` : ' '} />
+        <Tile label="Ready time" value={stats.readyTime ?? '—'} note="accept to ready, median" />
+      </section>
+      <section aria-label="Today" className={cx('rounded-[24px] p-5 md:hidden', PLUM)}>
+        <p className="text-[13px] opacity-75">Sold today</p>
+        <p className="mt-1 font-display text-[40px] font-bold leading-none tabular-nums">{soldText}</p>
+        <Change change={change} className="mt-1.5" />
+        <div className="mt-4 grid grid-cols-3 gap-2">
+          <Mini label="Orders" value={today ? orders.toLocaleString('en-IN') : '—'} />
+          <Mini label="Avg order" value={today ? formatPaise(average) : '—'} />
+          <Mini label="Ready in" value={stats.readyTime ?? '—'} />
+        </div>
+      </section>
+
+      <div className="grid gap-4 md:grid-cols-[1fr_minmax(280px,360px)] md:gap-5">
+        <div className="contents md:block md:space-y-5">
+          <Card title="Orders by hour" aside={hours.peak} className="hidden md:block">
+            {today ? <Bars bars={hours.bars} /> : <Skeleton className="h-52 w-full rounded-card" />}
+          </Card>
+          <div className="order-last md:order-none">
+            <Card title="Best sellers today">
+              {stats.best.length === 0 ? (
+                <p className="py-6 text-center text-sm text-ink-3">Sales will show here once orders come in.</p>
+              ) : (
+                <ol>
+                  {stats.best.map((b, i) => (
+                    <li key={b.id} className="flex items-center gap-3 border-b border-line/70 py-2.5 last:border-b-0">
+                      <span className="w-4 text-[15px] font-bold text-accent-ink">{i + 1}</span>
+                      <Thumb name={b.name} url={b.imageUrl} />
+                      <span className="min-w-0 flex-1 truncate text-[15px] font-semibold text-ink">{b.name}</span>
+                      <span className="text-[15px] font-bold tabular-nums text-ink">
+                        {b.qty}
+                        <span className="hidden md:inline"> sold</span>
+                      </span>
+                    </li>
+                  ))}
+                </ol>
+              )}
+            </Card>
           </div>
-        )}
-      </section>
-
-      <section aria-labelledby="now-h">
-        <h2 id="now-h" className="mb-3 text-sm font-semibold uppercase tracking-wide text-ink-3">In the kitchen now</h2>
-        <div className="grid grid-cols-3 gap-3">
-          <Count label="Waiting" n={kitchen.waiting} tone="text-accent-ink" />
-          <Count label="Cooking" n={kitchen.cooking} tone="text-prep" />
-          <Count label="Ready" n={kitchen.ready} tone="text-ready" />
         </div>
-      </section>
 
-      <section aria-labelledby="todo-h">
-        <h2 id="todo-h" className="mb-3 text-sm font-semibold uppercase tracking-wide text-ink-3">Good to know</h2>
-        <ul className="space-y-2">
-          <Row icon={<Wallet className="h-5 w-5" />} tone="bg-accent-tint text-accent-ink" title="Money" hint={today ? `${formatPaise(today.balanceDuePaise)} still to receive from the court` : 'Sales, past orders, payouts and what you are owed'} onClick={onOpenMoney} />
-          <Row icon={<PackageX className="h-5 w-5" />} tone={soldOut ? 'bg-danger-tint text-danger' : 'bg-surface-2 text-ink-2'} title={soldOut ? `${soldOut} ${soldOut === 1 ? 'dish is' : 'dishes are'} sold out` : 'Everything is in stock'} hint="Mark dishes sold out from the order screen" />
-          <Row icon={<CookingPot className="h-5 w-5" />} tone="bg-surface-2 text-ink-2" title="Menu" hint="Change dishes, prices and photos" onClick={onOpenMenu} />
-        </ul>
-      </section>
+        <div className="space-y-4 md:space-y-5">
+          <Card title="In the kitchen now" sub="Orders are handled in the kitchen app">
+            <div className="grid grid-cols-3 gap-2.5">
+              <Count label="New" n={kitchen.waiting} cls="bg-accent-tint text-accent-ink" />
+              <Count label="Cooking" n={kitchen.cooking} cls="bg-surface-2 text-ink" />
+              <Count label="Ready" n={kitchen.ready} cls="bg-ready-tint text-ready" />
+            </div>
+          </Card>
+
+          <Card title="Needs your attention">
+            <ul className="space-y-2.5">
+              {soldOutNames.length > 0 && (
+                <Alert
+                  tone="bg-danger-tint"
+                  mark="text-danger"
+                  lead={String(soldOutNames.length)}
+                  title="Dishes sold out"
+                  text={soldOutNames.slice(0, 3).join(', ') + (soldOutNames.length > 3 ? ` +${soldOutNames.length - 3}` : '')}
+                  onClick={onOpenMenu}
+                />
+              )}
+              <Alert
+                tone="bg-surface-2"
+                mark="text-ink"
+                lead="₹"
+                title={today ? `${formatPaise(today.balanceDuePaise)} to receive` : 'Money to receive'}
+                text="Still owed by the court. See Money."
+                onClick={onOpenMoney}
+              />
+              {soldOutNames.length === 0 && <li className="px-1 pt-1 text-[13px] text-ink-3">Every dish is in stock.</li>}
+            </ul>
+          </Card>
+        </div>
+      </div>
     </div>
+  );
+}
+
+function greeting(): string {
+  const h = Number(new Intl.DateTimeFormat('en-GB', { hour: '2-digit', hour12: false, timeZone: 'Asia/Kolkata' }).format(new Date()));
+  return h < 12 ? 'Good morning' : h < 17 ? 'Good afternoon' : 'Good evening';
+}
+
+const pctChange = (now: number, before: number): number | null => (before > 0 ? Math.round(((now - before) / before) * 100) : null);
+
+function Change({ change, className }: { change: number | null; className?: string }) {
+  if (change === null) return <p className={cx('text-[12px] opacity-60', className)}>Nothing sold yesterday to compare</p>;
+  const up = change >= 0;
+  return (
+    <p className={cx('text-[12.5px] font-bold', up ? 'text-[#7CF0B0]' : 'text-[#FFB4A8]', className)}>
+      {up ? '▲' : '▼'} {Math.abs(change)}% vs yesterday
+    </p>
+  );
+}
+
+interface DayStats {
+  dishesPerOrder: string | null;
+  readyTime: string | null;
+  best: Array<{ id: string; name: string; qty: number; imageUrl: string | null }>;
+}
+
+const FAILED = new Set(['REJECTED', 'CANCELLED', 'TIMED_OUT']);
+
+function dayStats(tickets: SubOrder[], items: Array<{ id: string; imageUrl?: string | null }>): DayStats {
+  const good = tickets.filter((t) => !FAILED.has(t.status));
+  const dishCount = good.reduce((n, t) => n + t.items.reduce((m, i) => m + i.qty, 0), 0);
+  const waits = good.flatMap((t) => (t.ts.ready && t.ts.accepted ? [t.ts.ready - t.ts.accepted] : [])).sort((a, b) => a - b);
+  const mid = waits.length ? waits[Math.floor(waits.length / 2)]! : null;
+  const sold = new Map<string, { id: string; name: string; qty: number }>();
+  for (const t of good) for (const i of t.items) sold.set(i.id, { id: i.id, name: i.name, qty: (sold.get(i.id)?.qty ?? 0) + i.qty });
+  const photo = new Map(items.map((i) => [i.id, thumbUrlOf(i.imageUrl) ?? i.imageUrl ?? null]));
+  return {
+    dishesPerOrder: good.length ? (dishCount / good.length).toFixed(1) : null,
+    readyTime: mid === null ? null : `${Math.floor(mid / 60_000)}m ${String(Math.round((mid % 60_000) / 1000)).padStart(2, '0')}s`,
+    best: [...sold.values()].sort((a, b) => b.qty - a.qty).slice(0, 5).map((b) => ({ ...b, imageUrl: photo.get(b.id) ?? null })),
+  };
+}
+
+interface Bar {
+  label: string;
+  n: number;
+  peak: boolean;
+}
+
+/** One bar per hour of the shop's day (at least eight, widened to take in any hour that has orders). */
+function hourBars(report: ShopReport | null, open?: string, close?: string): { bars: Bar[]; peak: string } {
+  const byHour = new Map<number, number>();
+  for (const p of report?.series ?? []) {
+    const h = Number(p.key.split('T')[1]);
+    if (Number.isFinite(h) && p.orders > 0) byHour.set(h, p.orders);
+  }
+  const hasOrders = byHour.size > 0;
+  const lo = hasOrders ? Math.min(...byHour.keys()) : Math.max(Number(open?.slice(0, 2) ?? 8), 8);
+  const hi = hasOrders ? Math.max(...byHour.keys()) : Math.min(Number(close?.slice(0, 2) ?? 20), 20);
+  const end = Math.min(23, Math.max(hi, lo + 7));
+  const start = Math.max(0, Math.min(lo, end - 7));
+  const sorted = [...byHour.values()].sort((a, b) => b - a);
+  const cut = sorted[1] ?? sorted[0] ?? 1;
+  const bars = Array.from({ length: end - start + 1 }, (_, i) => {
+    const h = start + i;
+    const n = byHour.get(h) ?? 0;
+    return { label: String(h % 12 || 12), n, peak: n > 0 && n >= cut };
+  });
+  const top = [...byHour.entries()].sort((a, b) => b[1] - a[1])[0];
+  const clock = (h: number) => `${h % 12 || 12} ${h % 24 >= 12 ? 'PM' : 'AM'}`;
+  return { bars, peak: top ? `Busiest ${clock(top[0])}–${clock(top[0] + 1)}` : '' };
+}
+
+function Bars({ bars }: { bars: Bar[] }) {
+  const max = Math.max(1, ...bars.map((b) => b.n));
+  return (
+    <div className="flex h-[210px] items-end gap-2.5" role="img" aria-label={`Orders by hour: ${bars.map((b) => `${b.label}: ${b.n}`).join(', ')}`}>
+      {bars.map((b, i) => (
+        <div key={i} className="flex h-full flex-1 flex-col items-center justify-end gap-2">
+          <div className={cx('w-full rounded-[8px]', b.peak ? 'bg-accent' : 'bg-[#FFC9A3]')} style={{ height: `${(b.n / max) * 88}%`, minHeight: 4 }} title={`${b.n} orders`} />
+          <span className="text-[12px] font-medium text-ink-3">{b.label}</span>
+        </div>
+      ))}
+    </div>
+  );
+}
+
+function Card({ title, aside, sub, className, children }: { title: string; aside?: string; sub?: string; className?: string; children: ReactNode }) {
+  return (
+    <section className={cx('rounded-[20px] bg-surface p-5 shadow-card ring-1 ring-inset ring-line/70 md:p-6', className)}>
+      <div className="mb-3 flex items-baseline justify-between gap-3">
+        <h2 className="text-[17px] font-bold tracking-tight text-ink">{title}</h2>
+        {aside && <span className="text-[12px] text-ink-3">{aside}</span>}
+      </div>
+      {sub && <p className="-mt-2 mb-3 text-[13px] text-ink-3 md:hidden">{sub}</p>}
+      {children}
+    </section>
+  );
+}
+
+function Tile({ label, value, note }: { label: string; value: string; note: string }) {
+  return (
+    <div className="rounded-[20px] bg-surface p-5 ring-1 ring-inset ring-line/70">
+      <p className="text-[13px] text-ink-3">{label}</p>
+      <p className="mt-2 font-display text-[34px] font-bold leading-none tabular-nums text-ink">{value}</p>
+      <p className="mt-2 text-[12px] text-ink-3">{note}</p>
+    </div>
+  );
+}
+
+function Mini({ label, value }: { label: string; value: string }) {
+  return (
+    <div className="rounded-[12px] bg-white/10 px-3 py-2.5">
+      <p className="text-[12px] opacity-75">{label}</p>
+      <p className="mt-0.5 text-[17px] font-bold tabular-nums">{value}</p>
+    </div>
+  );
+}
+
+function Count({ label, n, cls }: { label: string; n: number; cls: string }) {
+  return (
+    <div className={cx('rounded-[14px] py-3 text-center', cls)}>
+      <p className="font-display text-[28px] font-bold leading-none tabular-nums">{n}</p>
+      <p className="mt-1 text-[13px] font-semibold">{label}</p>
+    </div>
+  );
+}
+
+function Alert({ tone, mark, lead, title, text, onClick }: { tone: string; mark: string; lead: string; title: string; text: string; onClick?: () => void }) {
+  return (
+    <li>
+      <button type="button" onClick={onClick} className={cx('pressable flex w-full items-center gap-3 rounded-[14px] px-3.5 py-3 text-left', tone)}>
+        <span className={cx('w-5 text-center text-[20px] font-bold', mark)}>{lead}</span>
+        <span className="min-w-0">
+          <span className="block text-[14px] font-bold text-ink">{title}</span>
+          <span className="block text-[13px] text-ink-2">{text}</span>
+        </span>
+      </button>
+    </li>
+  );
+}
+
+function Thumb({ name, url }: { name: string; url: string | null }) {
+  return url ? (
+    <img src={url} alt="" width={40} height={40} loading="lazy" className="h-10 w-10 shrink-0 rounded-[10px] object-cover" />
+  ) : (
+    <span aria-hidden className="grid h-10 w-10 shrink-0 place-items-center rounded-[10px] bg-accent-tint text-[15px] font-bold text-accent-ink">
+      {name.slice(0, 1)}
+    </span>
   );
 }
 
@@ -113,47 +350,4 @@ function useToday(vendorId: string): ShopReport | null {
     };
   }, [vendorId]);
   return report;
-}
-
-function Stat({ label, value, wide }: { label: string; value: string; wide?: boolean }) {
-  return (
-    <div className={cx('rounded-sheet bg-surface p-4 shadow-card ring-1 ring-inset ring-line/70', wide && 'col-span-2 sm:col-span-1')}>
-      <dt className="text-sm text-ink-3">{label}</dt>
-      <dd className="mt-1 text-2xl font-semibold tabular-nums tracking-tight text-ink">{value}</dd>
-    </div>
-  );
-}
-
-function Count({ label, n, tone }: { label: string; n: number; tone: string }) {
-  return (
-    <div className="rounded-sheet bg-surface p-4 text-center shadow-card ring-1 ring-inset ring-line/70">
-      <p className={cx('text-3xl font-semibold tabular-nums', tone)}>{n}</p>
-      <p className="mt-0.5 text-sm text-ink-3">{label}</p>
-    </div>
-  );
-}
-
-function Row({ icon, tone, title, hint, onClick }: { icon: ReactNode; tone: string; title: string; hint: string; onClick?: () => void }) {
-  const body = (
-    <>
-      <span className={cx('grid h-11 w-11 shrink-0 place-items-center rounded-[13px]', tone)}>{icon}</span>
-      <span className="min-w-0 flex-1 text-left">
-        <span className="block text-base font-semibold text-ink">{title}</span>
-        <span className="block text-sm text-ink-3">{hint}</span>
-      </span>
-      {onClick && <ChevronRight className="h-5 w-5 shrink-0 text-ink-3" />}
-    </>
-  );
-  const box = 'flex w-full items-center gap-4 rounded-card bg-surface p-3 ring-1 ring-inset ring-line/60';
-  return (
-    <li>
-      {onClick ? (
-        <button type="button" onClick={onClick} className={cx(box, 'pressable transition-colors hover:bg-surface-2')}>
-          {body}
-        </button>
-      ) : (
-        <div className={box}>{body}</div>
-      )}
-    </li>
-  );
 }

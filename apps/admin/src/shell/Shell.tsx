@@ -16,7 +16,7 @@ const TABS: Array<{ key: Tab; label: string; icon: LucideIcon }> = [
   { key: 'home', label: 'Home', icon: House },
   { key: 'menu', label: 'Menu', icon: UtensilsCrossed },
   { key: 'finance', label: 'Money', icon: Wallet },
-  { key: 'more', label: 'More', icon: Settings2 },
+  { key: 'more', label: 'Settings', icon: Settings2 },
 ];
 
 const fromHash = (): Tab => {
@@ -58,11 +58,8 @@ export function Shell({ staff, vendorId }: { staff: StaffUser; vendorId: string 
   return (
     <div className="grain ambient min-h-[100dvh]">
       <aside className={cx('fixed inset-y-0 left-0 z-header hidden w-60 flex-col overflow-y-auto border-r border-line/70 p-4 md:flex', glass)}>
-        <img src="/qrave-wordmark.png" alt="Qrave" width="420" height="149" className="h-9 w-auto self-start select-none" draggable={false} />
-        <div className="mt-5 border-t border-line/70 pt-5">
-          <ShopTitle name={vendor?.name} code={vendor?.code} />
-        </div>
-        <nav className="mt-8 space-y-1" aria-label="Shop admin">
+        <ShopTitle name={vendor?.name} code={vendor?.code} />
+        <nav className="mt-6 space-y-1" aria-label="Shop admin">
           {TABS.map((t) => (
             <button
               key={t.key}
@@ -78,9 +75,15 @@ export function Shell({ staff, vendorId }: { staff: StaffUser; vendorId: string 
             </button>
           ))}
         </nav>
+        <div className="mt-auto space-y-4 pt-6">
+          <p className="rounded-card bg-surface-2 p-3.5 text-[13px] leading-snug text-ink-2">
+            <b className="text-ink">Orders are handled in the kitchen app</b>, a separate site with its own login. Set its password in Settings.
+          </p>
+          <PoweredBy className="border-t border-line/70 pt-4" />
+        </div>
       </aside>
 
-      <header className={cx('sticky top-0 z-header border-b border-line/70 md:hidden', glass)}>
+      <header className={cx('sticky top-0 z-header border-b border-line/70 md:hidden', glass, tab === 'home' && 'hidden')}>
         <div className="flex items-center gap-3 px-4 py-3">
           <BrandMark size="sm" className="h-9 w-9" />
           <span aria-hidden className="h-8 w-px shrink-0 bg-line" />
@@ -91,7 +94,10 @@ export function Shell({ staff, vendorId }: { staff: StaffUser; vendorId: string 
       </header>
 
       <main className="px-4 pb-28 pt-5 md:ml-60 md:px-8 md:pb-16 md:pt-8">
-        <div className="mx-auto max-w-[920px]">{page}</div>
+        <div className="mx-auto max-w-[1040px]">
+          {page}
+          {tab === 'home' && <PoweredBy className="mt-8 justify-center md:hidden" />}
+        </div>
       </main>
 
       <nav
@@ -114,6 +120,16 @@ export function Shell({ staff, vendorId }: { staff: StaffUser; vendorId: string 
           ))}
         </ul>
       </nav>
+    </div>
+  );
+}
+
+/** The Qrave mark on every shop-admin screen: "Shop admin by Qrave". */
+function PoweredBy({ className }: { className?: string }) {
+  return (
+    <div className={cx('flex items-center gap-2 text-[12px] font-semibold text-ink-3', className)}>
+      Shop admin by
+      <img src="/qrave-wordmark.png" alt="Qrave" width="420" height="149" className="h-6 w-auto select-none" draggable={false} />
     </div>
   );
 }
