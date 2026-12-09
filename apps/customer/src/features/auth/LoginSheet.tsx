@@ -60,7 +60,7 @@ export function welcomeBack({ firstSignIn, merged, profile }: SignInResult, clos
 }
 
 const TITLES: Record<Mode, string> = {
-  choose: 'Sign in to Qrave',
+  choose: 'Welcome to Qrave',
   signup: 'Create your account',
   login: 'Welcome back',
   reset: 'Reset your password',
@@ -110,24 +110,28 @@ export function LoginSheet({ session }: { session: TableSession | null }) {
       onClose={close}
       title={TITLES[mode]}
       description={description}
-      footer={
-        mode === 'choose' ? (
-          <ChooseFooter
-            consent={consent}
-            required={required}
-            googlePending={googlePending}
-            onGoogle={() => void google()}
-            onEmail={() => setMode('signup')}
-            onLogin={() => setMode('login')}
-            onGuest={close}
-          />
-        ) : undefined
-      }
     >
       {mode === 'choose' ? (
-        <div className="rounded-card bg-bg p-4 ring-1 ring-inset ring-line">
-          <p className="mb-3.5 text-xs font-semibold uppercase tracking-[0.08em] text-ink-3">Why have an account</p>
-          <PerkList />
+        <div className="space-y-3">
+          <ConsentCheck consent={consent} className="pb-1" />
+          <button type="button" disabled={googlePending} onClick={() => void google()} className="pressable flex h-[54px] w-full items-center justify-center gap-3 rounded-[14px] border border-line bg-surface text-[16px] font-extrabold text-ink disabled:opacity-60">
+            <GoogleMark /> {googlePending ? 'Signing in…' : 'Continue with Google'}
+          </button>
+          <button type="button" onClick={() => setMode('signup')} className="pressable h-[54px] w-full rounded-[14px] bg-accent text-[16px] font-extrabold text-ink">
+            Create free account
+          </button>
+          <button type="button" onClick={() => setMode('login')} className="pressable h-[54px] w-full rounded-[14px] border border-line bg-surface text-[16px] font-extrabold text-ink">
+            I already have an account
+          </button>
+          {!required && (
+            <button type="button" onClick={close} className="pressable h-11 w-full text-[14.5px] font-bold text-ink-3">
+              Continue as guest
+            </button>
+          )}
+          <div className="rounded-[20px] border border-line bg-surface p-4">
+            <p className="mb-3 text-[17px] font-extrabold text-ink">With your account</p>
+            <PerkList />
+          </div>
         </div>
       ) : mode === 'reset' ? (
         <ResetForm onBack={() => setMode('login')} />

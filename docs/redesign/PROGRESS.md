@@ -17,7 +17,7 @@ Status key: `[x]` built and checked, `[~]` partly built (see note), `[ ]` not st
 - [~] 008 `Account.dc.html` — 08 Account and order history (390×1080) Built (no check yet): plum profile card with points, Favourites / Coupons / Help tiles, recent order cards (photos, status, Receipt, Reorder), settings rows. Phone number not shown (not stored).
 - [~] 009 `ComingSoon.dc.html` — 09 Coming soon: shops joining later (390×900) Built (no check yet) as a sheet: dashed card with initials, Hungry now (Order), Also coming soon. Left: "Tell me when it opens" (needs a backend list).
 - [ ] 010 `Reload.dc.html` — 14 Reload animation (Qrave tawa) (390×844)
-- [ ] 011 `SignIn.dc.html` — Sign in, create account, forgot password (390×1100)
+- [~] 011 `SignIn.dc.html` — Sign in, create account, forgot password (390×1100) Built (no check yet): Welcome screen (Google, Create free account, I already have an account, perks card). Log in / create / forgot forms keep their existing layout.
 - [ ] 012 `PayFlow.dc.html` — Checkout: details, coupons, payment states (390×1000)
 - [ ] 013 `ReadyAlerts.dc.html` — Token ready, several shops, alerts, report a problem (390×1000)
 - [ ] 014 `OrdersReceipt.dc.html` — Orders list and receipt (390×1150)
