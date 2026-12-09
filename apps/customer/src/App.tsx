@@ -1,3 +1,6 @@
+import { DetailsSheet } from './features/auth/DetailsSheet';
+import { LoginSheet } from './features/auth/LoginSheet';
+import { CouponSheet } from './features/coupons/CouponSheet';
 import { Suspense, lazy, useEffect, useState } from 'react';
 import { warmAuthWhenIdle } from './lib/firebase';
 
@@ -26,11 +29,9 @@ const CategoryScreen = lazy(() => import('./features/category/CategoryScreen'));
 
 // The account hub is its own chunk: it loads the first time a diner opens their account.
 const AccountHub = lazy(() => import('./features/account/AccountHub'));
-// Sheets a diner opens on purpose, each in its own chunk, so the first screen stays under the size budget.
+// Tracking opens on purpose, after paying, so it loads on first open. The login, details and coupon sheets stay in the
+// first load: mounting them already open broke the sign-in and coupon journeys (see e2e I, J and L).
 const TrackingSheet = lazy(() => import('./features/tracking/TrackingSheet').then((m) => ({ default: m.TrackingSheet })));
-const LoginSheet = lazy(() => import('./features/auth/LoginSheet').then((m) => ({ default: m.LoginSheet })));
-const DetailsSheet = lazy(() => import('./features/auth/DetailsSheet').then((m) => ({ default: m.DetailsSheet })));
-const CouponSheet = lazy(() => import('./features/coupons/CouponSheet').then((m) => ({ default: m.CouponSheet })));
 const DishSheet = lazy(() => import('./features/menu/DishSheet'));
 const CartSheet = lazy(() => import('./features/cart/CartSheet').then((m) => ({ default: m.CartSheet })));
 
@@ -109,7 +110,7 @@ function WebApp() {
 function Layers({ session }: { session: TableSession | null }) {
   const cartOpen = useUi((s) => s.open.cart);
   const dishOpen = useDish((s) => s.open);
-  const open = useUi((s) => s.open);
+  const trackingOpen = useUi((s) => s.open.tracking);
   return (
     <>
       <ActiveOrderBar />
@@ -121,18 +122,12 @@ function Layers({ session }: { session: TableSession | null }) {
       <OnFirstOpen open={dishOpen}>
         <DishSheet />
       </OnFirstOpen>
-      <OnFirstOpen open={open.tracking}>
+      <OnFirstOpen open={trackingOpen}>
         <TrackingSheet session={session} />
       </OnFirstOpen>
-      <OnFirstOpen open={open.login}>
-        <LoginSheet session={session} />
-      </OnFirstOpen>
-      <OnFirstOpen open={open.details}>
-        <DetailsSheet session={session} />
-      </OnFirstOpen>
-      <OnFirstOpen open={open.coupons}>
-        <CouponSheet />
-      </OnFirstOpen>
+      <LoginSheet session={session} />
+      <DetailsSheet session={session} />
+      <CouponSheet />
       <LazyAccountHub session={session} />
       <OfflineBanner />
       <ReloadGate />
