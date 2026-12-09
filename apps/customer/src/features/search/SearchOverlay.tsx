@@ -1,11 +1,16 @@
 import { useDeferredValue, useEffect, useMemo, useRef, useState, type RefObject } from 'react';
 import { createPortal } from 'react-dom';
-import { Search, SearchX, X } from 'lucide-react';
-import { Button, lockScroll, unlockScroll, useBackDismiss, VegDot } from '@foodcourt/ui';
+import { ArrowLeft, Search, SearchX, X } from 'lucide-react';
+import { formatPaise, isOpenAt, type MenuItem, type Vendor } from '@foodcourt/shared';
+import { lockScroll, unlockScroll, useBackDismiss } from '@foodcourt/ui';
 import { cx, pluralize } from '../../lib/format';
 import { jsonEqual, useLocal } from '../../lib/store';
 import { toneOfItem } from '../menu/tones';
-import { ItemRow } from '../menu/ItemRow';
+import { useCart } from '../cart/cartStore';
+import { DishPhoto } from '../home/DishPhoto';
+import { openDish } from '../menu/DishSheet';
+import { buzz, flyToCart } from '../menu/flyToCart';
+import { type Tone } from '../menu/tones';
 import { searchMenu } from './searchMenu';
 
 interface SearchOverlayProps {
@@ -25,6 +30,8 @@ export function SearchOverlay({ open, onClose, inputRef, vegOnly, onVegToggle }:
   const [query, setQuery] = useState('');
   const [visible, setVisible] = useState(false);
   const [exiting, setExiting] = useState(false);
+  const [sort, setSort] = useState<'popular' | 'low' | 'high'>('popular');
+  const [openNow, setOpenNow] = useState(false);
   const deferredQuery = useDeferredValue(query);
 
   const vendors = useLocal((s) => s.vendors, jsonEqual);
@@ -64,38 +71,59 @@ export function SearchOverlay({ open, onClose, inputRef, vegOnly, onVegToggle }:
     return () => clearTimeout(t);
   }, [open]);
 
-  const groups = useMemo(
-    () =>
-      vendors
-        .map((vendor) => {
-          const menu = menus[vendor.id];
-          return { vendor, hits: menu ? searchMenu(menu, deferredQuery, vegOnly) : [] };
-        })
-        .filter((g) => g.hits.length > 0),
-    [vendors, menus, deferredQuery, vegOnly]
-  );
+  const rows = useMemo(() => {
+    const out: Array<{ item: MenuItem; vendor: Vendor; tone: Tone; section: string; score: number }> = [];
+    for (const vendor of vendors) {
+      if (openNow && (!vendor.acceptingOrders || !isOpenAt(vendor.hours, new Date()))) continue;
+      const menu = menus[vendor.id];
+      if (!menu) continue;
+      for (const hit of searchMenu(menu, deferredQuery, vegOnly)) out.push({ item: hit.item, vendor, score: hit.score, ...toneOfItem(menu.categories, hit.item.id) });
+    }
+    if (sort === 'low') out.sort((a, b) => a.item.pricePaise - b.item.pricePaise);
+    else if (sort === 'high') out.sort((a, b) => b.item.pricePaise - a.item.pricePaise);
+    else out.sort((a, b) => a.score - b.score);
+    return out;
+  }, [vendors, menus, deferredQuery, vegOnly, openNow, sort]);
 
   if (!open && !exiting) return null;
 
   const trimmed = deferredQuery.trim();
-  const total = groups.reduce((n, g) => n + g.hits.length, 0);
+  const best = rows[0];
+  const rest = rows.slice(1);
+  const bySection = new Map<string, number>();
+  for (const r of rows) bySection.set(r.section, (bySection.get(r.section) ?? 0) + 1);
+  const sectionText = [...bySection.entries()].slice(0, 3).map(([n, c]) => `${n} (${c})`).join(', ').replace(/, ([^,]*)$/, ' and $1');
+  const SORTS = { popular: 'Popular', low: 'Price: low', high: 'Price: high' } as const;
+  const nextSort = () => setSort((v) => (v === 'popular' ? 'low' : v === 'low' ? 'high' : 'popular'));
+  const chip = 'pressable h-10 shrink-0 rounded-full px-4 text-[14px] font-bold ring-1 ring-inset';
+
+  const add = (e: React.MouseEvent<HTMLButtonElement>, item: MenuItem, vendorId: string) => {
+    const first = Object.keys(useCart.getState().items).length === 0;
+    useCart.getState().add(item, vendorId);
+    buzz();
+    flyToCart(e.currentTarget.getBoundingClientRect(), '#FF6B1A', first);
+  };
+  const addButton = (r: (typeof rows)[number]) => {
+    const blocked = !r.vendor.acceptingOrders || Boolean(availability[r.vendor.id]?.unavailable[r.item.id]);
+    return (
+      <button type="button" disabled={blocked} onClick={(e) => add(e, r.item, r.vendor.id)} aria-label={`Add ${r.item.name}`} className="pressable h-11 shrink-0 rounded-[12px] bg-accent-tint px-5 text-[14px] font-extrabold tracking-wide text-accent-ink ring-1 ring-inset ring-accent-line disabled:opacity-50">
+        {blocked ? 'UNAVAILABLE' : 'ADD'}
+      </button>
+    );
+  };
+  const details = (r: (typeof rows)[number]) =>
+    openDish({ item: r.item, vendorId: r.vendor.id, section: r.section, tone: r.tone, blocked: !r.vendor.acceptingOrders || Boolean(availability[r.vendor.id]?.unavailable[r.item.id]) });
 
   return createPortal(
-    <div
-      role="dialog"
-      aria-modal="true"
-      aria-label="Search all shops"
-      data-visible={visible}
-      className="search-overlay fixed inset-0 z-search flex flex-col bg-bg"
-    >
-      <div className="mx-auto w-full max-w-md shrink-0 border-b border-line/70 px-3 pb-3 pt-[max(12px,env(safe-area-inset-top))]">
-        <div className="flex items-center gap-1">
+    <div role="dialog" aria-modal="true" aria-label="Search all shops" data-visible={visible} className="search-overlay fixed inset-0 z-search flex flex-col bg-bg">
+      <div className="mx-auto w-full max-w-md shrink-0 px-4 pb-3 pt-[max(14px,env(safe-area-inset-top))]">
+        <div className="flex items-center gap-3">
+          <button type="button" onClick={onClose} aria-label="Close search" className="pressable grid h-11 w-11 shrink-0 place-items-center rounded-full text-ink">
+            <ArrowLeft className="h-6 w-6" strokeWidth={2.2} />
+          </button>
           <label className="relative min-w-0 flex-1">
             <span className="sr-only">Search dishes in every shop</span>
-            <Search
-              className="pointer-events-none absolute left-3.5 top-1/2 h-[18px] w-[18px] -translate-y-1/2 text-ink-3"
-              strokeWidth={1.75}
-            />
+            <Search className="pointer-events-none absolute left-4 top-1/2 h-5 w-5 -translate-y-1/2 text-ink" strokeWidth={2} />
             <input
               ref={inputRef}
               type="text"
@@ -107,96 +135,93 @@ export function SearchOverlay({ open, onClose, inputRef, vegOnly, onVegToggle }:
               value={query}
               onChange={(e) => setQuery(e.target.value)}
               placeholder="Search dishes in every shop"
-              className="h-11 w-full rounded-full bg-surface-2 pl-10 pr-11 text-md text-ink outline-none transition-[background-color,box-shadow] duration-150 placeholder:text-ink-3 focus:bg-surface focus:ring-2 focus:ring-accent/50"
+              className="h-[52px] w-full rounded-[18px] bg-surface pl-12 pr-12 text-[17px] font-semibold text-ink shadow-[0_3px_0_rgb(var(--ink))] outline-none ring-2 ring-ink placeholder:font-medium placeholder:text-ink-3"
             />
             {query && (
-              <button
-                type="button"
-                onClick={() => {
-                  setQuery('');
-                  inputRef.current?.focus();
-                }}
-                aria-label="Clear search"
-                className="absolute right-0 top-0 grid h-11 w-11 place-items-center text-ink-3"
-              >
-                <X className="h-4 w-4" strokeWidth={2} />
+              <button type="button" onClick={() => { setQuery(''); inputRef.current?.focus(); }} aria-label="Clear search" className="absolute right-2 top-1/2 grid h-8 w-8 -translate-y-1/2 place-items-center rounded-full bg-surface-2 text-ink-2">
+                <X className="h-4 w-4" strokeWidth={2.2} />
               </button>
             )}
           </label>
-          <Button variant="ghost" onClick={onClose}>
-            Cancel
-          </Button>
-        </div>
-        <div className="mt-3 flex items-center gap-2 px-1">
-          <button
-            type="button"
-            aria-pressed={vegOnly}
-            onClick={onVegToggle}
-            className={cx(
-              "pressable relative inline-flex h-9 items-center gap-1.5 rounded-full px-3.5 text-sm font-medium ring-1 ring-inset transition-colors duration-150 after:absolute after:-inset-y-1 after:inset-x-0 after:content-['']",
-              vegOnly ? 'bg-ready-tint text-veg ring-veg/40' : 'bg-surface text-ink-2 ring-line'
-            )}
-          >
-            <VegDot veg size="sm" />
-            Veg only
-          </button>
-          {trimmed && (
-            <span className="text-sm text-ink-3" aria-live="polite">
-              {pluralize(total, 'result')}
-            </span>
-          )}
         </div>
       </div>
+      {trimmed && (
+        <div className="mx-auto w-full max-w-md shrink-0 border-t border-line/70 px-4 py-3">
+          <div className="flex gap-2.5 overflow-x-auto">
+            <span className={cx(chip, 'bg-ink text-white ring-ink')}>All <span className="ml-1 text-white/60">{rows.length}</span></span>
+            <button type="button" onClick={nextSort} className={cx(chip, 'bg-surface text-ink ring-line-strong')}>Sort: {SORTS[sort]} ▾</button>
+            <button type="button" aria-pressed={vegOnly} onClick={onVegToggle} className={cx(chip, vegOnly ? 'bg-ready-tint text-veg ring-veg/40' : 'bg-surface text-ink ring-line-strong')}>Veg</button>
+            <button type="button" aria-pressed={openNow} onClick={() => setOpenNow((v) => !v)} className={cx(chip, openNow ? 'bg-ink text-white ring-ink' : 'bg-surface text-ink ring-line-strong')}>Open now</button>
+          </div>
+        </div>
+      )}
 
-      <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain">
+      <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain border-t border-line/70">
         <div className="mx-auto max-w-md px-4 pb-40">
           {!trimmed ? (
             <div className="pt-6">
               <p className="text-sm font-medium text-ink-3">Try</p>
               <div className="mt-3 flex flex-wrap gap-2">
                 {SUGGESTIONS.map((term) => (
-                  <button
-                    key={term}
-                    type="button"
-                    onClick={() => setQuery(term)}
-                    className="pressable h-11 rounded-full bg-surface px-4 text-sm font-medium text-ink ring-1 ring-inset ring-line"
-                  >
+                  <button key={term} type="button" onClick={() => setQuery(term)} className="pressable h-11 rounded-full bg-surface px-4 text-sm font-medium text-ink ring-1 ring-inset ring-line">
                     {term}
                   </button>
                 ))}
               </div>
             </div>
-          ) : groups.length === 0 ? (
+          ) : !best ? (
             <div className="px-4 py-16 text-center">
               <span className="mx-auto grid h-12 w-12 place-items-center rounded-full bg-surface-2 text-ink-3">
                 <SearchX className="h-5 w-5" strokeWidth={1.75} />
               </span>
               <p className="mt-4 text-base font-semibold text-ink">Nothing matches “{trimmed}”</p>
-              <p className="mt-1 text-sm text-ink-3">
-                {vegOnly ? 'Veg only is on. Turn it off to see every dish.' : 'Check the spelling or try a shorter word.'}
-              </p>
+              <p className="mt-1 text-sm text-ink-3">{vegOnly ? 'Veg only is on. Turn it off to see every dish.' : 'Check the spelling or try a shorter word.'}</p>
             </div>
           ) : (
-            groups.map(({ vendor, hits }) => (
-              <section key={vendor.id} aria-label={vendor.name}>
-                <div className="flex items-baseline justify-between px-1 pb-2.5 pt-6">
-                  <h2 className="text-lg font-semibold tracking-tight text-ink">{vendor.name}</h2>
-                  <span className="text-sm tabular-nums text-ink-3">{hits.length}</span>
+            <>
+              <section aria-label="Best match" className="mt-4 overflow-hidden rounded-[20px] border border-line bg-surface">
+                <div className="flex gap-4 p-4">
+                  <button type="button" onClick={() => details(best)} aria-label={`${best.item.name}. Open for details`} className="shrink-0">
+                    <DishPhoto url={best.item.imageUrl} tone={best.tone} className="h-[96px] w-[96px] rounded-[16px]" />
+                  </button>
+                  <div className="min-w-0">
+                    <p className="text-[11.5px] font-extrabold uppercase tracking-wider text-ready">Best match</p>
+                    <h2 className="text-[22px] font-extrabold leading-tight tracking-tight text-ink">{best.item.name}</h2>
+                    {best.item.desc && <p className="mt-1 line-clamp-2 text-[13.5px] text-ink-3">{best.item.desc}</p>}
+                  </div>
                 </div>
-                <ul className="grid gap-2.5">
-                  {hits.map(({ item }) => (
-                    <ItemRow
-                      key={item.id}
-                      item={item}
-                      vendorId={vendor.id}
-                      soldOut={Boolean(availability[vendor.id]?.unavailable[item.id])}
-                      paused={!vendor.acceptingOrders}
-                      {...toneOfItem(menus[vendor.id]?.categories, item.id)}
-                    />
-                  ))}
-                </ul>
+                <div className="flex items-center justify-between gap-3 border-t border-line px-4 py-3">
+                  <span className="text-[13px] text-ink-3">{best.section} · ready in ~{best.item.prepMin ?? best.vendor.defaultPrepMin ?? 10} min</span>
+                  <span className="flex items-center gap-3">
+                    <b className="font-display text-[19px] tabular-nums text-ink">{formatPaise(best.item.pricePaise)}</b>
+                    {addButton(best)}
+                  </span>
+                </div>
               </section>
-            ))
+
+              {rest.length > 0 && (
+                <>
+                  <h3 className="mb-3 mt-6 text-[17px] font-extrabold tracking-tight text-ink" aria-live="polite">
+                    {pluralize(rows.length, 'result')}{sectionText ? ` · ${sectionText}` : ''}
+                  </h3>
+                  <ul className="grid gap-2.5">
+                    {rest.map((r) => (
+                      <li key={`${r.vendor.id}-${r.item.id}`} className="flex items-center gap-3 rounded-[16px] border border-line bg-surface p-2.5">
+                        <button type="button" onClick={() => details(r)} aria-label={`${r.item.name}. Open for details`} className="shrink-0">
+                          <DishPhoto url={r.item.imageUrl} tone={r.tone} className="h-16 w-16 rounded-[12px]" />
+                        </button>
+                        <div className="min-w-0 flex-1">
+                          <p className="truncate text-[12px] font-bold text-accent-ink">{r.section}</p>
+                          <p className="text-[15px] font-extrabold leading-snug text-ink">{r.item.name}</p>
+                          <p className="font-display text-[15px] font-extrabold tabular-nums text-ink">{formatPaise(r.item.pricePaise)}</p>
+                        </div>
+                        {addButton(r)}
+                      </li>
+                    ))}
+                  </ul>
+                </>
+              )}
+            </>
           )}
         </div>
       </div>
