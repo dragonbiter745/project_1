@@ -18,7 +18,7 @@ Status key: `[x]` built and checked, `[~]` partly built (see note), `[ ]` not st
 - [~] 009 `ComingSoon.dc.html` — 09 Coming soon: shops joining later (390×900) Built (no check yet) as a sheet: dashed card with initials, Hungry now (Order), Also coming soon. Left: "Tell me when it opens" (needs a backend list).
 - [ ] 010 `Reload.dc.html` — 14 Reload animation (Qrave tawa) (390×844)
 - [~] 011 `SignIn.dc.html` — Sign in, create account, forgot password (390×1100) Built (no check yet): Welcome screen (Google, Create free account, I already have an account, perks card). Log in / create / forgot forms keep their existing layout.
-- [ ] 012 `PayFlow.dc.html` — Checkout: details, coupons, payment states (390×1000)
+- [~] 012 `PayFlow.dc.html` — Checkout: details, coupons, payment states (390×1000) Built (no check yet): details sheet and sign-in fields restyled (white 52px fields, orange primary). Left: coupons / confirming / failed / counter-mode / paused states keep their current layout.
 - [~] 013 `ReadyAlerts.dc.html` — Token ready, several shops, alerts, report a problem (390×1000) Built (no check yet): full-screen green READY TO COLLECT token with Done. Left: part-refunded card, phone alerts and order-bar variants keep their current look.
 - [~] 014 `OrdersReceipt.dc.html` — Orders list and receipt (390×1150) Built (no check yet): order cards (photos, status, Receipt, Reorder), Orders and Spent tiles, filters. Left: Visits tile and "Your usual" strip, receipt layout unchanged.
 - [ ] 015 `AccountSettings.dc.html` — Profile, notifications, privacy, help (390×1050)

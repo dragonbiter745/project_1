@@ -11,7 +11,7 @@ import { Button, Sheet } from '@foodcourt/ui';
 import { LegalLink } from '../ui/LegalLinks';
 
 const fieldClass =
-  'h-12 w-full rounded-field bg-surface-2 px-3.5 text-md text-ink outline-none transition-[background-color,box-shadow] duration-150 placeholder:text-ink-3 focus:bg-surface focus:ring-2 focus:ring-accent/50';
+  'h-[52px] w-full rounded-[14px] bg-surface px-4 text-md text-ink outline-none ring-1 ring-inset ring-line-strong transition-shadow duration-150 placeholder:text-ink-3 focus:ring-2 focus:ring-accent';
 
 /**
  * The name called out at the counter and the mobile number for your payment receipt.
@@ -77,9 +77,9 @@ export function DetailsSheet({ session }: { session: TableSession | null }) {
       description={welcome ? 'Check your name and add your mobile number.' : 'For your payment receipt and the counter call-out.'}
       footer={
         <div className="space-y-1">
-          <Button type="submit" form={ids.form} size="lg" block loading={pending}>
-            {welcome ? 'Done' : 'Save and continue'}
-          </Button>
+          <button type="submit" form={ids.form} disabled={pending} className="pressable h-[54px] w-full rounded-[14px] bg-accent text-[16px] font-extrabold text-ink disabled:opacity-60">
+            {pending ? 'Saving…' : welcome ? 'Done' : 'Save and continue'}
+          </button>
           <Button variant="ghost" block onClick={close}>
             {welcome ? 'Later' : 'Cancel'}
           </Button>
@@ -89,7 +89,7 @@ export function DetailsSheet({ session }: { session: TableSession | null }) {
       <form id={ids.form} onSubmit={(e) => void submit(e)} noValidate className="space-y-5">
         <div className="space-y-2">
           <label htmlFor={ids.name} className="block text-sm font-medium text-ink">
-            Your name {!member && <span className="font-normal text-ink-3">(optional)</span>}
+            Name on your food token {!member && <span className="font-normal text-ink-3">(optional)</span>}
           </label>
           <input
             id={ids.name}
@@ -116,8 +116,8 @@ export function DetailsSheet({ session }: { session: TableSession | null }) {
           </label>
           <div
             className={cx(
-              'flex h-12 items-center rounded-field bg-surface-2 transition-[background-color,box-shadow] duration-150 focus-within:bg-surface focus-within:ring-2',
-              error ? 'ring-2 ring-danger/60 focus-within:ring-danger/60' : 'focus-within:ring-accent/50'
+              'flex h-[52px] items-center rounded-[14px] bg-surface ring-1 ring-inset ring-line-strong transition-shadow duration-150 focus-within:ring-2',
+              error ? 'ring-2 ring-danger/60 focus-within:ring-danger/60' : 'focus-within:ring-accent'
             )}
           >
             <span className="pl-3.5 pr-2 text-md font-medium text-ink-3" aria-hidden>
