@@ -51,14 +51,14 @@ Status key: `[x]` built and checked, `[~]` partly built (see note), `[ ]` not st
 - [~] 039 `OwnerMenuEdit.dc.html` — Sections, meal tabs, dish editor (1280×1000). Built and checked in a browser (order sections, edit section, edit dish, remove confirm); notes `screens/039-OwnerMenuEdit.md`. Also fixed add dish / add section / reorder sections (were failing); journey P covers it. Left: inline side panel on desktop.
 - [~] 040 `OwnerMoney.dc.html` — O3 Money: day, week, month, compare (1280×2500). Built and checked in a browser (all controls); notes `screens/040-OwnerMoney.md`. Left: counter order count per day, average-order tab, busiest-time row.
 - [ ] 041 `OwnerSpecial.dc.html` — Today's special (1280×900)
-- [ ] 042 `OwnerSettings.dc.html` — O5 Settings: shop details and kitchen app login (1280×920)
+- [~] 042 `OwnerSettings.dc.html` — O5 Settings: shop details and kitchen app login (1280×920). Built and checked in a browser; notes `screens/042-OwnerSettings.md`. Left: prefilled kitchen email.
 - [ ] 043 `PhoneOwnerLogin.dc.html` — Sign-in (phone) (390×844)
 - [~] 044 `PhoneOwnerHome.dc.html` — P1 Home on a phone (390×1360). Same component as 037; diff `diffs/044-PhoneOwnerHome.png`. Same three items left.
 - [~] 045 `PhoneOwnerMenu.dc.html` — P2 Menu on a phone (390×1420). Same component; diff `diffs/045-PhoneOwnerMenu.png`. Same items left.
 - [~] 046 `PhoneOwnerMenuEdit.dc.html` — Sections and dish editor (phone) (390×1100). Same code as 039, checked at 390 wide.
 - [~] 047 `PhoneOwnerMoney.dc.html` — P3 Money on a phone (day, week, month, compare) (390×2060). Same component, checked at 390 wide.
 - [ ] 048 `AdminSpecial.dc.html` — O4 Today's special on a phone (390×1100)
-- [ ] 049 `PhoneOwnerSettings.dc.html` — P4 Settings on a phone (390×1260)
+- [~] 049 `PhoneOwnerSettings.dc.html` — P4 Settings on a phone (390×1260). Same component as 042, checked at 390 wide.
 
 ### Kitchen app — apps/vendor
 
