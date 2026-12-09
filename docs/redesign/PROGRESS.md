@@ -64,7 +64,7 @@ Status key: `[x]` built and checked, `[~]` partly built (see note), `[ ]` not st
 
 - [ ] 050 `KitchenPick.dc.html` — Pick or switch kitchen (1366×900)
 - [ ] 051 `KitchenStart.dc.html` — K1 Sign in and start service (1366×900)
-- [ ] 052 `KitchenBoard.dc.html` — K2 Live order board (new-order alarm) (1366×900)
+- [~] 052 `KitchenBoard.dc.html` — K2 Live order board (new-order alarm) (1366×900) Built (no check yet): canvas ticket cards (peach new, timers, "Accept · start cooking", "Ready · call A-39"), green Ready column with big tokens, "To make now" side panel, "+ New order" and "N out" buttons. Phone swipe tickets not restyled yet.
 - [ ] 053 `KitchenCounter.dc.html` — K4 New order from the kitchen, and stock (1366×900)
 - [ ] 054 `KitchenReject.dc.html` — K3 Reject and refund (1366×900)
 - [ ] 055 `KitchenToday.dc.html` — K5 Today: orders, wait time, pause (no money) (1366×900)

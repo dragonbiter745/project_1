@@ -71,9 +71,9 @@ export function TopBar(props: TopBarProps) {
           </IconButton>
           {!phone && (
           <>
-          <Button variant="accent" onClick={props.onOpenCounterOrder} icon={<PlusCircle className="h-4 w-4" strokeWidth={2} />}>
-            Counter Order
-          </Button>
+          <button type="button" onClick={props.onOpenCounterOrder} className="pressable inline-flex h-12 items-center gap-1.5 rounded-[14px] bg-accent px-5 text-[15px] font-extrabold text-ink">
+            <PlusCircle className="h-4 w-4" strokeWidth={2.4} /> New order
+          </button>
           <div className="flex items-center gap-1 rounded-full bg-surface-2 p-1">
             <Button variant="ghost" onClick={props.onOpenToday} icon={<BarChart3 className="h-4 w-4" strokeWidth={2} />} className="hover:bg-surface">
               Today
@@ -81,8 +81,8 @@ export function TopBar(props: TopBarProps) {
             <Button variant="ghost" onClick={props.onOpenStock} icon={<PackageX className="h-4 w-4" strokeWidth={2} />} className="hover:bg-surface">
               Stock
               {soldOutCount > 0 && (
-                <span className="ml-0.5 grid h-6 min-w-6 place-items-center rounded-full bg-danger px-1.5 font-mono text-xs text-on-accent">
-                  {soldOutCount}
+                <span className="ml-0.5 inline-flex h-6 items-center rounded-full bg-[#B3261E] px-2 text-[12px] font-bold text-white">
+                  {soldOutCount} out
                 </span>
               )}
             </Button>

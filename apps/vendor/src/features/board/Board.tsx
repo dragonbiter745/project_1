@@ -196,7 +196,7 @@ export function Board({ vendorId, alarmOn, phone, onMore, onPrint, moreAlert }: 
     {
       key: 'new',
       title: 'New',
-      hint: 'Accept or reject',
+      hint: 'Accept within 3 min',
       swipeHint: 'Swipe right to accept, left to reject',
       Icon: Inbox,
       band: 'bg-accent-tint text-accent-ink ring-accent-line',
@@ -305,34 +305,32 @@ export function Board({ vendorId, alarmOn, phone, onMore, onPrint, moreAlert }: 
             ))}
           </div>
 
-          <main className="grid min-h-0 flex-1 gap-4 p-4 lg:grid-cols-3 lg:p-5">
+          <main className="grid min-h-0 flex-1 gap-4 p-4 lg:grid-cols-[repeat(3,minmax(0,1fr))_250px] lg:p-5">
             {spec.map((col) => (
               <section
                 key={col.key}
                 aria-label={`${col.title} orders`}
                 className={cx(
-                  'min-h-0 flex-col overflow-hidden rounded-sheet ring-1 ring-inset ring-line/60',
-                  col.body,
+                  'min-h-0 flex-col overflow-hidden rounded-[24px] ring-1 ring-inset ring-line/60',
+                  col.key === 'ready' ? 'bg-[#E3F6EA]' : 'bg-surface',
                   tab === col.key ? 'flex' : 'hidden lg:flex'
                 )}
               >
-                <header className="flex items-center justify-between gap-3 px-4 pb-3 pt-4">
-                  <div className="flex min-w-0 items-center gap-3">
-                    <span className={cx('grid h-10 w-10 shrink-0 place-items-center rounded-[12px] ring-1 ring-inset', col.band)}>
-                      <col.Icon className="h-[18px] w-[18px]" strokeWidth={2} />
-                    </span>
-                    <div className="min-w-0">
-                      <h2 className="text-lg font-semibold leading-tight tracking-tight text-ink">{col.title}</h2>
-                      <p className="truncate text-xs text-ink-3">{col.hint}</p>
-                    </div>
+                <header className="flex items-start justify-between gap-3 px-4 pb-3 pt-4">
+                  <div className="min-w-0">
+                    <h2 className={cx('font-display text-[26px] font-extrabold leading-tight tracking-tight', col.key === 'new' ? 'text-accent-ink' : col.key === 'ready' ? 'text-ready' : 'text-ink')}>{col.title}</h2>
+                    <p className="truncate text-[13px] text-ink-3">{col.hint}</p>
                   </div>
-                  <Count n={col.list.length} tone={col.tone} />
+                  <span key={col.list.length} className={cx('tick grid h-10 min-w-10 place-items-center rounded-[12px] px-2.5 font-mono text-[18px] font-extrabold tabular-nums', col.key === 'new' && col.list.length > 0 ? 'bg-accent text-ink' : col.key === 'ready' ? 'text-ready' : 'bg-[#EDE3D8] text-ink-2')}>
+                    {col.list.length}
+                  </span>
                 </header>
                 <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-3 pb-3">
                   {renderTickets(col.list, <Empty Icon={col.Icon} text={col.emptyText} hint="New tickets appear here instantly." />)}
                 </div>
               </section>
             ))}
+            <MakeNow tickets={[...columns.new, ...columns.cooking]} ready={columns.ready} />
           </main>
         </>
       )}
@@ -370,6 +368,36 @@ export function Board({ vendorId, alarmOn, phone, onMore, onPrint, moreAlert }: 
         }}
       />
     </>
+  );
+}
+
+/** "To make now": every dish on the new and cooking tickets, added up, and the wait on what is at the counter. */
+function MakeNow({ tickets, ready }: { tickets: SubOrder[]; ready: SubOrder[] }) {
+  const totals = new Map<string, number>();
+  for (const t of tickets) for (const i of t.items) totals.set(i.name, (totals.get(i.name) ?? 0) + i.qty);
+  const list = [...totals.entries()].sort((a, b) => b[1] - a[1]);
+  const waits = ready.flatMap((t) => (t.ts.ready && t.ts.accepted ? [t.ts.ready - t.ts.accepted] : []));
+  const avg = waits.length ? waits.reduce((a, b) => a + b, 0) / waits.length : null;
+  return (
+    <aside aria-label="To make now" className="hidden min-h-0 flex-col rounded-[24px] bg-surface p-4 ring-1 ring-inset ring-line/60 lg:flex">
+      <p className="text-[12px] font-extrabold uppercase tracking-wider text-ink-2">To make now</p>
+      <p className="text-[12.5px] text-ink-3">All new and cooking tickets, added up</p>
+      <ul className="mt-3 min-h-0 flex-1 space-y-3 overflow-y-auto">
+        {list.map(([name, n]) => (
+          <li key={name} className="flex items-center justify-between gap-3 text-[16px] font-bold text-ink">
+            <span className="min-w-0 truncate">{name}</span>
+            <span className="font-display text-[22px] font-extrabold tabular-nums text-accent-ink">{n}</span>
+          </li>
+        ))}
+        {list.length === 0 && <li className="text-sm text-ink-3">Nothing to make right now.</li>}
+      </ul>
+      <div className="mt-3 border-t border-line pt-3">
+        <p className="text-[13px] font-bold text-ink">Avg ready time</p>
+        <p className="font-mono text-[26px] font-extrabold text-ink">
+          {avg === null ? '—' : `${Math.floor(avg / 60_000)}m ${String(Math.round((avg % 60_000) / 1000)).padStart(2, '0')}s`} <span className="font-sans text-[12px] font-normal text-ink-3">on the counter now</span>
+        </p>
+      </div>
+    </aside>
   );
 }
 
