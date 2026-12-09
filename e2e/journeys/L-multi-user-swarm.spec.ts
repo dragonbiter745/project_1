@@ -1,6 +1,6 @@
 import { test, expect } from '@playwright/test';
 import { URLS } from '../helpers/constants';
-import { addDish, openMenu } from '../helpers/diner';
+import { addDish, openMenu, pickShop } from '../helpers/diner';
 import { sendPaymentSuccessWebhook } from '../helpers/webhook';
 import { razorpayMock } from '../helpers/razorpayMock';
 
@@ -42,11 +42,11 @@ test.describe('Journey L: Multi-User Browser Swarm (20 Concurrent Diners)', () =
           await openMenu(page);
 
           // Add Donne Biriyani (₹149) from Roll Me
-          await page.locator('[role="tab"]:has-text("Roll Me")').click();
+          await pickShop(page, 'Roll Me');
           await addDish(page, 'Chickpet Donne Biriyani');
 
           // Open cart & Apply PERCENT10 coupon
-          await page.getByRole('button', { name: /View order/i }).click();
+          await page.getByRole('button', { name: /View cart/i }).click();
           const cartSheet = page.getByRole('dialog', { name: 'Your order' });
           await expect(cartSheet).toBeVisible({ timeout: 10000 });
 

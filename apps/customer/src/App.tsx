@@ -8,7 +8,10 @@ import { CartSheet } from './features/cart/CartSheet';
 import { useCheckoutRecovery } from './features/checkout/useCheckout';
 import { CouponSheet } from './features/coupons/CouponSheet';
 import { DishSheet } from './features/menu/DishSheet';
-import { MenuScreen } from './features/menu/MenuScreen';
+import { HomeScreen } from './features/home/HomeScreen';
+import { BottomNav } from './features/nav/BottomNav';
+import { useNav } from './features/nav/navStore';
+import { SearchHost } from './features/search/SearchHost';
 import { useAuth } from './lib/authStore';
 import { startPush } from './features/notifications/push';
 import { usePickupSession } from './features/session/usePickupSession';
@@ -19,6 +22,9 @@ import { TrackingSheet } from './features/tracking/TrackingSheet';
 import { AppToaster } from './features/ui/AppToaster';
 import { OfflineBanner } from './features/ui/OfflineBanner';
 import { useUi } from './features/ui/uiStore';
+
+// A shop's full menu is its own chunk: Home is what loads first.
+const MenuScreen = lazy(() => import('./features/menu/MenuScreen'));
 
 // The account hub is its own chunk: it loads the first time a diner opens their account.
 const AccountHub = lazy(() => import('./features/account/AccountHub'));
@@ -65,9 +71,17 @@ export default function App() {
 /** The website: straight to the menu, with every shop one tab away; ordering needs an account. */
 function WebApp() {
   const session = usePickupSession();
+  const page = useNav((s) => s.page);
   return (
     <div className="mx-auto min-h-[100dvh] max-w-6xl">
-      <MenuScreen session={session} web />
+      {page.name === 'home' ? (
+        <HomeScreen />
+      ) : (
+        <Suspense fallback={null}>
+          <MenuScreen key={`${page.vendorId ?? ''}|${page.section ?? ''}|${page.underPaise ?? ''}`} session={session} web target={page} />
+        </Suspense>
+      )}
+      <BottomNav />
       <Layers session={session} />
     </div>
   );
@@ -78,6 +92,7 @@ function Layers({ session }: { session: TableSession | null }) {
   return (
     <>
       <ActiveOrderBar />
+      <SearchHost />
       <CartBar />
       <CartSheet session={session} />
       <DishSheet />

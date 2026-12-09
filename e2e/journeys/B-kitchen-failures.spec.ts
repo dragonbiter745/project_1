@@ -1,6 +1,6 @@
 import { test, expect } from '@playwright/test';
 import { URLS, SEED_DATA } from '../helpers/constants';
-import { addDish, openMenu } from '../helpers/diner';
+import { addDish, openMenu, pickShop } from '../helpers/diner';
 import { sendPaymentSuccessWebhook } from '../helpers/webhook';
 import { queryFirestore } from '../helpers/firestore';
 import { razorpayMock } from '../helpers/razorpayMock';
@@ -24,10 +24,10 @@ test.describe('Journey B: Kitchen Actions & Failure Handling', () => {
     });
 
     await openMenu(page);
-    await page.locator('[role="tab"]:has-text("Roll Me")').click();
+    await pickShop(page, 'Roll Me');
     await addDish(page, 'Chickpet Donne Biriyani');
 
-    await page.getByRole('button', { name: /View order/i }).click();
+    await page.getByRole('button', { name: /View cart/i }).click();
     const cartSheet = page.getByRole('dialog', { name: 'Your order' });
     await cartSheet.getByRole('button', { name: /^Pay /i }).click();
 

@@ -1,6 +1,6 @@
 import { test, expect } from '@playwright/test';
 import { URLS } from '../helpers/constants';
-import { addDish, openMenu } from '../helpers/diner';
+import { addDish, openMenu, pickShop } from '../helpers/diner';
 import { razorpayMock } from '../helpers/razorpayMock';
 
 test.describe('Journey M: login is optional, no age gate', () => {
@@ -23,9 +23,9 @@ test.describe('Journey M: login is optional, no age gate', () => {
     // Straight to the ordering site: no /t/<token>, so this is the website (pickup) mode.
     await page.goto(`${URLS.customer}/`, { waitUntil: 'networkidle' });
 
-    await page.locator('[role="tab"]:has-text("Roll Me")').first().click();
+    await pickShop(page, 'Roll Me');
     await addDish(page, 'Chickpet Donne Biriyani');
-    await page.getByRole('button', { name: /View order/i }).click();
+    await page.getByRole('button', { name: /View cart/i }).click();
 
     const cart = page.getByRole('dialog', { name: 'Your order' });
     await expect(cart).toBeVisible();

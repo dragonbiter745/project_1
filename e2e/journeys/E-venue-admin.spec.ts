@@ -1,6 +1,6 @@
 import { test, expect } from '@playwright/test';
 import { URLS, SEED_DATA } from '../helpers/constants';
-import { addDish, openMenu } from '../helpers/diner';
+import { addDish, openMenu, pickShop } from '../helpers/diner';
 import { sendPaymentSuccessWebhook } from '../helpers/webhook';
 import { razorpayMock } from '../helpers/razorpayMock';
 
@@ -73,10 +73,10 @@ test.describe('Journey E: Venue Admin Console (Master)', () => {
     await openMenu(dinerPage);
 
     // 1. Place an order for Donne Biriyani (₹149) as diner
-    await dinerPage.locator('[role="tab"]:has-text("Roll Me")').click();
+    await pickShop(dinerPage, 'Roll Me');
     await addDish(dinerPage, 'Chickpet Donne Biriyani');
 
-    await dinerPage.getByRole('button', { name: /View order/i }).click();
+    await dinerPage.getByRole('button', { name: /View cart/i }).click();
     const cartSheet = dinerPage.getByRole('dialog', { name: 'Your order' });
     await expect(cartSheet).toBeVisible();
 

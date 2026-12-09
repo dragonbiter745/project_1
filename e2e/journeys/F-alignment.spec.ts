@@ -1,7 +1,7 @@
 import { test, expect } from '@playwright/test';
 import { computeOrderTotals } from '@foodcourt/shared';
 import { URLS } from '../helpers/constants';
-import { addDish, openMenu } from '../helpers/diner';
+import { addDish, openMenu, pickShop } from '../helpers/diner';
 import { razorpayMock } from '../helpers/razorpayMock';
 
 test.describe('Journey F: Frontend & Backend Price & Money Alignment', () => {
@@ -43,19 +43,15 @@ test.describe('Journey F: Frontend & Backend Price & Money Alignment', () => {
     await openMenu(page);
 
     // Add Biriyani × 2
-    const rollMeTab = page.locator('[role="tab"]:has-text("Roll Me")');
-    await rollMeTab.waitFor({ state: 'visible' });
-    await rollMeTab.click();
+    await pickShop(page, 'Roll Me');
     await addDish(page, 'Chickpet Donne Biriyani');
 
     // Add Idly Vada × 1
-    const svTab = page.locator('[role="tab"]:has-text("Siddi Vinayaka")');
-    await svTab.waitFor({ state: 'visible' });
-    await svTab.click();
+    await pickShop(page, 'Siddi Vinayaka');
     await addDish(page, 'Idly Vada');
 
     // Open Cart and increment Biriyani to 2
-    await page.getByRole('button', { name: /View order/i }).click();
+    await page.getByRole('button', { name: /View cart/i }).click();
     const cartSheet = page.getByRole('dialog', { name: 'Your order' });
     await cartSheet.getByRole('button', { name: 'Add one more Chickpet Donne Biriyani' }).click();
     await page.waitForTimeout(500);

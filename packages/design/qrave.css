@@ -41,6 +41,17 @@
   --danger: 161 34 27;
   --danger-tint: 251 235 235;
 
+  /* Home screen: the dark plum band, the rust of ADD buttons, and the six pastel category tiles. */
+  --plum: 34 16 28;
+  --plum-ink: 255 241 230;
+  --rust: 194 65 12;
+  --tile-1: 255 227 199;
+  --tile-2: 255 240 184;
+  --tile-3: 227 241 214;
+  --tile-4: 230 224 255;
+  --tile-5: 255 214 228;
+  --tile-6: 243 227 211;
+
   --shadow-float: 0 16px 36px -14px rgb(28 20 16 / 0.34), 0 2px 6px rgb(28 20 16 / 0.08);
   --shadow-sheet: 0 -12px 40px rgb(28 20 16 / 0.14);
   --shadow-card: 0 1px 2px rgb(28 20 16 / 0.05), 0 10px 28px -14px rgb(28 20 16 / 0.18);

@@ -1,6 +1,6 @@
 import { test, expect } from '@playwright/test';
 import { URLS } from '../helpers/constants';
-import { addDish, openMenu } from '../helpers/diner';
+import { addDish, openMenu, pickShop } from '../helpers/diner';
 import { sendPaymentSuccessWebhook } from '../helpers/webhook';
 import { razorpayMock } from '../helpers/razorpayMock';
 
@@ -30,10 +30,10 @@ test.describe('Journey K: Real Browser Resilience Suite', () => {
     await openMenu(page);
 
     // Add Donne Biriyani (₹149)
-    await page.locator('[role="tab"]:has-text("Roll Me")').click();
+    await pickShop(page, 'Roll Me');
     await addDish(page, 'Chickpet Donne Biriyani');
 
-    await page.getByRole('button', { name: /View order/i }).click();
+    await page.getByRole('button', { name: /View cart/i }).click();
     const cartSheet = page.getByRole('dialog', { name: 'Your order' });
     await expect(cartSheet).toBeVisible();
 
@@ -69,15 +69,15 @@ test.describe('Journey K: Real Browser Resilience Suite', () => {
     await openMenu(page);
 
     // Add Donne Biriyani from Roll Me
-    await page.locator('[role="tab"]:has-text("Roll Me")').click();
+    await pickShop(page, 'Roll Me');
     await addDish(page, 'Chickpet Donne Biriyani');
 
     // Add Idly Vada from Siddi Vinayaka
-    await page.locator('[role="tab"]:has-text("Siddi Vinayaka")').click();
+    await pickShop(page, 'Siddi Vinayaka');
     await addDish(page, 'Idly Vada');
 
     // Verify cart has 2 items before reload
-    const viewCartBtn = page.getByRole('button', { name: /View order/i });
+    const viewCartBtn = page.getByRole('button', { name: /View cart/i });
     await expect(viewCartBtn).toContainText('2 items');
 
     // Simulate diner closing the tab and reopening the website
@@ -116,10 +116,10 @@ test.describe('Journey K: Real Browser Resilience Suite', () => {
     await openMenu(page);
 
     // Add Donne Biriyani
-    await page.locator('[role="tab"]:has-text("Roll Me")').click();
+    await pickShop(page, 'Roll Me');
     await addDish(page, 'Chickpet Donne Biriyani');
 
-    await page.getByRole('button', { name: /View order/i }).click();
+    await page.getByRole('button', { name: /View cart/i }).click();
     const cartSheet = page.getByRole('dialog', { name: 'Your order' });
     await cartSheet.getByRole('button', { name: /^Pay /i }).click();
 

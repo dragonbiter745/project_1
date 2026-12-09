@@ -670,8 +670,8 @@ body {
 
 /* ── Cart bar and the dot that flies into it ─────────────────────────────── */
 .cart-bar {
-  background: rgb(var(--accent));
-  box-shadow: 0 14px 30px -12px rgb(255 107 26 / 0.55);
+  background: rgb(var(--ink));
+  box-shadow: 0 10px 24px rgb(28 20 16 / 0.25);
 }
 .cart-count {
   background: rgb(var(--ink));

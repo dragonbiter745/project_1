@@ -1,5 +1,4 @@
 import { useEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
-import { flushSync } from 'react-dom';
 import { Search, Store, UserRound, UtensilsCrossed } from 'lucide-react';
 import { formatDailyCustomerNo, placeName } from '@foodcourt/shared';
 import { LegalLinks } from '../ui/LegalLinks';
@@ -9,7 +8,8 @@ import { jsonEqual, useLocal } from '../../lib/store';
 import { Avatar } from '../account/Avatar';
 import { useProfile } from '../auth/profileStore';
 import { SignInNudge } from '../auth/SignInNudge';
-import { SearchOverlay } from '../search/SearchOverlay';
+import { openSearch } from '../search/SearchHost';
+import type { ShopTarget } from '../nav/navStore';
 import { LANDING_URL } from '../session/orderMode';
 import type { TableSession } from '../session/useTableSession';
 import { useUi } from '../ui/uiStore';
@@ -31,20 +31,20 @@ interface MenuScreenProps {
   session: TableSession | null;
   /** The website: the header shows the court instead of a table, and links to the landing page. */
   web?: boolean;
+  /** Where Home sent the diner: a shop, a section to scroll to, or only dishes under a price. */
+  target?: ShopTarget;
 }
 
-export function MenuScreen({ session, web }: MenuScreenProps) {
+export default function MenuScreen({ session, web, target }: MenuScreenProps) {
   const vendors = useLocal((s) => s.vendors, jsonEqual);
-  const [vendorId, setVendorId] = useState(() => vendors[0]?.id ?? '');
+  const [vendorId, setVendorId] = useState(() => target?.vendorId ?? vendors[0]?.id ?? '');
   const [vegOnly, setVegOnly] = useState(false);
-  const [searchOpen, setSearchOpen] = useState(false);
   const [mealKey, setMealKey] = useState<TabKey | null>(null);
   /** After the first tab pick, shelves crossfade instead of replaying the page entrance. */
   const [tabbed, setTabbed] = useState(false);
   const [playEntrance] = useState(() => !entrancePlayed);
   const identityRef = useRef<HTMLDivElement>(null);
   const headerRef = useRef<HTMLElement>(null);
-  const searchInputRef = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
     entrancePlayed = true;
@@ -79,10 +79,13 @@ export function MenuScreen({ session, web }: MenuScreenProps) {
     () =>
       menu
         ? menu.categories
-            .map((cat) => ({ ...cat, items: vegOnly ? cat.items.filter((i) => i.veg) : cat.items }))
+            .map((cat) => ({
+              ...cat,
+              items: cat.items.filter((i) => (!vegOnly || i.veg) && (!target?.underPaise || i.pricePaise <= target.underPaise)),
+            }))
             .filter((cat) => cat.items.length > 0)
         : [],
-    [menu, vegOnly]
+    [menu, vegOnly, target?.underPaise]
   );
   // Colours come from the full menu so a section keeps its colour when the Veg filter hides others.
   const toneById = useMemo(() => {
@@ -150,10 +153,13 @@ export function MenuScreen({ session, web }: MenuScreenProps) {
     toListTop();
   };
 
-  const openSearch = () => {
-    flushSync(() => setSearchOpen(true));
-    searchInputRef.current?.focus({ preventScroll: true });
-  };
+  // Arriving from a Home tile: scroll to that section once the menu is on screen.
+  const scrolledTo = useRef<string | null>(null);
+  useEffect(() => {
+    if (!target?.section || !menu || scrolledTo.current === target.section) return;
+    scrolledTo.current = target.section;
+    requestAnimationFrame(() => jumpTo(target.section!));
+  });
 
   return (
     <>
@@ -282,13 +288,6 @@ export function MenuScreen({ session, web }: MenuScreenProps) {
         <LegalLinks className="mt-10 px-4" />
       </main>
 
-      <SearchOverlay
-        open={searchOpen}
-        onClose={() => setSearchOpen(false)}
-        inputRef={searchInputRef}
-        vegOnly={vegOnly}
-        onVegToggle={() => setVegOnly((v) => !v)}
-      />
     </>
   );
 }

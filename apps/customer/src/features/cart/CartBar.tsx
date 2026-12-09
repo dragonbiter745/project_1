@@ -1,9 +1,8 @@
 import { useEffect, useMemo, useRef } from 'react';
-import { ShoppingBag } from 'lucide-react';
+import { ArrowRight } from 'lucide-react';
 import { computeOrderTotals, formatPaise } from '@foodcourt/shared';
-import { cleanLabel, pluralize, prefersReducedMotion } from '../../lib/format';
+import { pluralize, prefersReducedMotion } from '../../lib/format';
 import { CART_TARGET_ID } from '../menu/flyToCart';
-import { tonesFor } from '../menu/tones';
 import { jsonEqual, useLocal } from '../../lib/store';
 import { useUi } from '../ui/uiStore';
 import { selectCartCount, useCart } from './cartStore';
@@ -32,52 +31,39 @@ export function CartBar() {
   }, [count]);
 
   const visible = count > 0;
-  const menus = useLocal((s) => s.menus);
-  // One dot per section colour in the cart, so the bar shows what kind of food is in it.
-  const dots = useMemo(() => {
-    const seen: string[] = [];
-    for (const line of Object.values(items)) {
-      const cats = menus[line.vendorId]?.categories ?? [];
-      const index = cats.findIndex((c) => c.items.some((i) => i.id === line.itemId));
-      if (index < 0) continue;
-      const colour = tonesFor(cats.map((c) => cleanLabel(c.name)))[index]!.c;
-      if (!seen.includes(colour)) seen.push(colour);
-      if (seen.length === 4) break;
-    }
-    return seen;
-  }, [items, menus]);
+  const vendors = useLocal((s) => s.vendors, jsonEqual);
+  // "Taamara · ready in ~10 min": the shop in the cart (or how many shops, if more than one).
+  const shopLine = useMemo(() => {
+    const ids = [...new Set(Object.values(items).map((l) => l.vendorId))];
+    const first = vendors.find((v) => v.id === ids[0]);
+    if (!first) return '';
+    return ids.length > 1 ? `${ids.length} shops` : `${first.name} · ready in ~${first.defaultPrepMin} min`;
+  }, [items, vendors]);
 
   return (
-    <div className="safe-bottom pointer-events-none fixed inset-x-0 bottom-0 z-float px-3">
-      <div data-visible={visible} inert={!visible} className="float-bar pointer-events-auto mx-auto max-w-md">
+    <div className="pointer-events-none fixed inset-x-0 bottom-[calc(76px+env(safe-area-inset-bottom))] z-float px-3 md:bottom-4">
+      <div data-visible={visible} inert={!visible} className="float-bar pointer-events-auto mx-auto max-w-md data-[visible=false]:opacity-0">
         <button
           ref={buttonRef}
           type="button"
           onClick={() => show('cart')}
-          className="cart-bar pressable flex h-16 w-full items-center gap-3 rounded-[22px] pl-2.5 pr-2.5 text-left text-on-accent"
+          className="cart-bar pressable flex h-[60px] w-full items-center justify-between rounded-[18px] pl-4 pr-2 text-left"
         >
-          <span id={CART_TARGET_ID} className="relative grid h-11 w-11 shrink-0 place-items-center rounded-full bg-white text-[rgb(var(--accent))]">
-            <ShoppingBag className="h-5 w-5" strokeWidth={2.25} />
-            <span className="cart-count absolute -right-1.5 -top-1.5 grid h-5 min-w-5 place-items-center overflow-hidden rounded-full px-1 text-xs font-extrabold tabular-nums">
-              <span key={count} className="tick inline-block">
-                {count}
+          <span id={CART_TARGET_ID} className="min-w-0">
+            <span className="block text-[15px] font-bold leading-tight text-white">
+              <span key={`n${count}`} className="tick inline-block">
+                {pluralize(count, 'item')}
+              </span>{' '}
+              ·{' '}
+              <span key={`t${total}`} className="tick inline-block tabular-nums">
+                {formatPaise(total)}
               </span>
             </span>
+            <span className="block truncate text-xs text-[#CDBFB5]">{shopLine}</span>
           </span>
-          <span className="flex min-w-0 flex-1 items-center gap-2.5 text-base font-bold">
-            View order
-            <span className="flex pl-1" aria-hidden>
-              {dots.map((c) => (
-                <i key={c} className="-ml-1.5 h-3.5 w-3.5 rounded-full ring-2 ring-[rgb(var(--accent))]" style={{ background: c }} />
-              ))}
-            </span>
+          <span className="flex h-11 shrink-0 items-center gap-1.5 rounded-xl bg-accent px-4 font-extrabold text-ink">
+            View cart <ArrowRight className="h-4 w-4" strokeWidth={2.6} />
           </span>
-          <span className="overflow-hidden rounded-[14px] bg-white/20 px-3 py-2 text-lg font-extrabold tabular-nums">
-            <span key={total} className="tick inline-block">
-              {formatPaise(total)}
-            </span>
-          </span>
-          <span className="sr-only">{pluralize(count, 'item')}</span>
         </button>
       </div>
     </div>

@@ -1,6 +1,6 @@
 import { test, expect } from '@playwright/test';
 import { URLS, SEED_DATA } from '../helpers/constants';
-import { addDish, dishCard, openMenu } from '../helpers/diner';
+import { addDish, dishCard, openMenu, pickShop } from '../helpers/diner';
 import { sendPaymentSuccessWebhook } from '../helpers/webhook';
 import { razorpayMock } from '../helpers/razorpayMock';
 
@@ -32,7 +32,7 @@ test.describe('Journey A: Diner First Order (End-to-End)', () => {
     await expect(page.getByRole('link', { name: /Terms/i })).toBeVisible();
 
     // 3. Verify out-of-stock item (Chickpet Donne Biriyani Combo) cannot be added
-    await page.locator('[role="tab"]:has-text("Roll Me")').first().click();
+    await pickShop(page, 'Roll Me');
     const soldOutItem = dishCard(page, 'Chickpet Donne Biriyani Combo');
     await expect(soldOutItem).toContainText('Sold out');
     await expect(soldOutItem.getByRole('button', { name: /Add /i })).toHaveCount(0);
@@ -41,11 +41,11 @@ test.describe('Journey A: Diner First Order (End-to-End)', () => {
     await addDish(page, 'Chickpet Donne Biriyani');
 
     // 5. Add items from Siddi Vinayaka Garden
-    await page.locator('[role="tab"]:has-text("Siddi Vinayaka")').first().click();
+    await pickShop(page, 'Siddi Vinayaka');
     await addDish(page, 'Idly Vada');
 
     // 6. Open Cart Sheet
-    const viewCartBtn = page.getByRole('button', { name: /View order/i });
+    const viewCartBtn = page.getByRole('button', { name: /View cart/i });
     await expect(viewCartBtn).toBeVisible();
     await viewCartBtn.click();
 
