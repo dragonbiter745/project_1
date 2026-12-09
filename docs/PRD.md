@@ -325,6 +325,7 @@ foodcourt/
 
 - Firebase at 1k scans/day: reads ≈ tens of thousands/day with menu‑JSON caching → negligible; Functions/Hosting low. Set budget alerts.
 - **Razorpay gateway fees are the real cost** and may exceed the pitch's ₹1/order platform fee hypothesis. Decide who bears the fee (customer convenience fee, shop, or founders) before pilot. Model it in `config/global` (`platformFee`, `gatewayFeeBearer`).
+- **Decided 2026-12-09:** Qrave charges the diner a platform fee of **₹1 per dish on app orders** (`config.global.platformFeePaise` = the fee for one dish; orders paid at the shop counter carry none). The menu shows the app price (shop price + ₹1); the shop's own figures and kitchen tickets use the shop price; refunds are proportional to the order total, so the fee is refunded with its dish.
 - Per‑order platform fee (vendor‑side) and monthly subscription remain testable via `vendors.feePct/perOrderFeePaise`; report on contribution margin per order in master analytics.
 
 ---

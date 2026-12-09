@@ -6,6 +6,7 @@ import { calculatePointsEarned, computeOrderTotals, formatPaise, thumbUrlOf, wit
 import { couponLines, previewSaving, useCoupon } from '../coupons/couponStore';
 import { Button, QtyStepper, Sheet } from '@foodcourt/ui';
 import { cx } from '../../lib/format';
+import { useAppPrice } from '../../lib/appPrice';
 import { jsonEqual, useLocal } from '../../lib/store';
 import { useOnline } from '../../lib/useOnline';
 import { selectMember, useAuth } from '../../lib/authStore';
@@ -51,6 +52,7 @@ export function CartSheet({ session }: { session: TableSession | null }) {
   const payable = withDiscount(totals, discountPaise);
   const points = calculatePointsEarned(totals.subtotalPaise, config.pointsPerRupee);
   const popular = useLocal((s) => s.popular, jsonEqual);
+  const price = useAppPrice();
   const go = useNav((s) => s.go);
   const photoOf = (vendorId: string, itemId: string) => {
     const url = menus[vendorId]?.categories.flatMap((c) => c.items).find((i) => i.id === itemId)?.imageUrl;
@@ -189,7 +191,7 @@ export function CartSheet({ session }: { session: TableSession | null }) {
                     <div className="h-[84px] bg-surface-2">{item.imageUrl && <img src={thumbUrlOf(item.imageUrl) ?? item.imageUrl} alt="" loading="lazy" className="h-full w-full object-cover" />}</div>
                     <p className="truncate px-2.5 pt-2 text-[13.5px] font-bold text-ink">{item.name}</p>
                     <div className="flex items-center justify-between px-2.5 pb-2.5 pt-2">
-                      <b className="font-display text-[16px] tabular-nums text-ink">{formatPaise(item.pricePaise)}</b>
+                      <b className="font-display text-[16px] tabular-nums text-ink">{formatPaise(price(item.pricePaise))}</b>
                       <button type="button" aria-label={`Add ${item.name}`} onClick={() => add({ id: item.id, name: item.name, pricePaise: item.pricePaise, veg: item.veg }, vendorId)} className="pressable grid h-9 w-9 place-items-center rounded-[10px] border-[1.5px] border-[#C2410C] bg-accent-tint text-accent-ink">
                         <Plus className="h-4 w-4" strokeWidth={2.8} />
                       </button>
@@ -216,7 +218,7 @@ export function CartSheet({ session }: { session: TableSession | null }) {
 
           <dl className="mt-4 space-y-2.5 rounded-[20px] border border-line bg-surface p-4 text-[15px]">
             <div className="flex justify-between text-ink-2">
-              <dt>Item total</dt>
+              <dt>Dish prices · {list.reduce((n, i) => n + i.qty, 0)} {list.reduce((n, i) => n + i.qty, 0) === 1 ? 'item' : 'items'}</dt>
               <dd className="tabular-nums">{formatPaise(totals.subtotalPaise)}</dd>
             </div>
             <div className="flex justify-between text-ink-3">
@@ -225,7 +227,7 @@ export function CartSheet({ session }: { session: TableSession | null }) {
             </div>
             {totals.platformFeePaise > 0 && (
               <div className="flex justify-between text-ink-2">
-                <dt>Platform fee</dt>
+                <dt>Qrave fee · {formatPaise(config.platformFeePaise)} × {list.reduce((n, i) => n + i.qty, 0)} {list.reduce((n, i) => n + i.qty, 0) === 1 ? 'dish' : 'dishes'}</dt>
                 <dd className="tabular-nums">{formatPaise(totals.platformFeePaise)}</dd>
               </div>
             )}
@@ -295,6 +297,7 @@ interface CartLineProps {
 }
 
 function CartLine({ item, photo, blocked, onAdd, onRemove, onNote }: CartLineProps) {
+  const price = useAppPrice();
   const [editingNote, setEditingNote] = useState(Boolean(item.note));
   return (
     <li className="py-3.5">
@@ -305,7 +308,7 @@ function CartLine({ item, photo, blocked, onAdd, onRemove, onNote }: CartLinePro
           {blocked ? (
             <p className="mt-0.5 text-sm font-medium text-danger">{blocked === 'paused' ? 'Shop paused. Remove to continue.' : 'Sold out. Remove to continue.'}</p>
           ) : (
-            <p className="mt-0.5 text-[13px] tabular-nums text-ink-3">{formatPaise(item.pricePaise)} each</p>
+            <p className="mt-0.5 text-[13px] tabular-nums text-ink-3">{formatPaise(price(item.pricePaise))} each</p>
           )}
           {!blocked &&
             (editingNote ? (
@@ -326,7 +329,7 @@ function CartLine({ item, photo, blocked, onAdd, onRemove, onNote }: CartLinePro
         ) : (
           <div className="flex shrink-0 flex-col items-end gap-1.5">
             <QtyStepper tone="outline" className="w-[104px]" qty={item.qty} itemName={item.name} onIncrement={onAdd} onDecrement={onRemove} />
-            <b className="font-display text-[17px] tabular-nums text-ink">{formatPaise(item.pricePaise * item.qty)}</b>
+            <b className="font-display text-[17px] tabular-nums text-ink">{formatPaise(price(item.pricePaise) * item.qty)}</b>
           </div>
         )}
       </div>

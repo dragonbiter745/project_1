@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { Check } from 'lucide-react';
 import { formatPaise, type Order, type SubOrder } from '@foodcourt/shared';
 import { cx, prefersReducedMotion } from '../../lib/format';
+import { perDishFee } from '../../lib/appPrice';
 import { jsonEqual, useLocal } from '../../lib/store';
 import { SignInNudge } from '../auth/SignInNudge';
 import { PushPrompt } from '../notifications/PushPrompt';
@@ -76,6 +77,7 @@ export function TrackingSheet({ session }: { session: TableSession | null }) {
                 key={sub.id}
                 sub={sub}
                 displayName={displayName}
+                fee={perDishFee(order)}
                 prepMin={prepMinutes[sub.vendorId] ?? 10}
                 now={now}
                 onShowToken={() =>
@@ -155,6 +157,8 @@ function statusMessage(sub: SubOrder, displayName: string): string {
 interface SubOrderCardProps {
   sub: SubOrder;
   displayName: string;
+  /** What each dish carried in Qrave's fee on this order. */
+  fee: number;
   prepMin: number;
   now: number;
   onShowToken: () => void;
@@ -165,7 +169,7 @@ const NODES = ['Paid', 'Accepted', 'Cooking', 'Ready'] as const;
 const clockTime = new Intl.DateTimeFormat('en-IN', { hour: 'numeric', minute: '2-digit', hour12: true, timeZone: 'Asia/Kolkata' });
 
 /** One shop's part of the order, like the canvas (07): big token, where to show it, progress, and the items. */
-function SubOrderCard({ sub, displayName, prepMin, now, onShowToken, onReport }: SubOrderCardProps) {
+function SubOrderCard({ sub, displayName, fee, prepMin, now, onShowToken, onReport }: SubOrderCardProps) {
   const ready = sub.status === 'READY';
   const done = sub.status === 'COLLECTED';
   const closed = isClosedWithRefund(sub.status);
@@ -178,6 +182,7 @@ function SubOrderCard({ sub, displayName, prepMin, now, onShowToken, onReport }:
   const remaining = Math.max(0, Math.ceil((eta - now) / MINUTE));
   const number = String(Number.parseInt(sub.token.split('-').pop() ?? '', 10) || sub.token);
   const count = sub.items.reduce((n, i) => n + i.qty, 0);
+  const paid = sub.subtotalPaise + fee * count;
   const headline = ready ? 'Ready for pickup' : done ? 'Collected' : sub.status === 'NEW' ? 'Waiting for the shop' : sub.status === 'ACCEPTED' ? 'Accepted' : 'Being prepared';
 
   // One small pop the moment this shop's food turns ready; not on first render.
@@ -191,7 +196,7 @@ function SubOrderCard({ sub, displayName, prepMin, now, onShowToken, onReport }:
   return (
     <article ref={cardRef} className="space-y-3 text-center" aria-label={`${sub.vendorName ?? 'Shop'}, token ${sub.token}`}>
       <p className="mx-auto inline-flex items-center gap-2 rounded-full bg-white/10 px-4 py-2 text-[13.5px] font-bold text-[#7CF0B0]">
-        <i className="h-2 w-2 rounded-full bg-[#7CF0B0]" /> Paid {formatPaise(sub.subtotalPaise)} · order placed {clockTime.format(placed)}
+        <i className="h-2 w-2 rounded-full bg-[#7CF0B0]" /> Paid {formatPaise(paid)} · order placed {clockTime.format(placed)}
       </p>
 
       {!closed && (
@@ -250,7 +255,7 @@ function SubOrderCard({ sub, displayName, prepMin, now, onShowToken, onReport }:
 
       <div className="rounded-[22px] bg-surface p-5 text-left">
         <h3 className="text-[17px] font-extrabold text-ink">
-          {count} {count === 1 ? 'item' : 'items'} · {formatPaise(sub.subtotalPaise)}
+          {count} {count === 1 ? 'item' : 'items'} · {formatPaise(paid)}
         </h3>
         <ul className="mt-2.5 space-y-1.5 text-[15px] text-ink">
           {sub.items.map((item, i) => (
@@ -259,7 +264,7 @@ function SubOrderCard({ sub, displayName, prepMin, now, onShowToken, onReport }:
                 {item.qty} × {item.name}
                 {item.note && <span className="text-ink-3"> · {item.note}</span>}
               </span>
-              <span className="shrink-0 tabular-nums">{formatPaise(item.pricePaise * item.qty)}</span>
+              <span className="shrink-0 tabular-nums">{formatPaise((item.pricePaise + fee) * item.qty)}</span>
             </li>
           ))}
         </ul>

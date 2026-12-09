@@ -4,6 +4,7 @@ import { formatPaise, thumbUrlOf, type MenuItem } from '@foodcourt/shared';
 import { Sheet, VegDot } from '@foodcourt/ui';
 import { cleanLabel, cx, prefersReducedMotion } from '../../lib/format';
 import { jsonEqual, useLocal } from '../../lib/store';
+import { useAppPrice } from '../../lib/appPrice';
 import { useCart } from '../cart/cartStore';
 import { FavouriteButton } from './ItemRow';
 import { buzz, flyToCart } from './flyToCart';
@@ -22,6 +23,7 @@ export default function DishSheet() {
   const [note, setNote] = useState('');
   const [writing, setWriting] = useState(false);
   const [extras, setExtras] = useState<string[]>([]);
+  const price = useAppPrice();
   const qtyRef = useRef<HTMLSpanElement>(null);
   const menu = useLocal((s) => (target ? s.menus[target.vendorId] : undefined));
   const popular = useLocal((s) => (target ? s.popular?.[target.vendorId] : undefined), jsonEqual);
@@ -62,7 +64,7 @@ export default function DishSheet() {
   const noteParts = note.split(', ').filter(Boolean);
   const toggleQuick = (q: string) => setNote((cur) => (noteParts.includes(q) ? noteParts.filter((x) => x !== q) : [...cur.split(', ').filter(Boolean), q]).join(', '));
   const extraItems = pairings.filter((p) => extras.includes(p.item.id));
-  const total = target ? target.item.pricePaise * qty + extraItems.reduce((n, p) => n + p.item.pricePaise, 0) : 0;
+  const total = target ? price(target.item.pricePaise) * qty + extraItems.reduce((n, p) => n + price(p.item.pricePaise), 0) : 0;
 
   const add = (e: React.MouseEvent<HTMLButtonElement>) => {
     if (!target) return;
@@ -102,7 +104,7 @@ export default function DishSheet() {
             <span className={cx('inline-flex items-center gap-1.5 rounded-full px-3 py-1.5', item.veg ? 'bg-ready-tint text-veg' : 'bg-danger-tint text-danger')}>
               <VegDot veg={item.veg} size="sm" /> {item.veg ? 'Veg' : 'Non-veg'}
             </span>
-            <span className="rounded-full bg-surface-2 px-3 py-1.5 text-ink-2">{formatPaise(item.pricePaise)} each</span>
+            <span className="rounded-full bg-surface-2 px-3 py-1.5 text-ink-2">{formatPaise(price(item.pricePaise))} each</span>
           </div>
 
           <h4 className="mt-6 text-[17px] font-extrabold text-ink">Note for the kitchen</h4>
@@ -137,7 +139,7 @@ export default function DishSheet() {
                           <span className="block truncate text-[15px] font-extrabold text-ink">{p.name}</span>
                           <span className="block truncate text-[12.5px] text-ink-3">{p.desc || section}</span>
                         </span>
-                        <b className="shrink-0 text-[15px] tabular-nums text-ink">+ {formatPaise(p.pricePaise)}</b>
+                        <b className="shrink-0 text-[15px] tabular-nums text-ink">+ {formatPaise(price(p.pricePaise))}</b>
                         <span className={cx('grid h-7 w-7 shrink-0 place-items-center rounded-lg ring-1 ring-inset', on ? 'bg-[rgb(var(--rust))] text-white ring-transparent' : 'ring-line-strong')}>{on && <Check className="h-4 w-4" strokeWidth={3} />}</span>
                       </button>
                     </li>

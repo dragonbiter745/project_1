@@ -4,6 +4,7 @@ import { formatPaise, placeName, thumbUrlOf, type Order, type SubOrder, type Sub
 import { Button } from '@foodcourt/ui';
 import { useAuth } from '../../lib/authStore';
 import { cx } from '../../lib/format';
+import { perDishFee } from '../../lib/appPrice';
 import { jsonEqual, useLocal } from '../../lib/store';
 import { notify } from '../../lib/toast';
 import { ReportProblemSheet, type ReportTarget } from '../tracking/ReportProblemSheet';
@@ -282,7 +283,7 @@ export function OrderDetailScreen({ id }: { id: string }) {
                         {item.qty} × {item.name}
                         {item.note && <span className="block text-xs text-ink-3">Note: {item.note}</span>}
                       </span>
-                      <span className="shrink-0 tabular-nums">{formatPaise(item.pricePaise * item.qty)}</span>
+                      <span className="shrink-0 tabular-nums">{formatPaise((item.pricePaise + perDishFee(order)) * item.qty)}</span>
                     </li>
                   ))}
                 </ul>
@@ -303,9 +304,9 @@ export function OrderDetailScreen({ id }: { id: string }) {
 
       <h3 className="mt-6 px-1 pb-2 text-sm font-medium text-ink-3">Bill</h3>
       <dl className="space-y-2.5 rounded-card bg-surface p-4 text-sm ring-1 ring-inset ring-line/70">
-        <BillRow label="Item total" value={formatPaise(order.totals.subtotalPaise)} />
+        <BillRow label="Dish prices" value={formatPaise(order.totals.subtotalPaise)} />
         <BillRow label="GST" value={order.totals.taxPaise > 0 ? `${formatPaise(order.totals.taxPaise)} included` : 'Included'} muted />
-        {order.totals.platformFeePaise > 0 && <BillRow label="Platform fee" value={formatPaise(order.totals.platformFeePaise)} />}
+        {order.totals.platformFeePaise > 0 && <BillRow label={`Qrave fee · ${formatPaise(perDishFee(order))} × ${order.items.reduce((n, i) => n + i.qty, 0)} ${order.items.reduce((n, i) => n + i.qty, 0) === 1 ? 'dish' : 'dishes'}`} value={formatPaise(order.totals.platformFeePaise)} />}
         {order.coupon && <CouponLine code={order.coupon.code} paise={order.coupon.discountPaise} />}
         <div className="flex justify-between border-t border-line pt-3 text-base font-semibold text-ink">
           <dt>{online ? 'Paid' : 'Paid at the counter'}</dt>
@@ -363,7 +364,7 @@ export function ReceiptScreen({ id }: { id: string }) {
     const lines = [
       `Qrave · Receipt ${shortOrderNo(order.id)}`,
       `${dayFormat.format(order.createdAt)}, ${timeFormat.format(order.createdAt)} · ${placeName(order)}`,
-      ...order.items.map((i) => `${i.qty} × ${i.name}  ${formatPaise(i.pricePaise * i.qty)}`),
+      ...order.items.map((i) => `${i.qty} × ${i.name}  ${formatPaise((i.pricePaise + perDishFee(order)) * i.qty)}`),
       `Total ${formatPaise(order.totals.totalPaise)} (GST included)`,
     ];
     try {
@@ -380,7 +381,7 @@ export function ReceiptScreen({ id }: { id: string }) {
           <span>
             {item.qty} × {item.name}
           </span>
-          <span className="tabular-nums">{formatPaise(item.pricePaise * item.qty)}</span>
+          <span className="tabular-nums">{formatPaise((item.pricePaise + perDishFee(order)) * item.qty)}</span>
         </li>
       ))}
     </ul>
@@ -410,9 +411,9 @@ export function ReceiptScreen({ id }: { id: string }) {
           <section className="border-b border-dashed border-line-strong py-3">{lines(order.items.map((item, i) => ({ key: `${item.itemId}-${i}`, ...item })))}</section>
         )}
         <dl className="space-y-1.5 pt-3 text-sm">
-          <BillRow label="Item total" value={formatPaise(order.totals.subtotalPaise)} />
+          <BillRow label="Dish prices" value={formatPaise(order.totals.subtotalPaise)} />
           <BillRow label={`GST (${gstPct}%) included`} value={formatPaise(order.totals.taxPaise)} muted />
-          {order.totals.platformFeePaise > 0 && <BillRow label="Platform fee" value={formatPaise(order.totals.platformFeePaise)} />}
+          {order.totals.platformFeePaise > 0 && <BillRow label={`Qrave fee · ${formatPaise(perDishFee(order))} × ${order.items.reduce((n, i) => n + i.qty, 0)} ${order.items.reduce((n, i) => n + i.qty, 0) === 1 ? 'dish' : 'dishes'}`} value={formatPaise(order.totals.platformFeePaise)} />}
           {order.coupon && <CouponLine code={order.coupon.code} paise={order.coupon.discountPaise} />}
           <div className="flex justify-between pt-1 text-base font-semibold text-ink">
             <dt>Total</dt>

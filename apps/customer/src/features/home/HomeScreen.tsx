@@ -3,6 +3,7 @@ import { ArrowRight, Receipt, Search, UserRound } from 'lucide-react';
 import { MEAL_KEYS, MEAL_LABELS, formatPaise, isOpenAt, thumbUrlOf, type MealKey, type MenuCategory, type MenuItem, type Order, type Vendor } from '@foodcourt/shared';
 import { VegDot } from '@foodcourt/ui';
 import { useAuth } from '../../lib/authStore';
+import { useAppPrice } from '../../lib/appPrice';
 import { cleanLabel, cx, pluralize } from '../../lib/format';
 import { jsonEqual, useLocal } from '../../lib/store';
 import { DishPhoto } from './DishPhoto';
@@ -309,11 +310,12 @@ function OrderAgain({ vendor }: { vendor: Vendor | undefined }) {
 /** "What are you craving?": the shop's sections as a coloured grid, biggest first. */
 function Craving({ cats, tones, vendorId }: { cats: MenuCategory[]; tones: Map<string, Tone>; vendorId: string }) {
   const go = useNav((s) => s.go);
+  const price = useAppPrice();
   const ranked = [...cats].sort((a, b) => b.items.length - a.items.length);
   const [big, ...rest] = ranked;
   const small = rest.slice(0, 5);
   const wide = rest[5];
-  const cheapest = (c: MenuCategory) => Math.min(...c.items.map((i) => i.pricePaise));
+  const cheapest = (c: MenuCategory) => price(Math.min(...c.items.map((i) => i.pricePaise)));
   const dishes = (c: MenuCategory) => pluralize(c.items.length, 'dish', 'dishes');
   const open = (c: MenuCategory) => go({ name: 'category', vendorId, section: c.id });
   const under = cats.some((c) => c.items.some((i) => i.pricePaise <= 5000));
@@ -372,6 +374,7 @@ interface PickCardProps {
 }
 
 export function PickCard({ item, vendor, rank, soldOut, section, tone }: PickCardProps) {
+  const price = useAppPrice();
   const qty = useCart((s) => s.items[item.id]?.qty ?? 0);
   const add = useCart((s) => s.add);
   const decrement = useCart((s) => s.decrement);
@@ -384,7 +387,7 @@ export function PickCard({ item, vendor, rank, soldOut, section, tone }: PickCar
   };
   return (
     <li className={cx('flex flex-col overflow-hidden rounded-[20px] border border-line bg-surface', soldOut && 'opacity-60')}>
-      <button type="button" onClick={() => openDish({ item, vendorId: vendor.id, section, tone, blocked: paused || soldOut })} aria-label={`${item.name}, ${formatPaise(item.pricePaise)}. Open for details`} className="relative block h-[124px] w-full bg-surface-2 text-left">
+      <button type="button" onClick={() => openDish({ item, vendorId: vendor.id, section, tone, blocked: paused || soldOut })} aria-label={`${item.name}, ${formatPaise(price(item.pricePaise))}. Open for details`} className="relative block h-[124px] w-full bg-surface-2 text-left">
         <DishPhoto url={item.imageUrl} tone={tone} className="h-full w-full" />
         {rank && <span className="absolute left-2 top-2 flex h-6 items-center rounded-lg bg-[rgb(var(--plum))] px-2 text-[11px] font-extrabold text-[#FFD9B8]">{rank}</span>}
         <span className="absolute right-2 top-2 flex h-[22px] items-center gap-1 rounded-[7px] bg-white/90 px-[7px] text-[11px] font-bold text-ink">
@@ -396,7 +399,7 @@ export function PickCard({ item, vendor, rank, soldOut, section, tone }: PickCar
         <h3 className="mt-0.5 line-clamp-2 min-h-[35px] text-sm font-bold leading-[1.25] text-ink">{item.name}</h3>
         {item.desc && <p className="mt-0.5 line-clamp-1 text-xs text-ink-3">{item.desc}</p>}
         <div className="mt-auto flex items-center justify-between pt-2">
-          <span className="font-display text-lg font-extrabold tabular-nums text-ink">{formatPaise(item.pricePaise)}</span>
+          <span className="font-display text-lg font-extrabold tabular-nums text-ink">{formatPaise(price(item.pricePaise))}</span>
           {soldOut ? (
             <span className="text-xs font-bold text-ink-3">Sold out</span>
           ) : qty > 0 ? (
@@ -424,6 +427,7 @@ export function PickCard({ item, vendor, rank, soldOut, section, tone }: PickCar
 
 /** The orange strip of the cheapest dishes. */
 function Budget({ cats, tones, vendorId }: { cats: MenuCategory[]; tones: Map<string, Tone>; vendorId: string }) {
+  const price = useAppPrice();
   const go = useNav((s) => s.go);
   const cheap = cats
     .flatMap((c) => c.items.map((item) => ({ item, tone: tones.get(c.id)! })))
@@ -446,7 +450,7 @@ function Budget({ cats, tones, vendorId }: { cats: MenuCategory[]; tones: Map<st
           <li key={item.id} className="min-w-0 flex-1 rounded-2xl bg-bg p-1.5 text-center">
             <DishPhoto url={item.imageUrl} tone={tone} className="h-16 w-full rounded-xl" />
             <p className="mt-1 line-clamp-2 text-xs font-bold leading-tight text-ink">{item.name}</p>
-            <p className="text-xs font-semibold tabular-nums text-ink-2">{formatPaise(item.pricePaise)}</p>
+            <p className="text-xs font-semibold tabular-nums text-ink-2">{formatPaise(price(item.pricePaise))}</p>
           </li>
         ))}
       </ul>

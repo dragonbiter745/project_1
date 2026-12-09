@@ -3,6 +3,7 @@ import { Heart, Minus, Plus } from 'lucide-react';
 import { favouriteKey, formatPaise, isFavourite, thumbUrlOf, type MenuItem } from '@foodcourt/shared';
 import { VegDot } from '@foodcourt/ui';
 import { useAuth } from '../../lib/authStore';
+import { useAppPrice } from '../../lib/appPrice';
 import { cx, prefersReducedMotion } from '../../lib/format';
 import { useLocal } from '../../lib/store';
 import { notifyError } from '../../lib/toast';
@@ -106,6 +107,7 @@ const initials = (name: string): string =>
 
 // Each card subscribes to its own cart quantity, so adding one item re-renders one card.
 export const ItemRow = memo(function ItemRow({ item, vendorId, soldOut, paused, tone, section }: ItemRowProps) {
+  const price = useAppPrice();
   const qty = useCart((s) => s.items[item.id]?.qty ?? 0);
   const add = useCart((s) => s.add);
   const decrement = useCart((s) => s.decrement);
@@ -153,7 +155,7 @@ export const ItemRow = memo(function ItemRow({ item, vendorId, soldOut, paused, 
         }
       }}
       tabIndex={0}
-      aria-label={`${item.name}, ${formatPaise(item.pricePaise)}. Open for details`}
+      aria-label={`${item.name}, ${formatPaise(price(item.pricePaise))}. Open for details`}
     >
       <span className="relative shrink-0">
         {item.imageUrl ? <DishPhoto key={item.imageUrl} url={item.imageUrl} soldOut={soldOut} fallback={tile} /> : tile}
@@ -165,7 +167,7 @@ export const ItemRow = memo(function ItemRow({ item, vendorId, soldOut, paused, 
           <h3 className={cx('text-[16px] font-extrabold leading-snug [overflow-wrap:anywhere]', soldOut ? 'text-ink-3' : 'text-ink')}>{item.name}</h3>
         </div>
         {item.desc && <p className="mt-0.5 line-clamp-2 text-[13px] leading-snug text-ink-3">{item.desc}</p>}
-        <p className={cx('mt-1 font-display text-[20px] font-extrabold tabular-nums', soldOut ? 'text-ink-3' : 'text-ink')}>{formatPaise(item.pricePaise)}</p>
+        <p className={cx('mt-1 font-display text-[20px] font-extrabold tabular-nums', soldOut ? 'text-ink-3' : 'text-ink')}>{formatPaise(price(item.pricePaise))}</p>
       </div>
 
       {soldOut ? (
