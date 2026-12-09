@@ -60,6 +60,7 @@ The three frontends share `_frontend.yml`, and every pipeline uses `.github/acti
 5. Optional **repo variables** `VITE_FIREBASE_*` override the public web config baked into the apps.
 
 ### Releasing and rollback
+- **One command, by hand:** `bash scripts/deploy-all.sh` builds everything and deploys rules, Storage rules, functions and the four sites (not the landing page), then offers to set the ₹1-per-dish fee. It pauses itself during lunch service.
 - Frontends: merge to `main`; each changed app deploys itself.
 - Functions / rules: merge to `main`, then approve the pending deployment in the Actions run.
 - Hosting rollback: Firebase console → Hosting → site → Release history → Roll back, or revert the commit.
