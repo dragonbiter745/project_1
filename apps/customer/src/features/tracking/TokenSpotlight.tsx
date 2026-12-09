@@ -1,7 +1,7 @@
 import { useEffect, useRef } from 'react';
 import { createPortal } from 'react-dom';
 import { formatDailyCustomerNo, placeName } from '@foodcourt/shared';
-import { Button, lockScroll, unlockScroll, useBackDismiss } from '@foodcourt/ui';
+import { lockScroll, unlockScroll, useBackDismiss } from '@foodcourt/ui';
 
 export interface Spotlight {
   token: string;
@@ -45,23 +45,20 @@ export function TokenSpotlight({ spot, onClose }: { spot: Spotlight | null; onCl
       aria-label={`Token ${spot.token}`}
       tabIndex={-1}
       onClick={onClose}
-      className="spotlight fixed inset-0 z-spotlight flex flex-col items-center justify-center bg-surface px-6 text-center outline-none"
+      className={`spotlight fixed inset-0 z-spotlight flex flex-col items-center justify-center px-6 text-center outline-none ${spot.ready ? 'bg-[#1E9A55] text-white' : 'bg-[rgb(var(--plum))] text-white'}`}
     >
-      <p className="text-lg font-medium text-ink-3">{spot.vendorName}</p>
-      <p className="mt-2 font-mono text-[clamp(64px,22vw,128px)] font-semibold leading-none tracking-tight text-ink">
-        {spot.token}
+      <p className="text-[15px] font-extrabold uppercase tracking-[0.18em]">{spot.ready ? 'Ready to collect' : 'Your token'}</p>
+      <p className="mt-3 font-display text-[clamp(120px,48vw,200px)] font-extrabold leading-[0.9] tracking-tight" aria-hidden>
+        {String(Number.parseInt(spot.token.split('-').pop() ?? '', 10) || spot.token)}
       </p>
-      <p className="mt-8 text-xl font-semibold text-ink">
-        {spot.displayName} · {formatDailyCustomerNo(spot.dailyNo)}
+      <p className="mt-6 text-[18px] opacity-90">{spot.vendorName} counter · show this screen</p>
+      <p className="mt-2 text-[14px] opacity-70">
+        {spot.displayName} · {formatDailyCustomerNo(spot.dailyNo)} · {placeName(spot)}
       </p>
-      <p className="mt-1 text-base text-ink-3">{placeName(spot)}</p>
-      {spot.ready && (
-        <p className="mt-6 rounded-full bg-ready-tint px-4 py-2 text-base font-semibold text-ready">Ready to collect</p>
-      )}
       <div className="absolute inset-x-0 bottom-0 px-6 pb-[max(24px,env(safe-area-inset-bottom))]">
-        <Button variant="outline" size="lg" block onClick={onClose} className="mx-auto max-w-md">
+        <button type="button" onClick={onClose} className="pressable mx-auto block h-14 w-full max-w-md rounded-[16px] bg-white text-[17px] font-extrabold text-ink">
           Done
-        </Button>
+        </button>
       </div>
     </div>,
     document.body

@@ -59,8 +59,23 @@ export function OrdersScreen() {
     }
   };
 
+  const paidOrders = orders.filter((o) => o.status === 'PAID' || o.status === 'COMPLETED' || o.status === 'PARTIALLY_REFUNDED' || o.status === 'REFUNDED');
+  const spent = paidOrders.reduce((n, o) => n + o.totals.totalPaise, 0);
+
   return (
     <>
+      {orders.length > 0 && (
+        <dl className="mb-4 grid grid-cols-2 gap-2.5">
+          <div className="rounded-[18px] border border-line bg-surface px-4 py-3">
+            <dt className="text-[13px] text-ink-3">Orders</dt>
+            <dd className="font-display text-[26px] font-extrabold tabular-nums text-ink">{paidOrders.length}</dd>
+          </div>
+          <div className="rounded-[18px] border border-line bg-surface px-4 py-3">
+            <dt className="text-[13px] text-ink-3">Spent</dt>
+            <dd className="font-display text-[26px] font-extrabold tabular-nums text-ink">{formatPaise(spent)}</dd>
+          </div>
+        </dl>
+      )}
       <div role="tablist" aria-label="Filter orders" className="no-scrollbar -mx-4 flex gap-2 overflow-x-auto px-4">
         {FILTERS.map((f) => (
           <button
