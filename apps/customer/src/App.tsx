@@ -25,6 +25,7 @@ import { useUi } from './features/ui/uiStore';
 
 // A shop's full menu is its own chunk: Home is what loads first.
 const MenuScreen = lazy(() => import('./features/menu/MenuScreen'));
+const CategoryScreen = lazy(() => import('./features/category/CategoryScreen'));
 
 // The account hub is its own chunk: it loads the first time a diner opens their account.
 const AccountHub = lazy(() => import('./features/account/AccountHub'));
@@ -76,6 +77,10 @@ function WebApp() {
     <div className="mx-auto min-h-[100dvh] max-w-6xl">
       {page.name === 'home' ? (
         <HomeScreen />
+      ) : page.name === 'category' ? (
+        <Suspense fallback={null}>
+          <CategoryScreen key={`${page.vendorId}|${page.section}`} vendorId={page.vendorId} section={page.section} />
+        </Suspense>
       ) : (
         <Suspense fallback={null}>
           <MenuScreen key={`${page.vendorId ?? ''}|${page.section ?? ''}|${page.underPaise ?? ''}`} session={session} web target={page} />

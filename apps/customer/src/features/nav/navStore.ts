@@ -6,10 +6,15 @@ export interface ShopTarget {
   section?: string;
   underPaise?: number;
 }
-export type Page = { name: 'home' } | ({ name: 'shop' } & ShopTarget);
+export type Page = { name: 'home' } | ({ name: 'shop' } & ShopTarget) | { name: 'category'; vendorId: string; section: string };
 
 /** The page lives in the URL hash, so Back and Forward work and a reload keeps you where you were. */
 export function parseHash(hash: string): Page {
+  const c = /^#\/category\/([^?]+)\?(.*)$/.exec(hash);
+  if (c) {
+    const section = new URLSearchParams(c[2]).get('section');
+    if (section) return { name: 'category', vendorId: decodeURIComponent(c[1]!), section };
+  }
   const m = /^#\/shop(?:\/([^?]*))?(?:\?(.*))?$/.exec(hash);
   if (!m) return { name: 'home' };
   const q = new URLSearchParams(m[2] ?? '');
@@ -24,6 +29,7 @@ export function parseHash(hash: string): Page {
 
 export function hashOf(page: Page): string {
   if (page.name === 'home') return '#/';
+  if (page.name === 'category') return `#/category/${encodeURIComponent(page.vendorId)}?section=${encodeURIComponent(page.section)}`;
   const q = new URLSearchParams();
   if (page.section) q.set('section', page.section);
   if (page.underPaise) q.set('under', String(page.underPaise));

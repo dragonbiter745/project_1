@@ -9,7 +9,7 @@ Status key: `[x]` built and checked, `[~]` partly built (see note), `[ ]` not st
 
 - [~] 001 `Main.dc.html` — 01 Home (390×2900). Built and checked on the phone width; diff: `diffs/001-Main.png`. Left: Today's special card (needs backend, see notes), shop cuisine caption (needs a field), real dish photos (Taamara has none yet), PC layout.
 - [~] 002 `Search.dc.html` — 02 Search: suggestions, results, no results (390×1500) Built (no check yet): best match card, result list, Sort / Veg / Open now chips; `apps/customer/src/features/search/SearchOverlay.tsx`.
-- [ ] 003 `Category.dc.html` — 03 Category: Boba & Drinks (390×1780)
+- [~] 003 `Category.dc.html` — 03 Category: Boba & Drinks (390×1780) Built (no check yet): tinted header, section chips, filters, 2-column grid; Home tiles open it. Left: Notify me, tea-time pairing strip.
 - [ ] 004 `Storefront.dc.html` — 04 Full menu: Taamara (390×2900)
 - [ ] 005 `Dish.dc.html` — 05 Dish sheet with add-ons (390×1120)
 - [ ] 006 `Cart.dc.html` — 06 Cart and checkout (390×1640)

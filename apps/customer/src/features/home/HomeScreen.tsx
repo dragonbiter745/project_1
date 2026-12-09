@@ -315,7 +315,7 @@ function Craving({ cats, tones, vendorId }: { cats: MenuCategory[]; tones: Map<s
   const wide = rest[5];
   const cheapest = (c: MenuCategory) => Math.min(...c.items.map((i) => i.pricePaise));
   const dishes = (c: MenuCategory) => pluralize(c.items.length, 'dish', 'dishes');
-  const open = (c: MenuCategory) => go({ name: 'shop', vendorId, section: c.id });
+  const open = (c: MenuCategory) => go({ name: 'category', vendorId, section: c.id });
   const under = cats.some((c) => c.items.some((i) => i.pricePaise <= 5000));
   if (!big) return null;
   return (
@@ -371,7 +371,7 @@ interface PickCardProps {
   tone: ReturnType<typeof tonesFor>[number];
 }
 
-function PickCard({ item, vendor, rank, soldOut, section, tone }: PickCardProps) {
+export function PickCard({ item, vendor, rank, soldOut, section, tone }: PickCardProps) {
   const qty = useCart((s) => s.items[item.id]?.qty ?? 0);
   const add = useCart((s) => s.add);
   const decrement = useCart((s) => s.decrement);
