@@ -50,6 +50,8 @@ Each area has its own GitHub Actions pipeline and runs only when its files chang
 The three frontends share `_frontend.yml`, and every pipeline uses `.github/actions/setup` (Node 22, pnpm from `packageManager`, cached store, frozen install). Frontend deploys ship the exact artifact the verify job built. Every pipeline can also be run by hand (Actions → pipeline → Run workflow).
 
 ### One-time setup (repo admin)
+**Shortcut:** `bash scripts/ci/setup-ci-deploy.sh` does steps 1, 2 and 5 below (service account, its roles, the `FIREBASE_SERVICE_ACCOUNT` secret, the `VITE_FIREBASE_*` variables). It needs the GitHub CLI (`brew install gh && gh auth login`) and a gcloud login as the project owner. The Firebase web config is no longer in the source, so CI fails its "Firebase web config present" check until the variables exist. Deploys are paused 11:30–15:00 IST (`scripts/ci/deploy-window.mjs`).
+
 1. **Service account.** In Google Cloud (project `reva-nest-foodcourt`) create a CI service account with: Firebase Hosting Admin, Cloud Functions Admin, Service Account User, Firebase Rules Admin, Cloud Datastore Index Admin, Cloud Build Editor, Artifact Registry Writer, API Keys Viewer. Create a JSON key.
 2. **Repo secret** `FIREBASE_SERVICE_ACCOUNT` = that JSON key. Until it exists, verify jobs still run and frontend deploys are skipped with a notice.
 3. **Environments** (Settings → Environments), each restricted to `main`:

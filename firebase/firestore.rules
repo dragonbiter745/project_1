@@ -121,11 +121,6 @@ service cloud.firestore {
       allow delete: if isMaster();
     }
 
-    // Tables carry the secret QR tokens: never readable by diners (the server resolves tokens).
-    match /tables/{tableId} {
-      allow read, write: if isMaster();
-    }
-
     match /sessions/{sessionId} {
       allow read: if isOwner(resource.data.uid) || isMaster();
       allow write: if false;

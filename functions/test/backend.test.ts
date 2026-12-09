@@ -4,7 +4,6 @@ import { startSession } from '../src/callable/startSession';
 import { createCheckout } from '../src/callable/createCheckout';
 import { vendorAction } from '../src/callable/vendorAction';
 import { reportIssue } from '../src/callable/reportIssue';
-import { adminAction } from '../src/callable/adminAction';
 import { razorpayWebhook } from '../src/webhook/razorpayWebhook';
 import { verifyPayment } from '../src/callable/verifyPayment';
 import { reconcilePayments, timeOutUnaccepted } from '../src/scheduled/sweeper';
@@ -310,25 +309,6 @@ describe('vendorAction and refunds', () => {
   it('accepts issue reports only for your own order', async () => {
     await expect(call(reportIssue, { orderId, reason: 'missing_item' }, uniqueUid())).rejects.toMatchObject({ code: 'permission-denied' });
     expect((await call(reportIssue, { orderId, subOrderId: ticketId, reason: 'missing_item', text: 'No chutney' }, diner)).issueId).toBeTruthy();
-  });
-});
-
-describe('adminAction', () => {
-  beforeEach(async () => {
-    await resetDb();
-    await seed({ paymentsEnabled: false });
-    await db.doc('tables/tbl-15').set({ code: 'T15', label: 'T-15', zone: 'Main', active: true });
-  });
-
-  it('is master-only and issues unguessable tokens', async () => {
-    await expect(call(adminAction, { action: 'ENSURE_QR_TOKENS' }, uniqueUid(), { role: 'vendorAdmin', vendorId: 'v-rm' })).rejects.toMatchObject({ code: 'permission-denied' });
-    const res = await call(adminAction, { action: 'ENSURE_QR_TOKENS' }, uniqueUid('master'), { role: 'master' });
-    expect(res.updated).toBe(1);
-    const token = (await db.doc('tables/tbl-15').get()).data()!.qrToken as string;
-    expect(token).toMatch(/^[A-Za-z0-9_-]{22}$/);
-    const rotated = await call(adminAction, { action: 'ROTATE_QR', tableId: 'tbl-14' }, uniqueUid('master'), { role: 'master' });
-    expect(rotated.qrToken).not.toBe(QR);
-    await expect(call(startSession, { qrToken: QR }, uniqueUid())).rejects.toMatchObject({ code: 'not-found' });
   });
 });
 

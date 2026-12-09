@@ -5,12 +5,10 @@
  * SSE bridge syncs across ports (5173 customer ↔ 5174 vendor ↔ 5175 master).
  */
 import {
-  generateFoodCourtTables,
   type Venue,
   type Vendor,
   type VendorMenu,
   type VendorAvailability,
-  type Table,
   type Session,
   type Order,
   type SubOrder,
@@ -27,7 +25,6 @@ export interface FoodCourtDataState {
   vendors: Vendor[];
   menus: Record<string, VendorMenu>;
   availability: Record<string, VendorAvailability>;
-  tables: Table[];
   sessions: Record<string, Session>;
   orders: Record<string, Order>;
   subOrders: Record<string, SubOrder>;
@@ -93,7 +90,6 @@ export const INITIAL_DATA_STATE: FoodCourtDataState = {
       updatedAt: Date.now(),
     },
   },
-  tables: generateFoodCourtTables(),
   sessions: {},
   orders: {},
   subOrders: {},

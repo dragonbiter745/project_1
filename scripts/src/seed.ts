@@ -1,7 +1,7 @@
 import { initializeApp, getApps } from 'firebase-admin/app';
 import { getFirestore } from 'firebase-admin/firestore';
 import { getAuth } from 'firebase-admin/auth';
-import { generateFoodCourtTables, type Coupon } from '@foodcourt/shared';
+import { type Coupon } from '@foodcourt/shared';
 import * as fs from 'fs';
 import * as path from 'path';
 import * as crypto from 'crypto';
@@ -151,16 +151,6 @@ async function runSeed() {
     if (fs.existsSync(menuPath)) await db.collection('menus').doc(vendorId).set(JSON.parse(fs.readFileSync(menuPath, 'utf8')));
   }
   console.log('✔ Menus seeded from Appendix A');
-
-  // 5. Tables & QR codes (95 4-seaters + 60 6-seaters = 155 tables)
-  const tables = generateFoodCourtTables();
-  const batch = db.batch();
-  for (const t of tables) {
-    const qrToken = t.code === 'T14' ? 'Q7xk2PqM9vR4tLw8nB3ydA' : crypto.randomBytes(16).toString('base64url');
-    batch.set(db.collection('tables').doc(t.id), { ...t, qrToken, qrUpdatedAt: Date.now() });
-  }
-  await batch.commit();
-  console.log(`✔ ${tables.length} Tables seeded (95 4-seaters, 60 6-seaters) with QR tokens`);
 
   // 6. Coupons
   const now = Date.now();

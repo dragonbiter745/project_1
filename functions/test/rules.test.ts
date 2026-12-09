@@ -45,11 +45,12 @@ describe('firestore.rules', () => {
     await assertFails(setDoc(doc(master(), 'consentLog/c3'), { uid: 'alice' }));
   });
 
-  it('keeps the secret table QR tokens away from everyone but the master', async () => {
+  it('has no tables collection any more: nobody can read or write one, not even the master', async () => {
     await assertFails(getDoc(doc(env.unauthenticatedContext().firestore(), 'tables/tbl-14')));
     await assertFails(getDoc(doc(diner(), 'tables/tbl-14')));
     await assertFails(getDocs(collection(diner(), 'tables')));
-    await assertSucceeds(getDoc(doc(master(), 'tables/tbl-14')));
+    await assertFails(getDoc(doc(master(), 'tables/tbl-14')));
+    await assertFails(setDoc(doc(master(), 'tables/tbl-99'), { label: 'T-99', active: true }));
   });
 
   it('lets diners read only their own orders and tickets', async () => {

@@ -1,4 +1,4 @@
-import type { GlobalConfig, InboxMessage, Order, PointsLedgerEntry, Session, SubOrder, Table, UserProfile, Vendor, VendorAvailability, VendorMenu, Venue } from '@foodcourt/shared';
+import type { GlobalConfig, InboxMessage, Order, PointsLedgerEntry, Session, SubOrder, UserProfile, Vendor, VendorAvailability, VendorMenu, Venue } from '@foodcourt/shared';
 
 /** The shape every app reads, whether filled by Firestore (production) or the local demo store. */
 export interface FoodCourtDataState {
@@ -6,7 +6,6 @@ export interface FoodCourtDataState {
   vendors: Vendor[];
   menus: Record<string, VendorMenu>;
   availability: Record<string, VendorAvailability>;
-  tables: Table[];
   sessions: Record<string, Session>;
   orders: Record<string, Order>;
   subOrders: Record<string, SubOrder>;
@@ -36,7 +35,6 @@ export function emptyState(): FoodCourtDataState {
     vendors: [],
     menus: {},
     availability: {},
-    tables: [],
     sessions: {},
     orders: {},
     subOrders: {},
