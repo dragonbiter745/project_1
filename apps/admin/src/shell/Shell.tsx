@@ -8,7 +8,7 @@ import { Home } from '../home/Home';
 import { More } from '../more/More';
 import { Menu } from '../menu/Menu';
 
-const Finance = lazy(() => import('../finance/Finance'));
+const Money = lazy(() => import('../finance/Money'));
 
 type Tab = 'home' | 'menu' | 'finance' | 'more';
 
@@ -45,16 +45,14 @@ export function Shell({ staff, vendorId }: { staff: StaffUser; vendorId: string 
     scrollTo({ top: 0 });
   };
 
-  // On Money the 3D rupees sit behind the whole page, so the side rail and bars turn to frosted glass
-  // and let them show through; everywhere else they stay solid enough to read.
-  const glass = tab === 'finance' ? 'bg-surface/40 backdrop-blur-md' : 'bg-surface/85 backdrop-blur-xl';
+  const glass = 'bg-surface/85 backdrop-blur-xl';
 
   // Home and Menu draw their own phone header (shop avatar and title); the other tabs still use the bar.
   const own = tab === 'home' || tab === 'menu';
   let page: ReactNode;
   if (tab === 'home') page = <Home vendorId={vendorId} onOpenMoney={() => go('finance')} onOpenMenu={() => go('menu')} />;
   else if (tab === 'menu') page = <Menu vendorId={vendorId} />;
-  else if (tab === 'finance') page = <Suspense fallback={<Skeleton className="h-64 w-full rounded-sheet" />}><Finance vendorId={vendorId} /></Suspense>;
+  else if (tab === 'finance') page = <Suspense fallback={<Skeleton className="h-64 w-full rounded-sheet" />}><Money vendorId={vendorId} /></Suspense>;
   else page = <More staff={staff} vendorId={vendorId} />;
 
   return (

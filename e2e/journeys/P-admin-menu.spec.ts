@@ -55,4 +55,22 @@ test.describe('Journey P: shop admin menu', () => {
     await page.getByRole('dialog').last().getByRole('button', { name: 'Remove this section' }).click();
     await expect(page.getByRole('button', { name: new RegExp(`^${section}`) })).toHaveCount(0, { timeout: 15_000 });
   });
+
+  test('Money opens on this month, switches period, and keeps the figures in rupees', async ({ page }) => {
+    test.setTimeout(90_000);
+    await page.goto(URLS.admin, { waitUntil: 'domcontentloaded' });
+    await page.fill('input[type="email"]', 'finance-rm@foodcourt.local');
+    await page.fill('input[type="password"]', 'password123');
+    await page.click('button[type="submit"]');
+    await page.locator('nav button:has-text("Money")').first().click();
+    await expect(page.getByRole('heading', { name: 'Money', level: 1 })).toBeVisible();
+    await expect(page.getByRole('region', { name: 'Totals' })).toContainText('Your earnings', { timeout: 30_000 });
+    await expect(page.getByRole('region', { name: 'Totals' })).toContainText('₹');
+    await page.getByRole('button', { name: 'Week', exact: true }).click();
+    await expect(page.getByRole('button', { name: 'Week', exact: true })).toHaveAttribute('aria-pressed', 'true');
+    await page.getByRole('button', { name: 'Earlier' }).click();
+    await expect(page.getByRole('region', { name: 'Totals' })).toContainText('Food sold', { timeout: 30_000 });
+    await page.getByRole('switch', { name: /Compare/ }).click();
+    await expect(page.getByText('Vs before')).toHaveCount(0);
+  });
 });
