@@ -4,14 +4,6 @@ import { cx } from '@foodcourt/ui';
 
 type Tone = 'accent' | 'prep' | 'ready' | 'danger' | 'neutral';
 
-const CHIP: Record<Tone, string> = {
-  accent: 'bg-accent-tint text-accent-ink ring-accent-line',
-  prep: 'bg-prep-tint text-prep ring-prep/20',
-  ready: 'bg-ready-tint text-ready ring-ready/20',
-  danger: 'bg-danger-tint text-danger ring-danger/20',
-  neutral: 'bg-surface-2 text-ink-2 ring-line',
-};
-
 interface KpiTileProps {
   label: string;
   value: string;
@@ -25,31 +17,20 @@ interface KpiTileProps {
   children?: ReactNode;
 }
 
-export function KpiTile({ label, value, icon: Icon, tone = 'neutral', hint, muted, alert, feature, className, children }: KpiTileProps) {
+export function KpiTile({ label, value, tone: _tone, icon: _Icon, hint, muted, alert, feature, className, children }: KpiTileProps) {
   return (
-    <div
-      className={cx(
-        'relative flex flex-col overflow-hidden rounded-sheet p-5 shadow-card ring-1 ring-inset',
-        feature ? 'kpi-feature ring-accent-line' : 'bg-surface ring-line/70',
-        className
-      )}
-    >
-      <div className="flex items-center gap-3">
-        <span className={cx('grid h-9 w-9 shrink-0 place-items-center rounded-[11px] ring-1 ring-inset', CHIP[tone])}>
-          <Icon className="h-[18px] w-[18px]" strokeWidth={2} />
-        </span>
-        <dt className="text-sm font-medium text-ink-2">{label}</dt>
-      </div>
+    <div className={cx('relative flex flex-col overflow-hidden rounded-[20px] bg-surface p-5 ring-inset', feature ? 'ring-2 ring-accent' : 'ring-1 ring-line/70', className)}>
+      <dt className="text-[12px] font-extrabold uppercase tracking-wider text-ink-2">{label}</dt>
       <dd
         className={cx(
-          'mt-4 font-semibold leading-none tracking-tight tabular-nums',
-          muted ? 'text-lg text-ink-3' : feature ? 'text-[40px]' : 'text-[32px]',
+          'mt-2 font-display font-extrabold leading-none tracking-tight tabular-nums',
+          muted ? 'text-lg text-ink-3' : feature ? 'text-[40px]' : 'text-[36px]',
           alert ? 'text-danger' : !muted && 'text-ink'
         )}
       >
         {value}
       </dd>
-      {hint && <p className="mt-2 text-sm text-ink-3">{hint}</p>}
+      {hint && <p className="mt-2 text-[13px] text-ink-3">{hint}</p>}
       {children && <div className="mt-auto pt-4">{children}</div>}
     </div>
   );

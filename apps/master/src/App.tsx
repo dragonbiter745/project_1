@@ -1,9 +1,11 @@
 import { useEffect, useState, type ComponentType } from 'react';
-import { BarChart3, Boxes, HeartPulse, MapPin, LogOut, Megaphone, Radio, Settings2, ShieldAlert, Store, TicketPercent, UserPlus, Users, Wallet } from 'lucide-react';
+import { BarChart3, Boxes, HeartPulse, House, MapPin, LogOut, Megaphone, Radio, Settings2, ShieldAlert, Store, TicketPercent, UserPlus, Users, Wallet } from 'lucide-react';
 import { CourtFinance } from '@foodcourt/finance-ui';
-import { ActionToast, BrandMark, Button, StaffLogin, cx, useNow } from '@foodcourt/ui';
+import { ActionToast, BrandMark, Button, cx, useNow } from '@foodcourt/ui';
+import MasterLogin from './login/MasterLogin';
+import { Overview } from './features/overview/Overview';
 import { connectMaster, whenVisible } from '@foodcourt/firebase-client/live';
-import { staffSignIn, staffSignOut, watchStaff, type StaffUser } from '@foodcourt/firebase-client/staff';
+import { staffSignOut, watchStaff, type StaffUser } from '@foodcourt/firebase-client/staff';
 import { Coupons } from './features/coupons/Coupons';
 import { Customers } from './features/customers/Customers';
 import { Insights } from './features/insights/Insights';
@@ -17,10 +19,11 @@ import { Shops } from './features/shops/Shops';
 import { Vendors } from './features/vendors/Vendors';
 import { jsonEqual, useLocal } from './lib/store';
 
-type Page = 'live' | 'money' | 'shops' | 'vendors' | 'insights' | 'customers' | 'coupons' | 'messages' | 'finance' | 'inventory' | 'locations' | 'settings';
+type Page = 'overview' | 'live' | 'money' | 'shops' | 'vendors' | 'insights' | 'customers' | 'coupons' | 'messages' | 'finance' | 'inventory' | 'locations' | 'settings';
 type Group = 'Company' | 'Operations' | 'Growth';
 
-const PAGES: Array<{ key: Page; group: Group; label: string; blurb: string; icon: typeof Radio; component: ComponentType }> = [
+const PAGES: Array<{ key: Page; group: Group; label: string; title?: string; blurb: string; icon: typeof Radio; component: ComponentType }> = [
+  { key: 'overview', group: 'Company', label: 'Overview', title: 'Qrave today', blurb: 'The whole company: every shop, every order, what needs you.', icon: House, component: Overview },
   { key: 'finance', group: 'Company', label: 'Finance', blurb: "Qrave's money: fee income, shop balances, payouts, and revenue and expenses for the year.", icon: Wallet, component: CourtFinance },
   { key: 'inventory', group: 'Company', label: 'Inventory', blurb: 'Tablets, printers and supplies at every campus.', icon: Boxes, component: Inventory },
   { key: 'locations', group: 'Company', label: 'Locations', blurb: 'Every campus Qrave runs in, and opening new ones.', icon: MapPin, component: Locations },
@@ -38,7 +41,7 @@ const GROUPS: Group[] = ['Company', 'Operations', 'Growth'];
 
 const readPage = (): Page => {
   const key = window.location.hash.replace('#/', '') as Page;
-  return PAGES.some((p) => p.key === key) ? key : 'live';
+  return PAGES.some((p) => p.key === key) ? key : 'overview';
 };
 
 const dateFormat = new Intl.DateTimeFormat('en-IN', { weekday: 'long', day: 'numeric', month: 'long', timeZone: 'Asia/Kolkata' });
@@ -49,9 +52,7 @@ export default function App() {
   const [staff, setStaff] = useState<StaffUser | null | undefined>(undefined);
   useEffect(() => watchStaff(setStaff), []);
   if (staff === undefined) return <div className="grain min-h-[100dvh]" aria-busy="true" />;
-  if (!staff) {
-    return <StaffLogin title="Operations console" subtitle="Court manager sign-in. Kitchen accounts use the kitchen display instead." onSubmit={staffSignIn} />;
-  }
+  if (!staff) return <MasterLogin />;
   if (staff.role !== 'master') return <NoAccess email={staff.email} />;
   return <Console staff={staff} />;
 }
@@ -110,7 +111,7 @@ function Console({ staff }: { staff: StaffUser }) {
         <div className="flex items-center gap-3 px-2">
           <div className="min-w-0">
             <img src="/qrave-wordmark.png" alt="Qrave" width="420" height="149" className="h-9 w-auto select-none" draggable={false} />
-            <p className="mt-1 text-xs font-medium text-ink-3">Operations console</p>
+            <p className="mt-1 text-[11px] font-extrabold uppercase tracking-[0.12em] text-ink-3">Company console</p>
           </div>
         </div>
 
@@ -128,7 +129,7 @@ function Console({ staff }: { staff: StaffUser }) {
                 onClick={() => go(key)}
                 className={cx(
                   'group relative flex h-11 w-full items-center gap-3 rounded-field px-3 text-sm font-medium transition-[background-color,color,box-shadow] duration-200',
-                  active ? 'bg-surface text-ink shadow-card ring-1 ring-inset ring-line/70' : 'text-ink-3 hover:bg-surface/80 hover:text-ink'
+                  active ? 'bg-accent-tint text-accent-ink' : 'text-ink-3 hover:bg-surface/80 hover:text-ink'
                 )}
               >
                 <span
@@ -140,6 +141,7 @@ function Console({ staff }: { staff: StaffUser }) {
                 />
                 <Icon className={cx('h-[18px] w-[18px] transition-colors', active ? 'text-accent-ink' : 'text-ink-3 group-hover:text-ink-2')} strokeWidth={2} />
                 {label}
+                {key === 'live' && live.active > 0 && <span className="ml-auto grid h-6 min-w-6 place-items-center rounded-full bg-ready-tint px-1.5 text-[12px] font-bold text-ready">{live.active}</span>}
               </button>
             );
           })}
@@ -188,7 +190,7 @@ function Console({ staff }: { staff: StaffUser }) {
                 <BrandMark size="sm" />
               </span>
               <div className="min-w-0">
-                <h1 className="truncate font-display text-[30px] font-bold leading-tight text-ink">{current.label}</h1>
+                <h1 className="truncate font-display text-[34px] font-extrabold leading-tight tracking-tight text-ink">{current.title ?? current.label}</h1>
                 <p className="mt-0.5 hidden text-sm text-ink-3 sm:block">{current.blurb}</p>
               </div>
             </div>

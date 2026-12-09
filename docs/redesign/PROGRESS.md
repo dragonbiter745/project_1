@@ -81,38 +81,38 @@ Status key: `[x]` built and checked, `[~]` partly built (see note), `[ ]` not st
 
 ### Company console — apps/master
 
-- [ ] 066 `MOverview.dc.html` — 1 Overview: needs-you inbox, company today (1440×1340)
-- [ ] 067 `MFinance.dc.html` — 2 Finance: the whole year, ₹1 fee + commission (1440×1660)
-- [ ] 068 `MBooks.dc.html` — 3 Books: spends and earnings ledger (1440×1280)
-- [ ] 069 `MInventory.dc.html` — 4 Inventory: devices and supplies (1440×1300)
-- [ ] 070 `MLocations.dc.html` — 5 Locations: campuses, add a new one (1440×1000)
-- [ ] 071 `MLive.dc.html` — 6 Live orders across every kitchen (1440×900)
-- [ ] 072 `MShops.dc.html` — 7 Shops: live, coming soon, go-live checklist (1440×1050)
-- [ ] 073 `MShopSetup.dc.html` — Shop setup: add shop, logins, invites, remove (1440×1350)
-- [ ] 074 `MPayments.dc.html` — 8 Payments: health, refunds, payouts (1440×1260)
-- [ ] 075 `MMoneyHealth.dc.html` — Money health: sweeper, Razorpay checks, alerts (1440×1300)
-- [ ] 076 `MSettings.dc.html` — 9 Settings: switches, fee, team (1440×1180)
-- [ ] 077 `MGrowth.dc.html` — 10 Growth: customers, coupons, messages (1440×1100)
-- [ ] 078 `MCustomers.dc.html` — Customers: groups and detail (1440×1100)
-- [ ] 079 `MMessages.dc.html` — Messages: audiences, channels, schedule, history (1440×1500)
-- [ ] 080 `MCoupons.dc.html` — Coupons: all codes and statuses (1440×1100)
-- [ ] 081 `MInsights.dc.html` — 11 Insights: day, week, month, compare (1440×1220)
-- [ ] 082 `MLogin.dc.html` — 12 Sign-in (Qrave team only) (1440×900)
-- [ ] 083 `MOverviewPhone.dc.html` — P1 Overview: needs-you inbox, company today (390×2950)
-- [ ] 084 `MFinancePhone.dc.html` — P2 Finance: the whole year, ₹1 fee + commission (390×2600)
-- [ ] 085 `MBooksPhone.dc.html` — P3 Books: spends and earnings ledger (390×2480)
-- [ ] 086 `MInventoryPhone.dc.html` — P4 Inventory: devices and supplies (390×2380)
-- [ ] 087 `MLocationsPhone.dc.html` — P5 Locations: campuses, add a new one (390×1900)
-- [ ] 088 `MLivePhone.dc.html` — P6 Live orders across every kitchen (390×1800)
-- [ ] 089 `MShopsPhone.dc.html` — P7 Shops: live, coming soon, go-live checklist (390×2200)
-- [ ] 090 `MShopSetupPhone.dc.html` — Shop setup (phone) (390×2900)
-- [ ] 091 `MPaymentsPhone.dc.html` — P8 Payments: health, refunds, payouts (390×2570)
-- [ ] 092 `MMoneyHealthPhone.dc.html` — Money health (phone) (390×2700)
-- [ ] 093 `MSettingsPhone.dc.html` — P9 Settings: switches, fee, team (390×1700)
-- [ ] 094 `MGrowthPhone.dc.html` — P10 Growth: customers, coupons, messages (390×2400)
-- [ ] 095 `MCustomersPhone.dc.html` — Customers (phone) (390×2600)
-- [ ] 096 `MMessagesPhone.dc.html` — Messages (phone) (390×3100)
-- [ ] 097 `MCouponsPhone.dc.html` — Coupons (phone) (390×2600)
-- [ ] 098 `MInsightsPhone.dc.html` — P11 Insights: day, week, month, compare (390×2300)
-- [ ] 099 `MLoginPhone.dc.html` — P12 Sign-in (Qrave team only) (390×1200)
-- [ ] 100 `MMorePhone.dc.html` — P13 More: every section (390×1400)
+- [~] 066 `MOverview.dc.html` — 1 Overview: needs-you inbox, company today (1440×1340) Built (no check yet): Needs you list (stuck tickets, paused shops, maintenance, payments off), today KPIs incl. Qrave fee, shops grid; `features/overview/Overview.tsx`. Left: revenue-by-month chart and Locations card (need a finance series), Books/Inventory alerts, search box.
+- [~] 067 `MFinance.dc.html` — 2 Finance: the whole year, ₹1 fee + commission (1440×1660) Partly: new console shell (canvas rail, headings, KPI tiles, sign-in); this page body keeps its existing layout, not yet matched to the canvas.
+- [~] 068 `MBooks.dc.html` — 3 Books: spends and earnings ledger (1440×1280) Partly: new console shell (canvas rail, headings, KPI tiles, sign-in); this page body keeps its existing layout, not yet matched to the canvas.
+- [~] 069 `MInventory.dc.html` — 4 Inventory: devices and supplies (1440×1300) Partly: new console shell (canvas rail, headings, KPI tiles, sign-in); this page body keeps its existing layout, not yet matched to the canvas.
+- [~] 070 `MLocations.dc.html` — 5 Locations: campuses, add a new one (1440×1000) Partly: new console shell (canvas rail, headings, KPI tiles, sign-in); this page body keeps its existing layout, not yet matched to the canvas.
+- [~] 071 `MLive.dc.html` — 6 Live orders across every kitchen (1440×900) Partly: new console shell (canvas rail, headings, KPI tiles, sign-in); this page body keeps its existing layout, not yet matched to the canvas.
+- [~] 072 `MShops.dc.html` — 7 Shops: live, coming soon, go-live checklist (1440×1050) Partly: new console shell (canvas rail, headings, KPI tiles, sign-in); this page body keeps its existing layout, not yet matched to the canvas.
+- [~] 073 `MShopSetup.dc.html` — Shop setup: add shop, logins, invites, remove (1440×1350) Partly: new console shell (canvas rail, headings, KPI tiles, sign-in); this page body keeps its existing layout, not yet matched to the canvas.
+- [~] 074 `MPayments.dc.html` — 8 Payments: health, refunds, payouts (1440×1260) Partly: new console shell (canvas rail, headings, KPI tiles, sign-in); this page body keeps its existing layout, not yet matched to the canvas.
+- [~] 075 `MMoneyHealth.dc.html` — Money health: sweeper, Razorpay checks, alerts (1440×1300) Partly: new console shell (canvas rail, headings, KPI tiles, sign-in); this page body keeps its existing layout, not yet matched to the canvas.
+- [~] 076 `MSettings.dc.html` — 9 Settings: switches, fee, team (1440×1180) Partly: new console shell (canvas rail, headings, KPI tiles, sign-in); this page body keeps its existing layout, not yet matched to the canvas.
+- [~] 077 `MGrowth.dc.html` — 10 Growth: customers, coupons, messages (1440×1100) Partly: new console shell (canvas rail, headings, KPI tiles, sign-in); this page body keeps its existing layout, not yet matched to the canvas.
+- [~] 078 `MCustomers.dc.html` — Customers: groups and detail (1440×1100) Partly: new console shell (canvas rail, headings, KPI tiles, sign-in); this page body keeps its existing layout, not yet matched to the canvas.
+- [~] 079 `MMessages.dc.html` — Messages: audiences, channels, schedule, history (1440×1500) Partly: new console shell (canvas rail, headings, KPI tiles, sign-in); this page body keeps its existing layout, not yet matched to the canvas.
+- [~] 080 `MCoupons.dc.html` — Coupons: all codes and statuses (1440×1100) Partly: new console shell (canvas rail, headings, KPI tiles, sign-in); this page body keeps its existing layout, not yet matched to the canvas.
+- [~] 081 `MInsights.dc.html` — 11 Insights: day, week, month, compare (1440×1220) Partly: new console shell (canvas rail, headings, KPI tiles, sign-in); this page body keeps its existing layout, not yet matched to the canvas.
+- [~] 082 `MLogin.dc.html` — 12 Sign-in (Qrave team only) (1440×900) Built (no check yet): split sign-in for the Qrave team (`login/MasterLogin.tsx`).
+- [~] 083 `MOverviewPhone.dc.html` — P1 Overview: needs-you inbox, company today (390×2950) Same page on a phone (single column).
+- [~] 084 `MFinancePhone.dc.html` — P2 Finance: the whole year, ₹1 fee + commission (390×2600) Partly: new console shell (canvas rail, headings, KPI tiles, sign-in); this page body keeps its existing layout, not yet matched to the canvas.
+- [~] 085 `MBooksPhone.dc.html` — P3 Books: spends and earnings ledger (390×2480) Partly: new console shell (canvas rail, headings, KPI tiles, sign-in); this page body keeps its existing layout, not yet matched to the canvas.
+- [~] 086 `MInventoryPhone.dc.html` — P4 Inventory: devices and supplies (390×2380) Partly: new console shell (canvas rail, headings, KPI tiles, sign-in); this page body keeps its existing layout, not yet matched to the canvas.
+- [~] 087 `MLocationsPhone.dc.html` — P5 Locations: campuses, add a new one (390×1900) Partly: new console shell (canvas rail, headings, KPI tiles, sign-in); this page body keeps its existing layout, not yet matched to the canvas.
+- [~] 088 `MLivePhone.dc.html` — P6 Live orders across every kitchen (390×1800) Partly: new console shell (canvas rail, headings, KPI tiles, sign-in); this page body keeps its existing layout, not yet matched to the canvas.
+- [~] 089 `MShopsPhone.dc.html` — P7 Shops: live, coming soon, go-live checklist (390×2200) Partly: new console shell (canvas rail, headings, KPI tiles, sign-in); this page body keeps its existing layout, not yet matched to the canvas.
+- [~] 090 `MShopSetupPhone.dc.html` — Shop setup (phone) (390×2900) Partly: new console shell (canvas rail, headings, KPI tiles, sign-in); this page body keeps its existing layout, not yet matched to the canvas.
+- [~] 091 `MPaymentsPhone.dc.html` — P8 Payments: health, refunds, payouts (390×2570) Partly: new console shell (canvas rail, headings, KPI tiles, sign-in); this page body keeps its existing layout, not yet matched to the canvas.
+- [~] 092 `MMoneyHealthPhone.dc.html` — Money health (phone) (390×2700) Partly: new console shell (canvas rail, headings, KPI tiles, sign-in); this page body keeps its existing layout, not yet matched to the canvas.
+- [~] 093 `MSettingsPhone.dc.html` — P9 Settings: switches, fee, team (390×1700) Partly: new console shell (canvas rail, headings, KPI tiles, sign-in); this page body keeps its existing layout, not yet matched to the canvas.
+- [~] 094 `MGrowthPhone.dc.html` — P10 Growth: customers, coupons, messages (390×2400) Partly: new console shell (canvas rail, headings, KPI tiles, sign-in); this page body keeps its existing layout, not yet matched to the canvas.
+- [~] 095 `MCustomersPhone.dc.html` — Customers (phone) (390×2600) Partly: new console shell (canvas rail, headings, KPI tiles, sign-in); this page body keeps its existing layout, not yet matched to the canvas.
+- [~] 096 `MMessagesPhone.dc.html` — Messages (phone) (390×3100) Partly: new console shell (canvas rail, headings, KPI tiles, sign-in); this page body keeps its existing layout, not yet matched to the canvas.
+- [~] 097 `MCouponsPhone.dc.html` — Coupons (phone) (390×2600) Partly: new console shell (canvas rail, headings, KPI tiles, sign-in); this page body keeps its existing layout, not yet matched to the canvas.
+- [~] 098 `MInsightsPhone.dc.html` — P11 Insights: day, week, month, compare (390×2300) Partly: new console shell (canvas rail, headings, KPI tiles, sign-in); this page body keeps its existing layout, not yet matched to the canvas.
+- [~] 099 `MLoginPhone.dc.html` — P12 Sign-in (Qrave team only) (390×1200) Same form on a phone.
+- [~] 100 `MMorePhone.dc.html` — P13 More: every section (390×1400) Partly: new console shell (canvas rail, headings, KPI tiles, sign-in); this page body keeps its existing layout, not yet matched to the canvas.
