@@ -1,5 +1,5 @@
 import { BellRing, MonitorSmartphone, Timer } from 'lucide-react';
-import { BrandMark, Button } from '@foodcourt/ui';
+import { BrandMark } from '@foodcourt/ui';
 
 const CHECKS = [
   { icon: BellRing, text: 'Rings for every new order until it is accepted' },
@@ -17,7 +17,7 @@ export function StartOverlay({ shopName, onStart }: { shopName: string; onStart:
     >
       <div className="spotlight w-full max-w-md rounded-[28px] bg-surface p-8 text-center shadow-float ring-1 ring-inset ring-line/70">
         <BrandMark size="lg" className="mx-auto" />
-        <h1 id="start-title" className="mt-6 font-display text-[30px] font-bold leading-tight text-ink">
+        <h1 id="start-title" className="mt-6 font-display text-[34px] font-extrabold leading-tight tracking-tight text-ink">
           {shopName} kitchen
         </h1>
         <p className="mt-2 text-base text-ink-3">One tap to start service.</p>
@@ -31,9 +31,9 @@ export function StartOverlay({ shopName, onStart }: { shopName: string; onStart:
             </li>
           ))}
         </ul>
-        <Button variant="accent" size="lg" block className="mt-7" onClick={onStart} autoFocus>
+        <button type="button" onClick={onStart} autoFocus className="pressable mt-7 h-[64px] w-full rounded-[18px] bg-accent text-[19px] font-extrabold text-ink">
           Start service
-        </Button>
+        </button>
       </div>
     </div>
   );

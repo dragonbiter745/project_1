@@ -2,12 +2,13 @@ import { useEffect, useState } from 'react';
 import { LogOut, ShieldAlert } from 'lucide-react';
 import type { SubOrder } from '@foodcourt/shared';
 import { VENDOR_LOGIN_LABEL } from '@foodcourt/shared';
-import { ActionToast, Button, PauseSheet, SetPassword, StaffLogin, run, useNow, useWakeLock } from '@foodcourt/ui';
+import { ActionToast, Button, PauseSheet, SetPassword, run, useNow, useWakeLock } from '@foodcourt/ui';
+import KitchenLogin from './login/KitchenLogin';
 import { finishInvite, lookupInvite } from '@foodcourt/firebase-client/vendor-access';
 import { connectVendor, loadShopList } from '@foodcourt/firebase-client/live';
 import { AnnouncementBar } from './features/board/AnnouncementBar';
 
-import { staffSignIn, staffSignOut, watchStaff, type StaffUser } from '@foodcourt/firebase-client/staff';
+import { staffSignOut, watchStaff, type StaffUser } from '@foodcourt/firebase-client/staff';
 import { pauseOrders, resumeOrders, sendHeartbeat } from '@foodcourt/firebase-client/ops';
 import { Board } from './features/board/Board';
 
@@ -65,7 +66,7 @@ function Main() {
   useEffect(() => watchStaff(setStaff), []);
 
   if (staff === undefined) return <div className="grain ambient min-h-[100dvh]" aria-busy="true" />;
-  if (!staff) return <StaffLogin title="Kitchen sign-in" subtitle="Use the login for your shop. Orders for your kitchen appear the moment diners pay." onSubmit={staffSignIn} />;
+  if (!staff) return <KitchenLogin />;
   // Kitchen roles only: a shop's finance login has a vendorId too but must not run the kitchen.
   const kitchen = staff.role === 'master' || ((staff.role === 'vendorAdmin' || staff.role === 'vendorStaff') && staff.vendorId);
   if (!kitchen) return <NoAccess email={staff.email} />;
