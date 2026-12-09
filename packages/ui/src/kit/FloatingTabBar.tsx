@@ -8,6 +8,8 @@ export interface FloatingTab {
   icon: ComponentType<{ className?: string; strokeWidth?: number }>;
   /** A number, or true for a dot. Gone when 0 or false. */
   badge?: number | boolean;
+  /** How the icon moves when the tab is picked. */
+  motion?: 'bounce' | 'swing' | 'wiggle' | 'print';
   /** Hold the tab for a menu of shortcuts. */
   shortcuts?: Array<{ label: string; run: () => void }>;
 }
@@ -27,15 +29,45 @@ interface Props {
 
 const reduced = () => typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
 
+const EASE = 'cubic-bezier(0.23, 1, 0.32, 1)';
+
+// Each icon moves in its own way, then a soft ring spreads from it.
+const MOTIONS: Record<NonNullable<FloatingTab['motion']>, Keyframe[]> = {
+  bounce: [
+    { transform: 'translateY(0) scale(1)' },
+    { transform: 'translateY(3px) scale(0.86, 1.1)', offset: 0.2 },
+    { transform: 'translateY(-7px) scale(1.12, 0.94)', offset: 0.5 },
+    { transform: 'translateY(0) scale(1)' },
+  ],
+  swing: [
+    { transform: 'rotate(0) scale(1)' },
+    { transform: 'rotate(-16deg) scale(1.12)', offset: 0.3 },
+    { transform: 'rotate(11deg) scale(1.08)', offset: 0.6 },
+    { transform: 'rotate(0) scale(1)' },
+  ],
+  wiggle: [
+    { transform: 'scale(1) rotate(0)' },
+    { transform: 'scale(1.28) rotate(-24deg)', offset: 0.35 },
+    { transform: 'scale(1.08) rotate(8deg)', offset: 0.7 },
+    { transform: 'scale(1) rotate(0)' },
+  ],
+  print: [
+    { transform: 'translateY(0) scaleY(1)', transformOrigin: 'top' },
+    { transform: 'translateY(-3px) scaleY(0.82)', transformOrigin: 'top', offset: 0.25 },
+    { transform: 'translateY(2px) scaleY(1.16)', transformOrigin: 'top', offset: 0.6 },
+    { transform: 'translateY(0) scaleY(1)', transformOrigin: 'top' },
+  ],
+};
+
 /**
- * The phone's tab bar as a floating, frosted pill: it tucks away while you scroll down and comes back when you scroll
- * up, a pill slides to the tab you pick, the icon pops, the phone gives a light tap, and holding a tab opens its
- * shortcuts. Tapping the tab you are already on is left to the caller (scroll to top, then back to the root).
+ * The phone's tab bar as a floating, frosted pill. While you scroll down it shrinks into a small pill (icons only) and
+ * grows back when you scroll up. A dark pill slides to the tab you pick, the icon plays its own little animation with
+ * a ring spreading out, the phone gives a light tap, and holding a tab opens its shortcuts. Tapping the tab you are
+ * already on is left to the caller (scroll to top, then back to the root).
  */
 export function FloatingTabBar({ tabs, active, onSelect, label, hideOnScroll = true, suppressed = false, className }: Props) {
   useHideOnScroll(hideOnScroll);
-  const scrollHidden = useNavHidden();
-  const hidden = scrollHidden || suppressed;
+  const compact = useNavHidden();
   const [menu, setMenu] = useState<string | null>(null);
   const press = useRef<{ key: string; timer: ReturnType<typeof setTimeout>; long: boolean } | null>(null);
   const index = tabs.findIndex((t) => t.key === active);
@@ -48,9 +80,10 @@ export function FloatingTabBar({ tabs, active, onSelect, label, hideOnScroll = t
     return () => window.removeEventListener('pointerdown', close, { capture: true });
   }, [menu]);
 
-  const pop = (el: Element | null) => {
-    if (!el || reduced()) return;
-    el.animate([{ transform: 'scale(1)' }, { transform: 'scale(0.78)', offset: 0.25 }, { transform: 'scale(1.18)', offset: 0.6 }, { transform: 'scale(1)' }], { duration: 360, easing: 'cubic-bezier(0.23, 1, 0.32, 1)' });
+  const play = (button: HTMLElement, motion: FloatingTab['motion'] = 'bounce') => {
+    if (reduced()) return;
+    button.querySelector('[data-glyph]')?.animate(MOTIONS[motion], { duration: 520, easing: EASE });
+    button.querySelector('[data-ring]')?.animate([{ transform: 'scale(0.3)', opacity: 0.55 }, { transform: 'scale(2.1)', opacity: 0 }], { duration: 620, easing: 'cubic-bezier(0.2, 0.7, 0.2, 1)' });
   };
 
   const start = (tab: FloatingTab) => {
@@ -71,15 +104,16 @@ export function FloatingTabBar({ tabs, active, onSelect, label, hideOnScroll = t
       aria-label={label}
       aria-hidden={suppressed || undefined}
       inert={suppressed || undefined}
-      data-hidden={hidden}
+      data-hidden={suppressed}
+      data-compact={compact}
       className={cx(
         'pointer-events-none fixed inset-x-0 bottom-0 z-float flex justify-center px-4 pb-[max(12px,env(safe-area-inset-bottom))] transition-[transform,opacity] duration-300 ease-[cubic-bezier(0.23,1,0.32,1)] data-[hidden=true]:translate-y-[calc(100%+16px)] data-[hidden=true]:opacity-0 motion-reduce:transition-none',
         className
       )}
     >
-      <div className="pointer-events-auto relative w-full max-w-[380px]">
+      <div className="pointer-events-auto relative w-full transition-[max-width] duration-[380ms] ease-[cubic-bezier(0.23,1,0.32,1)] motion-reduce:transition-none" style={{ maxWidth: compact ? 232 : 380 }}>
         {menu && (
-          <ul role="menu" aria-label={`${tabs.find((t) => t.key === menu)?.label} shortcuts`} className="absolute bottom-[calc(100%+10px)] right-0 min-w-[200px] overflow-hidden rounded-2xl bg-ink p-1.5 text-white shadow-float">
+          <ul role="menu" aria-label={`${tabs.find((t) => t.key === menu)?.label} shortcuts`} className="nav-pop absolute bottom-[calc(100%+12px)] right-0 min-w-[220px] origin-bottom-right overflow-hidden rounded-[22px] bg-ink/95 p-1.5 text-white shadow-float backdrop-blur-xl">
             {tabs.find((t) => t.key === menu)?.shortcuts?.map((s) => (
               <li key={s.label} role="none">
                 <button
@@ -99,7 +133,10 @@ export function FloatingTabBar({ tabs, active, onSelect, label, hideOnScroll = t
             ))}
           </ul>
         )}
-        <div className="relative flex h-[62px] items-center rounded-full bg-white/80 p-1.5 shadow-[0_10px_30px_-8px_rgb(28_20_16/0.35)] ring-1 ring-inset ring-black/5 backdrop-blur-xl backdrop-saturate-150">
+        <div
+          className="relative flex items-center rounded-full bg-white/80 p-1.5 shadow-[0_10px_30px_-8px_rgb(28_20_16/0.35)] ring-1 ring-inset ring-black/5 backdrop-blur-xl backdrop-saturate-150 transition-[height] duration-[380ms] ease-[cubic-bezier(0.23,1,0.32,1)] motion-reduce:transition-none"
+          style={{ height: compact ? 48 : 62 }}
+        >
           {index >= 0 && (
             <span
               aria-hidden
@@ -127,13 +164,16 @@ export function FloatingTabBar({ tabs, active, onSelect, label, hideOnScroll = t
                     return;
                   }
                   haptic();
-                  pop(e.currentTarget.querySelector('[data-icon]'));
+                  play(e.currentTarget, tab.motion);
                   onSelect(tab.key);
                 }}
                 className={cx('pressable relative z-10 flex h-full min-w-0 flex-1 flex-col items-center justify-center gap-0.5 rounded-full text-[10.5px] font-extrabold tracking-wide transition-colors duration-200', on ? 'text-white' : 'text-ink-2')}
               >
                 <span data-icon className="relative">
-                  <Icon className="h-[22px] w-[22px]" strokeWidth={on ? 2.4 : 2} />
+                  <span data-ring aria-hidden className="pointer-events-none absolute left-1/2 top-1/2 -ml-[17px] -mt-[17px] h-[34px] w-[34px] rounded-full bg-accent opacity-0" />
+                  <span data-glyph className="block">
+                    <Icon className="h-[22px] w-[22px]" strokeWidth={on ? 2.4 : 2} />
+                  </span>
                   {tab.badge ? (
                     <span
                       key={typeof tab.badge === 'number' ? tab.badge : 'dot'}
@@ -147,7 +187,12 @@ export function FloatingTabBar({ tabs, active, onSelect, label, hideOnScroll = t
                     </span>
                   ) : null}
                 </span>
-                {tab.label}
+                <span
+                  className="block overflow-hidden transition-[max-height,opacity] duration-300 ease-[cubic-bezier(0.23,1,0.32,1)] motion-reduce:transition-none"
+                  style={{ maxHeight: compact ? 0 : 14, opacity: compact ? 0 : 1 }}
+                >
+                  {tab.label}
+                </span>
               </button>
             );
           })}

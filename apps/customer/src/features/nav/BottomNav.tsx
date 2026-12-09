@@ -49,10 +49,10 @@ export function BottomNav() {
   if (last) shortcuts.push({ label: 'Reorder my last order', run: () => reorderLast(last) });
 
   const tabs: FloatingTab[] = [
-    { key: 'home', label: 'Home', icon: Home },
-    { key: 'shop', label: 'Shops', icon: Store },
-    { key: 'search', label: 'Search', icon: Search },
-    { key: 'orders', label: 'Orders', icon: Receipt, badge: live.length || false, shortcuts },
+    { key: 'home', label: 'Home', icon: Home, motion: 'bounce' },
+    { key: 'shop', label: 'Shops', icon: Store, motion: 'swing' },
+    { key: 'search', label: 'Search', icon: Search, motion: 'wiggle' },
+    { key: 'orders', label: 'Orders', icon: Receipt, motion: 'print', badge: live.length || false, shortcuts },
   ];
   const active = page.name === 'home' ? 'home' : 'shop';
 

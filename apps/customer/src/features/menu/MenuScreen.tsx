@@ -33,6 +33,8 @@ const clock = (hhmm: string): string => {
 };
 
 /** A shop's full menu, like the canvas (04): dark shop header, sticky section chips, then every section in order. */
+const TITLE_BAR = 52;
+
 export default function MenuScreen({ target }: MenuScreenProps) {
   const go = useNav((s) => s.go);
   const vendors = useLocal((s) => s.vendors, jsonEqual);
@@ -87,10 +89,22 @@ export default function MenuScreen({ target }: MenuScreenProps) {
   }, [sections, popular]);
   const heroTone = toneById.get(sections[0]?.id ?? '') ?? [...toneById.values()][0];
 
+  // The big shop name collapses into a slim bar at the top once it scrolls out of sight.
+  const titleRef = useRef<HTMLHeadingElement>(null);
+  const [collapsed, setCollapsed] = useState(false);
+  useEffect(() => {
+    const el = titleRef.current;
+    if (!el) return;
+    const io = new IntersectionObserver(([e]) => setCollapsed(!e!.isIntersecting && e!.boundingClientRect.top < 0), { rootMargin: '-64px 0px 0px 0px' });
+    io.observe(el);
+    return () => io.disconnect();
+  }, [vendor?.id]);
+
   const jumpTo = (id: string) => {
     const el = document.getElementById(shelfDomId(id));
     if (!el) return;
-    const offset = (railRef.current?.getBoundingClientRect().height ?? 0) + 8;
+    // The slim title bar is open by the time the page lands, so leave room for it whether or not it is open now.
+    const offset = (railRef.current?.getBoundingClientRect().height ?? 0) + (collapsed ? 0 : TITLE_BAR) + 8;
     window.scrollTo({ top: el.getBoundingClientRect().top + window.scrollY - offset, behavior: prefersReducedMotion() ? 'auto' : 'smooth' });
   };
 
@@ -142,7 +156,7 @@ export default function MenuScreen({ target }: MenuScreenProps) {
               ) : (
                 <span className="grid h-[52px] w-[52px] place-items-center rounded-full bg-white/15 text-[17px] font-extrabold">{vendor.code}</span>
               )}
-              <h1 className="mt-3 font-display text-[40px] font-extrabold leading-none tracking-tight">{vendor.name}</h1>
+              <h1 ref={titleRef} className="mt-3 font-display text-[40px] font-extrabold leading-none tracking-tight">{vendor.name}</h1>
               <div className="mt-4 flex flex-wrap gap-2 text-[13px] font-bold">
                 <span className={cx('inline-flex items-center gap-1.5 rounded-full px-3 py-1.5', open ? 'bg-ready text-white' : 'bg-white/15')}>
                   <i className={cx('h-2 w-2 rounded-full', open ? 'bg-white' : 'bg-white/60')} />
@@ -160,6 +174,17 @@ export default function MenuScreen({ target }: MenuScreenProps) {
       </header>
 
       <nav ref={railRef} aria-label="Sections" className="sticky top-0 z-header border-b border-line/80 bg-white/95 backdrop-blur-xl">
+        <div className="overflow-hidden transition-[height] duration-300 ease-[cubic-bezier(0.23,1,0.32,1)] motion-reduce:transition-none" style={{ height: collapsed ? TITLE_BAR : 0 }} aria-hidden={!collapsed}>
+          <div className="mx-auto flex h-[52px] max-w-md items-center gap-2 px-3 md:max-w-5xl">
+            <button type="button" tabIndex={collapsed ? 0 : -1} onClick={() => go({ name: 'home' })} aria-label="Home" className="pressable grid h-10 w-10 shrink-0 place-items-center rounded-full">
+              <ChevronLeft className="h-6 w-6" strokeWidth={2.4} />
+            </button>
+            <span className={cx('min-w-0 flex-1 truncate font-display text-[19px] font-extrabold tracking-tight transition-[opacity,transform] duration-300 ease-[cubic-bezier(0.23,1,0.32,1)]', collapsed ? 'translate-y-0 opacity-100' : 'translate-y-2 opacity-0')}>{vendor?.name}</span>
+            <button type="button" tabIndex={collapsed ? 0 : -1} onClick={openSearch} aria-label="Search dishes" className="pressable grid h-10 w-10 shrink-0 place-items-center rounded-full">
+              <Search className="h-5 w-5" strokeWidth={2.4} />
+            </button>
+          </div>
+        </div>
         <div className="mx-auto flex max-w-md gap-2.5 overflow-x-auto px-4 py-3 md:max-w-5xl">
           {sections.map((c) => (
             <button key={c.id} type="button" aria-current={c.id === current ? 'true' : undefined} onClick={() => jumpTo(c.id)} className={cx(chip, c.id === current ? 'bg-ink text-white ring-ink' : 'bg-surface text-ink ring-line-strong')}>

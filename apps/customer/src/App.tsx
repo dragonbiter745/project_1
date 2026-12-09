@@ -1,6 +1,7 @@
 import { DetailsSheet } from './features/auth/DetailsSheet';
 import { LoginSheet } from './features/auth/LoginSheet';
 import { CouponSheet } from './features/coupons/CouponSheet';
+import { SwipeNav } from './features/nav/SwipeNav';
 import { Suspense, lazy, useEffect, useState } from 'react';
 import { warmAuthWhenIdle } from './lib/firebase';
 
@@ -87,6 +88,7 @@ function WebApp() {
   const page = useNav((s) => s.page);
   return (
     <div className="min-h-[100dvh]">
+      <SwipeNav>
       <DesktopFrame>
       {page.name === 'home' ? (
         <HomeScreen />
@@ -100,6 +102,7 @@ function WebApp() {
         </Suspense>
       )}
       </DesktopFrame>
+      </SwipeNav>
       <BottomNav />
       <Layers session={session} />
     </div>

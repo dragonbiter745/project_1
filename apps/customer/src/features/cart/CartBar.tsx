@@ -44,7 +44,7 @@ export function CartBar() {
   }, [items, vendors]);
 
   return (
-    <div className={`pointer-events-none fixed inset-x-0 z-float px-3 transition-[bottom] duration-300 ease-[cubic-bezier(0.23,1,0.32,1)] md:bottom-4 lg:hidden ${searching ? 'bottom-[calc(92px+env(safe-area-inset-bottom))]' : navHidden ? 'bottom-[calc(14px+env(safe-area-inset-bottom))]' : 'bottom-[calc(88px+env(safe-area-inset-bottom))]'}`}>
+    <div className={`pointer-events-none fixed inset-x-0 z-float px-3 transition-[bottom] duration-300 ease-[cubic-bezier(0.23,1,0.32,1)] md:bottom-4 lg:hidden ${searching ? 'bottom-[calc(92px+env(safe-area-inset-bottom))]' : navHidden ? 'bottom-[calc(74px+env(safe-area-inset-bottom))]' : 'bottom-[calc(88px+env(safe-area-inset-bottom))]'}`}>
       <div data-visible={visible} inert={!visible} className="float-bar pointer-events-auto mx-auto max-w-md data-[visible=false]:opacity-0">
         <button
           ref={buttonRef}
