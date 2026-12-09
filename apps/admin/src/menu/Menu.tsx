@@ -50,6 +50,47 @@ export function Menu({ vendorId }: { vendorId: string }) {
   const itemOrdering = !needle && current !== null && ordering === current.id;
   const sectionOrdering = ordering === 'sections';
 
+  if (sectionOrdering) {
+    return (
+      <div className="mx-auto max-w-[720px] space-y-4">
+        <header className="flex items-center justify-between gap-3">
+          <h1 className="font-display text-[28px] font-bold leading-none tracking-tight text-ink md:text-[34px]">Order sections</h1>
+          <button type="button" onClick={() => openSection(null)} className="pressable inline-flex h-12 shrink-0 items-center justify-center rounded-[14px] bg-accent px-5 text-[15px] font-bold text-ink">
+            + Add section
+          </button>
+        </header>
+        <p className="text-[14px] text-ink-3">What diners see. Changes show up right away. Move sections to change their order on the menu.</p>
+        <ul className="space-y-3">
+          {categories.map((c, ci) => (
+            <li key={c.id} className="flex items-center gap-3 rounded-[20px] bg-surface p-3 shadow-card ring-1 ring-inset ring-line/70">
+              <span className="flex shrink-0 flex-col gap-1">
+                <button type="button" aria-label={`Move ${c.name} up`} disabled={ci === 0} onClick={() => move(categories.map((x) => x.id), ci, -1)} className="pressable grid h-9 w-9 place-items-center rounded-[10px] bg-surface text-ink ring-1 ring-inset ring-line-strong disabled:opacity-30">
+                  <ArrowUp className="h-4 w-4" />
+                </button>
+                <button type="button" aria-label={`Move ${c.name} down`} disabled={ci === categories.length - 1} onClick={() => move(categories.map((x) => x.id), ci, 1)} className="pressable grid h-9 w-9 place-items-center rounded-[10px] bg-surface text-ink ring-1 ring-inset ring-line-strong disabled:opacity-30">
+                  <ArrowDown className="h-4 w-4" />
+                </button>
+              </span>
+              <span className="min-w-0 flex-1">
+                <span className="block text-[17px] font-bold leading-tight text-ink">{c.name}</span>
+                <span className="block text-[13px] text-ink-3">
+                  {mealsOf(c).length ? `Shows under ${mealsOf(c).map((m) => MEAL_LABELS[m]).join(', ')}` : 'Shows under All only'} · {c.items.length} {c.items.length === 1 ? 'dish' : 'dishes'}
+                </span>
+              </span>
+              <button type="button" onClick={() => openSection(c)} aria-label={`Edit section ${c.name}`} className="pressable inline-flex h-10 shrink-0 items-center rounded-[12px] bg-surface px-5 text-[14px] font-bold text-ink ring-1 ring-inset ring-line-strong">
+                Edit
+              </button>
+            </li>
+          ))}
+        </ul>
+        <button type="button" onClick={() => setOrdering(null)} className="pressable inline-flex h-12 w-full items-center justify-center rounded-[14px] bg-ink text-[15px] font-bold text-white">
+          Done ordering
+        </button>
+        <SectionSheet open={section.open} onClose={() => setSection((x) => ({ ...x, open: false }))} target={section.target} />
+      </div>
+    );
+  }
+
   return (
     <div className="space-y-4 md:space-y-5">
       <header className="flex items-center gap-3 md:items-end md:justify-between">
@@ -86,13 +127,10 @@ export function Menu({ vendorId }: { vendorId: string }) {
       ) : (
         <>
           <nav aria-label="Sections" className="-mx-4 flex gap-2.5 overflow-x-auto px-4 pb-1 md:mx-0 md:flex-wrap md:overflow-visible md:px-0">
-            {categories.map((c, ci) => {
+            {categories.map((c) => {
               const on = !needle && c.id === current?.id;
               return (
                 <span key={c.id} className="flex shrink-0 items-center gap-1">
-                  {sectionOrdering && (
-                    <ReorderButtons label={c.name} first={ci === 0} last={ci === categories.length - 1} onUp={() => move(categories.map((x) => x.id), ci, -1)} onDown={() => move(categories.map((x) => x.id), ci, 1)} />
-                  )}
                   <button
                     type="button"
                     onClick={() => {
@@ -209,8 +247,8 @@ export function Menu({ vendorId }: { vendorId: string }) {
           </div>
           {categories.length > 1 && (
             <div className="flex">
-              <Button variant={sectionOrdering ? 'accent' : 'quiet'} size="sm" onClick={() => setOrdering(sectionOrdering ? null : 'sections')}>
-                {sectionOrdering ? 'Done ordering sections' : 'Order sections'}
+              <Button variant="quiet" size="sm" onClick={() => setOrdering('sections')}>
+                Order sections
               </Button>
             </div>
           )}

@@ -2,8 +2,9 @@ import { useRef, useState } from 'react';
 import { Field, FormError, inputClass, parseRupees } from '@foodcourt/finance-ui';
 import { deleteShopImage, newRequestKey, shopAdmin } from '@foodcourt/firebase-client/shop-admin';
 import { MENU_PRICE_MAX_PAISE, MENU_PRICE_MIN_PAISE, isFavourite, type MenuCategory, type MenuItem } from '@foodcourt/shared';
-import { Button, Sheet, cx, run } from '@foodcourt/ui';
+import { Sheet, cx, run } from '@foodcourt/ui';
 import { PhotoField } from './PhotoField';
+import { OUTLINE_BUTTON, REMOVE_BUTTON, SAVE_BUTTON } from './formStyles';
 
 export interface ItemTarget {
   /** Changes every time the sheet opens, so a fresh form never shows the last dish's text. */
@@ -75,13 +76,26 @@ function ItemForm({ target, categories, vendorId, onDone }: { target: ItemTarget
     >
       <PhotoField vendorId={vendorId} value={photo} onChange={setPhoto} label="Dish photo" />
       <Field label="Dish name">{(id) => <input id={id} className={inputClass} value={name} maxLength={60} onChange={(e) => setName(e.target.value)} placeholder="Paneer Roll" autoComplete="off" />}</Field>
-      <Field label="Price (₹)" hint="What the diner pays for one. Changes apply to new orders only.">
-        {(id) => <input id={id} className={inputClass} value={price} inputMode="decimal" onChange={(e) => setPrice(e.target.value)} placeholder="120" autoComplete="off" />}
-      </Field>
+      <div className="grid gap-4 sm:grid-cols-2">
+        <Field label="Price (₹)" hint="₹1 to ₹5,000. Changes apply to new orders only.">
+          {(id) => <input id={id} className={inputClass} value={price} inputMode="decimal" onChange={(e) => setPrice(e.target.value)} placeholder="120" autoComplete="off" />}
+        </Field>
+        <Field label="Section">
+          {(id) => (
+            <select id={id} className={inputClass} value={categoryId} onChange={(e) => setCategoryId(e.target.value)}>
+              {categories.map((c) => (
+                <option key={c.id} value={c.id}>
+                  {c.name}
+                </option>
+              ))}
+            </select>
+          )}
+        </Field>
+      </div>
 
       <fieldset>
         <legend className="mb-1.5 text-sm font-medium text-ink">Type</legend>
-        <div className="grid grid-cols-2 gap-2">
+        <div className="flex gap-2">
           {([true, false] as const).map((v) => (
             <button
               key={String(v)}
@@ -89,7 +103,7 @@ function ItemForm({ target, categories, vendorId, onDone }: { target: ItemTarget
               aria-pressed={veg === v}
               onClick={() => setVeg(v)}
               className={cx(
-                'pressable flex h-12 items-center justify-center gap-2 rounded-field text-base font-semibold ring-1 ring-inset transition-colors',
+                'pressable flex h-11 items-center justify-center gap-2 rounded-[12px] px-5 text-[15px] font-bold ring-1 ring-inset transition-colors',
                 veg === v ? (v ? 'bg-ready-tint text-ready ring-ready/40' : 'bg-danger-tint text-danger ring-danger/40') : 'bg-surface text-ink-2 ring-line-strong'
               )}
             >
@@ -99,17 +113,6 @@ function ItemForm({ target, categories, vendorId, onDone }: { target: ItemTarget
         </div>
       </fieldset>
 
-      <Field label="Section">
-        {(id) => (
-          <select id={id} className={inputClass} value={categoryId} onChange={(e) => setCategoryId(e.target.value)}>
-            {categories.map((c) => (
-              <option key={c.id} value={c.id}>
-                {c.name}
-              </option>
-            ))}
-          </select>
-        )}
-      </Field>
       <Field label="Short description (optional)">
         {(id) => <textarea id={id} className={cx(inputClass, 'h-24 resize-none py-3')} value={desc} maxLength={200} onChange={(e) => setDesc(e.target.value)} placeholder="Grilled paneer, onions and mint chutney" />}
       </Field>
@@ -119,7 +122,7 @@ function ItemForm({ target, categories, vendorId, onDone }: { target: ItemTarget
         role="switch"
         aria-checked={favourite}
         onClick={() => setFavourite((v) => !v)}
-        className="pressable flex w-full items-center justify-between gap-3 rounded-field bg-surface px-4 py-3 text-left ring-1 ring-inset ring-line-strong"
+        className="pressable flex w-full items-center justify-between gap-3 rounded-[14px] bg-surface px-4 py-3 text-left ring-1 ring-inset ring-line/80"
       >
         <span>
           <span className="block text-base font-semibold text-ink">Everyone's favourite</span>
@@ -131,23 +134,26 @@ function ItemForm({ target, categories, vendorId, onDone }: { target: ItemTarget
       </button>
 
       <FormError text={error} />
-      <Button type="submit" variant="accent" size="lg" block loading={saving}>
-        {item ? 'Save changes' : 'Add dish'}
-      </Button>
+      <button type="submit" disabled={saving} className={SAVE_BUTTON}>
+        {saving ? 'Saving…' : item ? 'Save changes' : 'Add dish'}
+      </button>
       {item &&
         (confirmRemove ? (
-          <div className="grid grid-cols-2 gap-2">
-            <Button variant="quiet" onClick={() => setConfirmRemove(false)} disabled={saving}>
-              Keep it
-            </Button>
-            <Button variant="danger" className="bg-danger-tint" onClick={() => void remove()} loading={saving}>
-              Yes, remove
-            </Button>
+          <div className="space-y-2">
+            <p className="text-center text-[14px] font-semibold text-ink">Remove it from the menu?</p>
+            <div className="grid grid-cols-2 gap-2">
+              <button type="button" className={OUTLINE_BUTTON + ' !h-[52px] !rounded-[14px] !w-full'} onClick={() => setConfirmRemove(false)} disabled={saving}>
+                Keep it
+              </button>
+              <button type="button" className={REMOVE_BUTTON + ' bg-danger-tint'} onClick={() => void remove()} disabled={saving}>
+                {saving ? 'Removing…' : 'Yes, remove'}
+              </button>
+            </div>
           </div>
         ) : (
-          <Button variant="danger" block onClick={() => setConfirmRemove(true)} disabled={saving}>
+          <button type="button" className={REMOVE_BUTTON} onClick={() => setConfirmRemove(true)} disabled={saving}>
             Remove this dish
-          </Button>
+          </button>
         ))}
     </form>
   );

@@ -2,7 +2,8 @@ import { useRef, useState } from 'react';
 import { Field, FormError, inputClass } from '@foodcourt/finance-ui';
 import { newRequestKey, shopAdmin } from '@foodcourt/firebase-client/shop-admin';
 import { MEAL_KEYS, MEAL_LABELS, mealsOf, type MealKey, type MenuCategory } from '@foodcourt/shared';
-import { Button, Sheet, cx, run } from '@foodcourt/ui';
+import { Sheet, cx, run } from '@foodcourt/ui';
+import { REMOVE_BUTTON, SAVE_BUTTON } from './formStyles';
 
 export interface SectionTarget {
   seq: number;
@@ -57,7 +58,7 @@ function SectionForm({ category, onDone }: { category: MenuCategory | null; onDo
       <fieldset>
         <legend className="mb-1 text-sm font-medium text-ink">Shows under</legend>
         <p className="mb-2 text-sm text-ink-3">The meal tabs on the menu where diners find this section. Pick none to show it only under All.</p>
-        <div className="grid grid-cols-2 gap-2">
+        <div className="flex flex-wrap gap-2">
           {MEAL_KEYS.map((m) => (
             <button
               key={m}
@@ -65,8 +66,8 @@ function SectionForm({ category, onDone }: { category: MenuCategory | null; onDo
               aria-pressed={meals.includes(m)}
               onClick={() => toggle(m)}
               className={cx(
-                'pressable h-11 rounded-field text-base font-semibold ring-1 ring-inset transition-colors',
-                meals.includes(m) ? 'bg-accent-tint text-accent-ink ring-accent/40' : 'bg-surface text-ink-2 ring-line-strong'
+                'pressable h-10 rounded-full px-4 text-[14px] font-bold ring-1 ring-inset transition-colors',
+                meals.includes(m) ? 'bg-ink text-white ring-ink' : 'bg-surface text-ink ring-line-strong'
               )}
             >
               {MEAL_LABELS[m]}
@@ -75,16 +76,16 @@ function SectionForm({ category, onDone }: { category: MenuCategory | null; onDo
         </div>
       </fieldset>
       <FormError text={error} />
-      <Button type="submit" variant="accent" size="lg" block loading={saving}>
-        {category ? 'Save' : 'Add section'}
-      </Button>
+      <button type="submit" disabled={saving} className={SAVE_BUTTON}>
+        {saving ? 'Saving…' : category ? 'Save' : 'Add section'}
+      </button>
       {category &&
         (category.items.length ? (
           <p className="text-center text-sm text-ink-3">To remove this section, first move or remove its {category.items.length} {category.items.length === 1 ? 'dish' : 'dishes'}.</p>
         ) : (
-          <Button variant="danger" block onClick={() => void remove()} disabled={saving}>
+          <button type="button" className={REMOVE_BUTTON} onClick={() => void remove()} disabled={saving}>
             Remove this section
-          </Button>
+          </button>
         ))}
     </form>
   );

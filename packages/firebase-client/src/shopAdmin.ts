@@ -19,7 +19,11 @@ export type ShopAdminRequest = Distribute<ShopAdminInput>;
 
 export async function shopAdmin(input: ShopAdminRequest): Promise<{ ok: true; menu?: VendorMenu }> {
   try {
-    return (await httpsCallable<unknown, { ok: true; menu?: VendorMenu }>(getFunctionsClient(), 'shopAdmin')(input)).data;
+    // The callable encoder turns an unset field (undefined) into null, and the server's optional fields
+    // do not accept null: adding a dish, adding a section and reordering sections all failed with
+    // "Expected string, received null". Leave unset fields out instead.
+    const wire = JSON.parse(JSON.stringify(input)) as ShopAdminRequest;
+    return (await httpsCallable<unknown, { ok: true; menu?: VendorMenu }>(getFunctionsClient(), 'shopAdmin')(wire)).data;
   } catch (err) {
     throw new ActionError(message(err));
   }
