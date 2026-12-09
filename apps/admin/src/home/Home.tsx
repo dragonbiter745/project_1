@@ -1,7 +1,9 @@
 import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import { getShopReport } from '@foodcourt/firebase-client/finance';
-import { formatPaise, getIstDateKey, thumbUrlOf, type ShopReport, type SubOrder } from '@foodcourt/shared';
-import { Monogram, Skeleton, cx } from '@foodcourt/ui';
+import { pauseOrders, resumeOrders } from '@foodcourt/firebase-client/ops';
+import { listOpenIssues, type ShopIssue } from '@foodcourt/firebase-client/shop-admin';
+import { formatPaise, getIstDateKey, isSpecialLive, thumbUrlOf, type ShopReport, type SubOrder } from '@foodcourt/shared';
+import { Monogram, Skeleton, cx, run } from '@foodcourt/ui';
 import { useLocal } from '../lib/store';
 
 const PLUM = 'bg-[rgb(var(--plum))] text-[rgb(var(--plum-ink))]';
@@ -11,12 +13,21 @@ const PLUM = 'bg-[rgb(var(--plum))] text-[rgb(var(--plum-ink))]';
  * taking orders, how is today going, what is in the kitchen, and what needs the owner. Everything
  * except the money totals comes from tickets the app already listens to, so it costs no extra reads.
  */
-export function Home({ vendorId, onOpenMoney, onOpenMenu }: { vendorId: string; onOpenMoney: () => void; onOpenMenu: () => void }) {
+export function Home({ vendorId, onOpenMoney, onOpenMenu, onOpenSpecial }: { vendorId: string; onOpenMoney: () => void; onOpenMenu: () => void; onOpenSpecial: () => void }) {
   const vendor = useLocal((s) => s.vendors.find((v) => v.id === vendorId) ?? null);
   const menu = useLocal((s) => s.menus[vendorId] ?? null);
   const soldOutIds = useLocal((s) => Object.entries(s.availability[vendorId]?.unavailable ?? {}).filter(([, v]) => v).map(([k]) => k), (a, b) => a.join() === b.join());
   const tickets = useLocal((s) => s.subOrders);
   const today = useToday(vendorId);
+  const [issues, setIssues] = useState<ShopIssue[]>([]);
+  const [toggling, setToggling] = useState(false);
+  useEffect(() => {
+    let on = true;
+    listOpenIssues(vendorId).then((r) => on && setIssues(r)).catch(() => undefined);
+    return () => {
+      on = false;
+    };
+  }, [vendorId]);
 
   const live = useMemo(() => Object.values(tickets).filter((t) => t.vendorId === vendorId), [tickets, vendorId]);
   const kitchen = useMemo(
@@ -35,6 +46,18 @@ export function Home({ vendorId, onOpenMoney, onOpenMenu }: { vendorId: string; 
   }, [soldOutIds, dishes]);
 
   const open = vendor?.acceptingOrders ?? false;
+  const togglePause = async () => {
+    setToggling(true);
+    await run(open ? pauseOrders(vendorId, null) : resumeOrders(vendorId));
+    setToggling(false);
+  };
+  const special = vendor?.special && isSpecialLive(vendor.special) ? vendor.special : null;
+  const specialItem = special ? dishes.find((d) => d.id === special.itemId) : undefined;
+  const pauseBtn = (
+    <button type="button" onClick={() => void togglePause()} disabled={!vendor || toggling} className="pressable h-11 shrink-0 rounded-[12px] bg-surface px-5 text-[14.5px] font-bold text-ink ring-1 ring-inset ring-ink disabled:opacity-50">
+      {open ? 'Pause orders' : 'Resume orders'}
+    </button>
+  );
   const dateLong = new Intl.DateTimeFormat('en-IN', { weekday: 'long', day: 'numeric', month: 'long', timeZone: 'Asia/Kolkata' }).format(new Date());
   const dateShort = new Intl.DateTimeFormat('en-IN', { weekday: 'short', day: 'numeric', month: 'short', timeZone: 'Asia/Kolkata' }).format(new Date());
   const hello = greeting();
@@ -57,10 +80,13 @@ export function Home({ vendorId, onOpenMoney, onOpenMenu }: { vendorId: string; 
             {hello}, {vendor?.name ?? 'there'}
           </h1>
         </div>
-        <span className={cx('inline-flex items-center gap-2 rounded-full px-4 py-2.5 text-[14px] font-bold', open ? 'bg-ready-tint text-ready' : 'bg-prep-tint text-prep')} role="status">
-          <span className={cx('h-2 w-2 rounded-full', open ? 'bg-ready' : 'bg-prep')} aria-hidden />
-          {vendor ? (open ? `Taking orders · ${hoursText}` : 'Orders paused') : 'Loading shop…'}
-        </span>
+        <div className="flex items-center gap-3">
+          <span className={cx('inline-flex items-center gap-2 rounded-full px-4 py-2.5 text-[14px] font-bold', open ? 'bg-ready-tint text-ready' : 'bg-prep-tint text-prep')} role="status">
+            <span className={cx('h-2 w-2 rounded-full', open ? 'bg-ready' : 'bg-prep')} aria-hidden />
+            {vendor ? (open ? `Taking orders · ${hoursText}` : 'Orders paused') : 'Loading shop…'}
+          </span>
+          {pauseBtn}
+        </div>
       </header>
 
       <header className="flex items-center gap-3 md:hidden">
@@ -78,6 +104,7 @@ export function Home({ vendorId, onOpenMoney, onOpenMenu }: { vendorId: string; 
           <p className={cx('text-[17px] font-bold leading-tight', open ? 'text-ready' : 'text-prep')}>{vendor ? (open ? 'Taking orders' : 'Orders paused') : 'Loading shop…'}</p>
           <p className="text-[13px] text-ink-2">{vendor ? (open ? `Open ${hoursText}` : 'The kitchen paused new orders') : ' '}</p>
         </div>
+        <span className="ml-auto">{pauseBtn}</span>
       </section>
 
       <section aria-label="Today" className="hidden grid-cols-4 gap-4 md:grid">
@@ -138,8 +165,45 @@ export function Home({ vendorId, onOpenMoney, onOpenMenu }: { vendorId: string; 
             </div>
           </Card>
 
+          {special && specialItem ? (
+            <section aria-label="Today's special" className="overflow-hidden rounded-[20px] ring-2 ring-ink">
+              <div className="flex items-center justify-between bg-accent px-4 py-2.5 text-[14px] font-extrabold text-ink">
+                <span>★ Today's special</span>
+                <span className="text-[12.5px]">Live on the app</span>
+              </div>
+              <div className="flex items-center gap-3 bg-surface p-3.5">
+                <Thumb name={specialItem.name} url={specialItem.imageUrl ? (thumbUrlOf(specialItem.imageUrl) ?? specialItem.imageUrl) : null} big />
+                <div className="min-w-0 flex-1">
+                  <p className="text-[15.5px] font-extrabold leading-tight text-ink">{specialItem.name}</p>
+                  <p className="text-[12.5px] text-ink-3">{special.until ? `Until ${new Date(special.until).toLocaleTimeString('en-IN', { hour: 'numeric', minute: '2-digit', timeZone: 'Asia/Kolkata' })}` : 'Until you switch it off'}</p>
+                </div>
+                <button type="button" onClick={onOpenSpecial} className="pressable h-10 shrink-0 rounded-[12px] border-[1.5px] border-[#C2410C] bg-accent-tint px-4 text-[14px] font-bold text-accent-ink">
+                  Change
+                </button>
+              </div>
+            </section>
+          ) : (
+            <button type="button" onClick={onOpenSpecial} className="pressable flex w-full items-center justify-between gap-3 rounded-[20px] border-[1.5px] border-dashed border-line-strong bg-surface-2/60 px-5 py-4 text-left">
+              <span>
+                <span className="block text-[15px] font-extrabold text-ink">★ Today's special</span>
+                <span className="block text-[13px] text-ink-3">Feature one dish at the top of the customer home page</span>
+              </span>
+              <span className="shrink-0 text-[14px] font-bold text-accent-ink">Set one ›</span>
+            </button>
+          )}
+
           <Card title="Needs your attention">
             <ul className="space-y-2.5">
+              {issues.slice(0, 2).map((i) => (
+                <Alert
+                  key={i.id}
+                  tone="bg-prep-tint"
+                  mark="text-prep"
+                  lead="!"
+                  title="Customer reported a problem"
+                  text={`${tokenOf(i, tickets)} · ${REASON[i.reason] ?? 'Other'}${i.text ? ` · “${i.text.slice(0, 50)}”` : ''}`}
+                />
+              ))}
               {soldOutNames.length > 0 && (
                 <Alert
                   tone="bg-danger-tint"
@@ -158,7 +222,7 @@ export function Home({ vendorId, onOpenMoney, onOpenMenu }: { vendorId: string; 
                 text="Still owed by the court. See Money."
                 onClick={onOpenMoney}
               />
-              {soldOutNames.length === 0 && <li className="px-1 pt-1 text-[13px] text-ink-3">Every dish is in stock.</li>}
+              {soldOutNames.length === 0 && issues.length === 0 && <li className="px-1 pt-1 text-[13px] text-ink-3">Every dish is in stock and nothing is waiting on you.</li>}
             </ul>
           </Card>
         </div>
@@ -306,15 +370,19 @@ function Alert({ tone, mark, lead, title, text, onClick }: { tone: string; mark:
   );
 }
 
-function Thumb({ name, url }: { name: string; url: string | null }) {
+function Thumb({ name, url, big }: { name: string; url: string | null; big?: boolean }) {
+  const size = big ? 'h-14 w-14' : 'h-10 w-10';
   return url ? (
-    <img src={url} alt="" width={40} height={40} loading="lazy" className="h-10 w-10 shrink-0 rounded-[10px] object-cover" />
+    <img src={url} alt="" width={big ? 56 : 40} height={big ? 56 : 40} loading="lazy" className={cx(size, 'shrink-0 rounded-[10px] object-cover')} />
   ) : (
-    <span aria-hidden className="grid h-10 w-10 shrink-0 place-items-center rounded-[10px] bg-accent-tint text-[15px] font-bold text-accent-ink">
+    <span aria-hidden className={cx(size, 'grid shrink-0 place-items-center rounded-[10px] bg-accent-tint text-[15px] font-bold text-accent-ink')}>
       {name.slice(0, 1)}
     </span>
   );
 }
+
+const REASON: Record<string, string> = { missing_item: 'Item missing', wrong_item: 'Wrong item', quality: 'Quality', wait: 'Long wait', payment: 'Payment', other: 'Other' };
+const tokenOf = (i: ShopIssue, tickets: Record<string, SubOrder>) => tickets[i.subOrderId ?? '']?.token ?? `Order #${i.orderId.slice(-4).toUpperCase()}`;
 
 const REPORT_REFRESH_MS = 5 * 60_000;
 

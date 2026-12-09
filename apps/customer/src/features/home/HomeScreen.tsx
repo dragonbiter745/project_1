@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react';
 import { ArrowRight, Receipt, Search, UserRound } from 'lucide-react';
-import { MEAL_KEYS, MEAL_LABELS, formatPaise, isOpenAt, thumbUrlOf, type MealKey, type MenuCategory, type MenuItem, type Order, type Vendor } from '@foodcourt/shared';
+import { MEAL_KEYS, MEAL_LABELS, formatPaise, isOpenAt, isSpecialLive, thumbUrlOf, type MealKey, type MenuCategory, type MenuItem, type Order, type Vendor } from '@foodcourt/shared';
 import { VegDot } from '@foodcourt/ui';
 import { useAuth } from '../../lib/authStore';
 import { useAppPrice } from '../../lib/appPrice';
@@ -101,6 +101,8 @@ export function HomeScreen() {
       </button>
 
       <Hero vendor={vendor} meal={tab} cats={shelves} bubbles={picks.slice(0, 2).map((p) => ({ url: p.item.imageUrl, tone: tones.get(p.cat.id)! }))} dishCount={allItems.length} allVeg={allVeg} open={open} />
+
+      {vendor && <SpecialCard vendor={vendor} menu={menu} soldOut={unavailable} tones={tones} />}
 
       <MealTabs now={now} value={tab} onChange={setTab} />
       <OrderAgain vendor={vendor} />
@@ -454,6 +456,49 @@ function Budget({ cats, tones, vendorId }: { cats: MenuCategory[]; tones: Map<st
           </li>
         ))}
       </ul>
+    </section>
+  );
+}
+
+/** The shop owner's "Today's special": one dish at the top, with their note, while it is live. */
+function SpecialCard({ vendor, menu, soldOut, tones }: { vendor: Vendor; menu: { categories: MenuCategory[] } | undefined; soldOut: Record<string, boolean>; tones: Map<string, Tone> }) {
+  const price = useAppPrice();
+  const qty = useCart((s) => (vendor.special ? (s.items[vendor.special.itemId]?.qty ?? 0) : 0));
+  const add = useCart((s) => s.add);
+  const special = vendor.special;
+  if (!special || !isSpecialLive(special) || !menu) return null;
+  const cat = menu.categories.find((c) => c.items.some((i) => i.id === special.itemId));
+  const item = cat?.items.find((i) => i.id === special.itemId);
+  if (!cat || !item) return null;
+  const tone = tones.get(cat.id);
+  const out = Boolean(soldOut[item.id]);
+  const paused = !vendor.acceptingOrders;
+  const addOne = (e: React.MouseEvent<HTMLButtonElement>) => {
+    const first = Object.keys(useCart.getState().items).length === 0;
+    add(item, vendor.id);
+    buzz();
+    flyToCart(e.currentTarget.getBoundingClientRect(), '#FF6B1A', first);
+  };
+  return (
+    <section aria-label="Today's special" className="mx-4 mt-5 overflow-hidden rounded-3xl bg-[rgb(var(--plum))] text-[rgb(var(--plum-ink))]">
+      <button type="button" onClick={() => tone && openDish({ item, vendorId: vendor.id, section: cleanLabel(cat.name), tone, blocked: paused || out })} aria-label={`${item.name}. Open for details`} className="block h-[170px] w-full bg-white/10 text-left">
+        {item.imageUrl && <img src={item.imageUrl} alt="" className="h-full w-full object-cover" loading="lazy" />}
+      </button>
+      <div className="p-4">
+        <p className="text-[12px] font-extrabold uppercase tracking-wider text-[#FFB27A]">Today's special · {vendor.name}</p>
+        <h2 className="mt-1 font-display text-[24px] font-extrabold leading-tight">{item.name}</h2>
+        {special.note && <p className="mt-1 text-[14px] opacity-85">{special.note}</p>}
+        <div className="mt-3 flex items-center justify-between">
+          <b className="font-display text-[22px] tabular-nums">{formatPaise(price(item.pricePaise))}</b>
+          {out ? (
+            <span className="rounded-[12px] bg-white/10 px-4 py-2.5 text-[13px] font-bold">Sold out today</span>
+          ) : (
+            <button type="button" disabled={paused} onClick={addOne} aria-label={`Add ${item.name}`} className="pressable h-11 rounded-[12px] bg-accent px-6 text-[15px] font-extrabold text-ink disabled:opacity-50">
+              {qty > 0 ? `ADD · ${qty} in cart` : 'ADD'}
+            </button>
+          )}
+        </div>
+      </div>
     </section>
   );
 }

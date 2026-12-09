@@ -164,10 +164,17 @@ describe('shop admin', () => {
     expect((await vendor()).special).toMatchObject({ itemId: 'rm-1' });
     expect((await vendor()).special!.note).toBeUndefined();
     await expect(act({ action: 'SET_SPECIAL', itemId: 'sv-1' })).rejects.toMatchObject({ code: 'not-found' });
-    await expect(act({ action: 'SET_SPECIAL', itemId: 'rm-1', note: 'x'.repeat(61) })).rejects.toMatchObject({ code: 'invalid-argument' });
+    await expect(act({ action: 'SET_SPECIAL', itemId: 'rm-1', note: 'x'.repeat(81) })).rejects.toMatchObject({ code: 'invalid-argument' });
     await expect(act({ action: 'SET_SPECIAL', itemId: 'rm-1' }, { role: 'vendorStaff', vendorId: 'v-rm' })).rejects.toMatchObject({ code: 'permission-denied' });
     const { staticVendor } = await import('../src/lib/catalog');
     expect(staticVendor('v-rm', await vendor() as never)).toMatchObject({ special: { itemId: 'rm-1' } });
+    // "Show it until": a clock time later today is stored as an instant; one that has passed is refused.
+    await db.doc('vendors/v-rm').update({ hours: { open: '00:00', close: '23:59' } });
+    await act({ action: 'SET_SPECIAL', itemId: 'rm-1', until: 'closing' });
+    const stored = (await vendor()).special as { until?: number };
+    expect(stored.until).toBeGreaterThan(Date.now());
+    await db.doc('vendors/v-rm').update({ hours: { open: '00:00', close: '00:01' } });
+    await expect(act({ action: 'SET_SPECIAL', itemId: 'rm-1', until: 'closing' })).rejects.toMatchObject({ code: 'invalid-argument' });
     await act({ action: 'SET_SPECIAL', itemId: null });
     expect((await vendor()).special).toBeUndefined();
     const logs = (await db.collection('auditLogs').where('vendorId', '==', 'v-rm').get()).docs.map((d) => d.data().summary as string);

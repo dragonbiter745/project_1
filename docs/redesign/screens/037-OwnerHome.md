@@ -22,13 +22,11 @@ Diffs: `diffs/037-OwnerHome.png`, `diffs/044-PhoneOwnerHome.png` (canvas left, o
 | Needs attention: ₹ to receive | `shopReport.balanceDuePaise` | done |
 | Money is integer paise | formatted only at the edge by `formatPaise` | done |
 
-## Not built, and why (needs a backend change)
+## Backend changes made for this screen (approved 2026-12-09)
 
-1. **Pause orders** button on Home. The write goes straight to the `vendors` document, and the rules only let the kitchen logins do that. Letting the shop-admin login do it means a rules change (additive: allow `vendorFinance` to update only `acceptingOrders` and `pausedUntil` on its own shop) plus a rules test.
-2. **Today's special** card (and the "Today's special" nav item and its screens 041 / 048). Needs a new field on the vendor, `special: { itemId, note, setAt }`, a way for the shop admin to set it, and a read in the diner catalogue.
-3. **Customer reported a problem** row. The shop-admin login has no read access to problem reports. Needs a rules change or a small callable.
-
-Waiting for a yes/no on these before touching rules or functions.
+1. **Pause orders / Resume** on Home: the rules now let the shop-admin login update only `acceptingOrders`, `pausedUntil` and `updatedAt` on its own shop (rules test).
+2. **Today's special** card: new `special` field on the shop, set through the `shopAdmin` SET_SPECIAL action (checked against the menu, optional show-until time), shown in the diner catalogue and on the customer Home.
+3. **Customer reported a problem** row: the shop-admin login may read open problem reports on its own tickets (rules test).
 
 ## Other differences
 

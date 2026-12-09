@@ -1,8 +1,9 @@
 import { useRef, useState } from 'react';
 import { Field, FormError, inputClass, parseRupees } from '@foodcourt/finance-ui';
 import { deleteShopImage, newRequestKey, shopAdmin } from '@foodcourt/firebase-client/shop-admin';
-import { MENU_PRICE_MAX_PAISE, MENU_PRICE_MIN_PAISE, isFavourite, type MenuCategory, type MenuItem } from '@foodcourt/shared';
+import { MENU_PRICE_MAX_PAISE, MENU_PRICE_MIN_PAISE, formatPaise, isFavourite, type MenuCategory, type MenuItem } from '@foodcourt/shared';
 import { Sheet, cx, run } from '@foodcourt/ui';
+import { useLocal } from '../lib/store';
 import { PhotoField } from './PhotoField';
 import { OUTLINE_BUTTON, REMOVE_BUTTON, SAVE_BUTTON } from './formStyles';
 
@@ -24,8 +25,16 @@ export function ItemSheet({ open, onClose, target, categories, vendorId }: { ope
 
 const rupeeText = (paise: number) => String(paise / 100);
 
+/** What diners will see: the counter price plus Qrave's fee for one dish. */
+function appHint(price: string, fee: number): string {
+  const paise = parseRupees(price);
+  const base = '₹1 to ₹5,000. New orders only.';
+  return paise === null || fee === 0 ? base : `Diners see ${formatPaise(paise + fee)} with the Qrave fee. ${base}`;
+}
+
 function ItemForm({ target, categories, vendorId, onDone }: { target: ItemTarget; categories: MenuCategory[]; vendorId: string; onDone: () => void }) {
   const { item } = target;
+  const fee = useLocal((s) => s.config.platformFeePaise || 0);
   const requestKey = useRef(newRequestKey());
   const [name, setName] = useState(item?.name ?? '');
   const [price, setPrice] = useState(item ? rupeeText(item.pricePaise) : '');
@@ -77,7 +86,7 @@ function ItemForm({ target, categories, vendorId, onDone }: { target: ItemTarget
       <PhotoField vendorId={vendorId} value={photo} onChange={setPhoto} label="Dish photo" />
       <Field label="Dish name">{(id) => <input id={id} className={inputClass} value={name} maxLength={60} onChange={(e) => setName(e.target.value)} placeholder="Paneer Roll" autoComplete="off" />}</Field>
       <div className="grid gap-4 sm:grid-cols-2">
-        <Field label="Price (₹)" hint="₹1 to ₹5,000. Changes apply to new orders only.">
+        <Field label="Counter price (₹)" hint={appHint(price, fee)}>
           {(id) => <input id={id} className={inputClass} value={price} inputMode="decimal" onChange={(e) => setPrice(e.target.value)} placeholder="120" autoComplete="off" />}
         </Field>
         <Field label="Section">

@@ -64,7 +64,7 @@ export interface Vendor {
     close: string;
   };
   /** Today's special: one dish the shop pushes on the diner's Home. Set from shop admin. */
-  special?: { itemId: string; note?: string; setAt: number };
+  special?: { itemId: string; note?: string; setAt: number; /** Epoch ms after which it no longer shows. */ until?: number };
 }
 
 // Menu structures

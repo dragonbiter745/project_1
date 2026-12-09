@@ -1,5 +1,6 @@
 import { useState } from 'react';
-import { ArrowDown, ArrowUp, ChevronRight, Pencil, Plus, Search } from 'lucide-react';
+import { ArrowDown, ArrowUp, Pencil, Plus, Search } from 'lucide-react';
+import { setItemAvailable } from '@foodcourt/firebase-client/ops';
 import { shopAdmin } from '@foodcourt/firebase-client/shop-admin';
 import { MEAL_LABELS, formatPaise, isFavourite, mealsOf, thumbUrlOf, type MenuCategory, type MenuItem } from '@foodcourt/shared';
 import { Button, Monogram, Skeleton, VegDot, cx, run } from '@foodcourt/ui';
@@ -15,6 +16,7 @@ export function Menu({ vendorId }: { vendorId: string }) {
   const menu = useLocal((s) => s.menus[vendorId] ?? null);
   const vendor = useLocal((s) => s.vendors.find((v) => v.id === vendorId) ?? null, (a, b) => a?.code === b?.code);
   const soldOut = useLocal((s) => s.availability[vendorId]?.unavailable ?? {});
+  const fee = useLocal((s) => s.config.platformFeePaise || 0);
   const [item, setItem] = useState<{ open: boolean; target: ItemTarget }>({ open: false, target: { seq: 0, item: null, categoryId: '' } });
   const [section, setSection] = useState<{ open: boolean; target: SectionTarget }>({ open: false, target: { seq: 0, category: null } });
   // The section whose dishes are being put in order, or 'sections' for the sections themselves.
@@ -191,7 +193,7 @@ export function Menu({ vendorId }: { vendorId: string }) {
                     {itemOrdering && current && (
                       <ReorderButtons label={dish.name} first={di === 0} last={di === rows.length - 1} onUp={() => move(rows.map((r) => r.dish.id), di, -1, current.id)} onDown={() => move(rows.map((r) => r.dish.id), di, 1, current.id)} />
                     )}
-                    <button type="button" disabled={itemOrdering} onClick={() => editDish(dish, categoryId)} className="pressable flex min-w-0 flex-1 items-center gap-3.5 text-left md:grid md:grid-cols-[minmax(0,1fr)_110px_120px] md:gap-4">
+                    <button type="button" disabled={itemOrdering} onClick={() => editDish(dish, categoryId)} className="pressable flex min-w-0 flex-1 items-center gap-3.5 text-left md:grid md:grid-cols-[minmax(0,1fr)_110px] md:gap-4">
                       <span className="flex min-w-0 items-center gap-3.5">
                         <span className="grid h-[52px] w-[52px] shrink-0 place-items-center overflow-hidden rounded-[12px] bg-surface-2 text-center text-[10.5px] font-bold leading-tight text-ink-3">
                           {photo ? <img src={photo} alt="" loading="lazy" className="h-full w-full object-cover" /> : <>Add<br />photo</>}
@@ -203,24 +205,36 @@ export function Menu({ vendorId }: { vendorId: string }) {
                             {isFavourite(dish) && <span className="rounded-md bg-accent-tint px-2 py-0.5 text-[11px] font-bold text-accent-ink">Fav</span>}
                           </span>
                           <span className="mt-0.5 block text-[13px] tabular-nums text-ink-3">
-                            <span className="md:hidden">{formatPaise(dish.pricePaise)}</span>
+                            <span className="md:hidden">{formatPaise(dish.pricePaise)}{fee > 0 && ` · app ${formatPaise(dish.pricePaise + fee)}`}</span>
                             {needle && <span className="md:ml-0 ml-2">{sectionName}</span>}
-                            <span className="md:hidden">{out ? ' · Sold out' : ''}</span>
                           </span>
                         </span>
                       </span>
-                      <span className="hidden text-[17px] font-bold tabular-nums text-ink md:block">{formatPaise(dish.pricePaise)}</span>
-                      <span className={cx('hidden items-center gap-2 text-[13px] font-bold md:flex', out ? 'text-danger' : 'text-ready')}>
-                        <span className={cx('h-2.5 w-2.5 rounded-full', out ? 'bg-danger' : 'bg-ready')} aria-hidden />
-                        {out ? 'Sold out' : 'In stock'}
+                      <span className="hidden md:block">
+                        <span className="block text-[17px] font-bold tabular-nums text-ink">{formatPaise(dish.pricePaise)}</span>
+                        {fee > 0 && <span className="block text-[12px] tabular-nums text-ink-3">app {formatPaise(dish.pricePaise + fee)}</span>}
                       </span>
                     </button>
                     {!itemOrdering && (
-                      <span className="hidden h-10 w-[76px] shrink-0 items-center justify-center rounded-[10px] text-[14px] font-bold text-ink ring-1 ring-inset ring-line-strong md:flex" aria-hidden>
-                        Edit
-                      </span>
+                      <button
+                        type="button"
+                        role="switch"
+                        aria-checked={!out}
+                        aria-label={`${dish.name}: ${out ? 'sold out' : 'in stock'}`}
+                        onClick={() => void run(setItemAvailable(vendorId, dish.id, out, soldOut))}
+                        className="pressable flex shrink-0 flex-col items-center gap-1 md:w-[120px] md:flex-row md:gap-2.5"
+                      >
+                        <span className={cx('relative h-[30px] w-[50px] shrink-0 rounded-full transition-colors', out ? 'bg-line-strong' : 'bg-ready')}>
+                          <span className={cx('absolute top-[3px] h-6 w-6 rounded-full bg-white shadow transition-transform', out ? 'translate-x-[3px]' : 'translate-x-[23px]')} />
+                        </span>
+                        <span className={cx('text-[12.5px] font-bold', out ? 'text-danger' : 'text-ready')}>{out ? 'Sold out' : 'In stock'}</span>
+                      </button>
                     )}
-                    {!itemOrdering && <ChevronRight className="h-5 w-5 shrink-0 text-ink-3 md:hidden" />}
+                    {!itemOrdering && (
+                      <button type="button" onClick={() => editDish(dish, categoryId)} aria-label={`Edit ${dish.name}`} className="pressable hidden h-10 w-[76px] shrink-0 items-center justify-center rounded-[10px] text-[14px] font-bold text-ink ring-1 ring-inset ring-line-strong md:flex">
+                        Edit
+                      </button>
+                    )}
                   </li>
                 );
               })}

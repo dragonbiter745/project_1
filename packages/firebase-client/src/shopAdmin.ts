@@ -82,3 +82,26 @@ export async function uploadShopImage(vendorId: string, file: File): Promise<str
     throw new ActionError(message(err));
   }
 }
+
+export interface ShopIssue {
+  id: string;
+  orderId: string;
+  subOrderId: string | null;
+  reason: string;
+  text: string | null;
+  createdAt: number;
+}
+
+/** Problems diners reported on this shop's tickets that nobody has resolved yet (the rules let a shop admin read only its own). */
+export async function listOpenIssues(vendorId: string): Promise<ShopIssue[]> {
+  const { collection, getDocs, limit, query, where } = await import('firebase/firestore');
+  const { getDb } = await import('./db');
+  try {
+    const snap = await getDocs(query(collection(getDb(), 'issues'), where('vendorId', '==', vendorId), where('status', '==', 'open'), limit(20)));
+    return snap.docs
+      .map((d) => ({ id: d.id, ...(d.data() as Omit<ShopIssue, 'id'>) }))
+      .sort((a, b) => b.createdAt - a.createdAt);
+  } catch (err) {
+    throw new ActionError(message(err));
+  }
+}

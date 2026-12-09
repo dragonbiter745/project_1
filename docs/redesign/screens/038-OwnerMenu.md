@@ -16,13 +16,15 @@ Canvas: `OwnerMenu.dc.html` (1280×900), `PhoneOwnerMenu.dc.html` (390×1420). O
 
 Checked in a browser at 1280 and 390: chips switch sections, search finds dishes across sections, nothing-found message, edit sheet opens, order mode shows the arrows, no console errors, no horizontal overflow.
 
-## Not built, and why
+## Done after approval (2026-12-09)
 
-1. **Stock toggle** (In stock / Sold out switch). The row shows the stock status but cannot change it: the database rules only let the kitchen logins write availability, and this site signs in as the shop-admin login. Additive fix: allow `vendorFinance` to write its own shop's `availability` document with the same shape check, plus a rules test.
-2. **"app ₹71" under the price** and the "On the app" field. The canvas adds ₹1 per dish on app orders. The code charges a platform fee **once per order** (`config.platformFeePaise` in `computeOrderTotals`), and the dish price is the same on the app and at the counter. I left the line out instead of showing a price the app does not charge. Which one is right?
-3. **Today's special** badge and toggle: needs the `special` field (see 037 notes).
-4. **Drag a row to reorder.** Up/down buttons stay; dragging is not built (a touch-friendly drag needs a library or a lot of custom code, and the bundle for this site is not capped, so it is possible if you want it).
-5. **Edit dish as a side panel** (desktop) and the new sheet layout: that is screen 039 / 046, next. For now rows open the existing sheet.
+- **Stock toggle**: the rules let the shop-admin login write its own shop's `availability` (same shape check as the kitchen); a switch on every row flips In stock / Sold out.
+- **App price**: Qrave's fee is ₹1 **per dish** on app orders (decision recorded in the PRD): rows show the counter price and `app ₹71` under it, and the editor shows "Diners see ₹X with the Qrave fee". Counter orders carry no fee.
+
+## Not built
+
+- Drag a row to reorder (up/down buttons stay).
+- Edit dish as a side panel on desktop (still a sheet).
 
 ## Other
 

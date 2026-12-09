@@ -32,3 +32,7 @@ export function mealRank(meal: MealKey, category: Pick<MenuCategory, 'name' | 'm
 
 /** The meals a section shows under: the shop's choice, or what its name suggests. */
 export const mealsOf = (category: Pick<MenuCategory, 'name' | 'meals'>): MealKey[] => MEAL_KEYS.filter((m) => mealRank(m, category) >= 0);
+
+/** Today's special shows until its "show it until" time passes (and for good when it has none). */
+export const isSpecialLive = (special: { until?: number } | undefined | null, now = Date.now()): boolean =>
+  Boolean(special) && (special!.until === undefined || now < special!.until);

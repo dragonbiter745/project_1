@@ -326,7 +326,9 @@ export const ShopAdminActionSchema = z.discriminatedUnion('action', [
     action: z.literal('SET_SPECIAL'),
     vendorId: SHOP_ID.optional(),
     itemId: z.string().min(1).max(100).nullable(),
-    note: z.string().trim().max(60, 'Keep the line under 60 letters').nullish(),
+    note: z.string().trim().max(80, 'Keep the line under 80 letters').nullish(),
+    /** When it switches itself off today (India time): 12 noon, 3 PM, or the shop's closing time. Left out: until the owner switches it off. */
+    until: z.enum(['noon', 'three', 'closing']).nullish(),
   }),
   // The owner sets the password of the shop's kitchen (order screen) login.
   z.object({

@@ -2,7 +2,7 @@ import * as crypto from 'crypto';
 import { getAuth, type Auth } from 'firebase-admin/auth';
 import { FieldValue } from 'firebase-admin/firestore';
 import { HttpsError, onCall } from 'firebase-functions/v2/https';
-import { FAVOURITE_TAG, ShopAdminActionSchema, type MenuCategory, type MenuItem, type ShopAdminInput, type VendorMenu } from '@foodcourt/shared';
+import { FAVOURITE_TAG, ShopAdminActionSchema, getIstDateKey, type MenuCategory, type MenuItem, type ShopAdminInput, type VendorMenu } from '@foodcourt/shared';
 import { REGION, projectId } from '../config';
 import { app, db } from '../db';
 import { limitShared, requireUid, roleOf } from '../lib/guard';
@@ -178,7 +178,15 @@ export const shopAdmin = onCall({ region: REGION, maxInstances: 10, timeoutSecon
     const menuSnap = await db.doc(`menus/${vendorId}`).get();
     const dish = ((menuSnap.data() as VendorMenu | undefined)?.categories ?? []).flatMap((c) => c.items).find((i) => i.id === input.itemId);
     if (!dish) throw new HttpsError('not-found', 'That dish is not on the menu.');
-    await vendorRef.update({ special: { itemId: dish.id, ...(input.note ? { note: input.note } : {}), setAt: Date.now() }, updatedAt: Date.now() });
+    let until: number | undefined;
+    if (input.until) {
+      const shop = (await vendorRef.get()).data() as { hours?: { close?: string } } | undefined;
+      const clock = input.until === 'noon' ? '12:00' : input.until === 'three' ? '15:00' : shop?.hours?.close ?? '21:00';
+      // India time has no daylight saving: the clock time today, as an instant.
+      until = Date.parse(`${getIstDateKey()}T${clock}:00+05:30`);
+      if (until <= Date.now()) throw new HttpsError('invalid-argument', 'That time has already passed today. Pick a later one, or leave it on until you switch it off.');
+    }
+    await vendorRef.update({ special: { itemId: dish.id, ...(input.note ? { note: input.note } : {}), setAt: Date.now(), ...(until ? { until } : {}) }, updatedAt: Date.now() });
     await audit({ action: 'SET_SPECIAL', summary: `Today's special: ${dish.name}` });
     return { ok: true };
   }

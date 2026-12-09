@@ -1,5 +1,5 @@
 import { Suspense, lazy, useEffect, useState, type ReactNode } from 'react';
-import { House, Settings2, UtensilsCrossed, Wallet, type LucideIcon } from 'lucide-react';
+import { House, Settings2, Star, UtensilsCrossed, Wallet, type LucideIcon } from 'lucide-react';
 import { connectVendor, whenVisible } from '@foodcourt/firebase-client/live';
 import type { StaffUser } from '@foodcourt/firebase-client/staff';
 import { BrandMark, Monogram, Skeleton, cx } from '@foodcourt/ui';
@@ -7,15 +7,17 @@ import { useLocal } from '../lib/store';
 import { Home } from '../home/Home';
 import { More } from '../more/More';
 import { Menu } from '../menu/Menu';
+import { Special } from '../special/Special';
 
 const Money = lazy(() => import('../finance/Money'));
 
-type Tab = 'home' | 'menu' | 'finance' | 'more';
+type Tab = 'home' | 'menu' | 'finance' | 'special' | 'more';
 
-const TABS: Array<{ key: Tab; label: string; icon: LucideIcon }> = [
+const TABS: Array<{ key: Tab; label: string; icon: LucideIcon; /** Left out of the phone's bottom bar (reached from Home). */ rail?: true }> = [
   { key: 'home', label: 'Home', icon: House },
   { key: 'menu', label: 'Menu', icon: UtensilsCrossed },
   { key: 'finance', label: 'Money', icon: Wallet },
+  { key: 'special', label: "Today's special", icon: Star, rail: true },
   { key: 'more', label: 'Settings', icon: Settings2 },
 ];
 
@@ -50,8 +52,9 @@ export function Shell({ staff, vendorId }: { staff: StaffUser; vendorId: string 
   // Home and Menu draw their own phone header (shop avatar and title); the other tabs still use the bar.
   const own = tab === 'home' || tab === 'menu';
   let page: ReactNode;
-  if (tab === 'home') page = <Home vendorId={vendorId} onOpenMoney={() => go('finance')} onOpenMenu={() => go('menu')} />;
+  if (tab === 'home') page = <Home vendorId={vendorId} onOpenMoney={() => go('finance')} onOpenMenu={() => go('menu')} onOpenSpecial={() => go('special')} />;
   else if (tab === 'menu') page = <Menu vendorId={vendorId} />;
+  else if (tab === 'special') page = <Special vendorId={vendorId} />;
   else if (tab === 'finance') page = <Suspense fallback={<Skeleton className="h-64 w-full rounded-sheet" />}><Money vendorId={vendorId} /></Suspense>;
   else page = <More staff={staff} vendorId={vendorId} />;
 
@@ -105,7 +108,7 @@ export function Shell({ staff, vendorId }: { staff: StaffUser; vendorId: string 
         className={cx('fixed inset-x-0 bottom-0 z-header border-t border-line/70 pb-[env(safe-area-inset-bottom)] md:hidden', glass)}
       >
         <ul className="mx-auto grid max-w-md grid-cols-4">
-          {TABS.map((t) => (
+          {TABS.filter((t) => !t.rail).map((t) => (
             <li key={t.key}>
               <button
                 type="button"
