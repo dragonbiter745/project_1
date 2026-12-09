@@ -90,7 +90,7 @@ export function CourtShops({ vendors, activeId, onPick }: CourtShopsProps) {
           </button>
         ))}
       </div>
-      <Sheet open={opened !== null} onClose={() => setOpened(null)} title="" description={undefined}>
+      <Sheet open={opened !== null} onClose={() => setOpened(null)} title={opened ?? ''} description="Shop coming soon">
         {opened && (
           <div className="pb-2">
             <div className="rounded-[26px] border-[1.5px] border-dashed border-line-strong bg-surface-2/60 px-5 py-7 text-center">

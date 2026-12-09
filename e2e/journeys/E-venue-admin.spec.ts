@@ -97,7 +97,7 @@ test.describe('Journey E: Venue Admin Console (Master)', () => {
     const orderPrompt = dinerPage.locator('div, section, article').filter({ hasText: 'This order still counts' }).last();
     await orderPrompt.getByRole('button', { name: 'Sign in' }).click();
 
-    const chooseModal = dinerPage.getByRole('dialog', { name: /Sign in to Qrave/i });
+    const chooseModal = dinerPage.getByRole('dialog', { name: /Welcome to Qrave/i });
     await chooseModal.waitFor({ state: 'visible', timeout: 8000 });
 
     const consentBox = chooseModal.locator('input[type="checkbox"]');
@@ -105,7 +105,7 @@ test.describe('Journey E: Venue Admin Console (Master)', () => {
       await consentBox.check();
     }
 
-    const signUpBtn = chooseModal.getByRole('button', { name: /Sign up with email/i });
+    const signUpBtn = chooseModal.getByRole('button', { name: /Create free account/i });
     await expect(signUpBtn).toBeVisible();
     await signUpBtn.click();
 

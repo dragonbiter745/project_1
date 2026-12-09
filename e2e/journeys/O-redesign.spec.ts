@@ -58,7 +58,7 @@ test.describe('Journey O: website-only redesign', () => {
     await page.getByRole('button', { name: 'Today', exact: true }).click();
     const sheet = page.getByRole('dialog', { name: 'Today' });
     await expect(sheet).toContainText('Orders collected');
-    await expect(sheet).toContainText('Orders by source');
+    await expect(sheet).toContainText('App vs counter');
     await expect(sheet).not.toContainText('₹');
     await expect(sheet).not.toContainText(/sales/i);
   });

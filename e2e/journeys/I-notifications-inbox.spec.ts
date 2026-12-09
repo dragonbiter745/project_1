@@ -113,7 +113,7 @@ test.describe('Journey I: Diner Notifications & In-App Inbox', () => {
     await signInBtn.click();
 
     // Check consent checkbox on choose options screen
-    const chooseModal = page.getByRole('dialog', { name: /Sign in to Qrave/i });
+    const chooseModal = page.getByRole('dialog', { name: /Welcome to Qrave/i });
     await chooseModal.waitFor({ state: 'visible', timeout: 8000 });
 
     const consentBox = chooseModal.locator('input[type="checkbox"]');
@@ -121,7 +121,7 @@ test.describe('Journey I: Diner Notifications & In-App Inbox', () => {
       await consentBox.check();
     }
 
-    const signUpBtn = chooseModal.getByRole('button', { name: /Sign up with email/i });
+    const signUpBtn = chooseModal.getByRole('button', { name: /Create free account/i });
     await expect(signUpBtn).toBeVisible();
     await signUpBtn.click();
 

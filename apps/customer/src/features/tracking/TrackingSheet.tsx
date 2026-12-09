@@ -205,6 +205,7 @@ function SubOrderCard({ sub, displayName, fee, prepMin, now, onShowToken, onRepo
           <p className="font-display text-[150px] font-extrabold leading-[0.9] tracking-tight text-accent" aria-hidden>
             {number}
           </p>
+          <p className="font-mono text-[14px] font-bold tracking-wider text-white/60">{sub.token}</p>
           <button type="button" onClick={onShowToken} aria-label={`Show token ${sub.token} full screen`} className="pressable mx-auto flex items-center gap-3 rounded-full bg-white/10 py-2 pl-2 pr-5 text-[15px] font-bold text-white">
             <span className="grid h-10 w-10 place-items-center rounded-full bg-white/15 text-[13px] font-extrabold">{(sub.vendorName ?? 'S').slice(0, 2).toUpperCase()}</span>
             Show this at the {sub.vendorName} counter

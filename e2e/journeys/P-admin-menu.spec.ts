@@ -32,7 +32,7 @@ test.describe('Journey P: shop admin menu', () => {
     await page.getByRole('button', { name: '+ Add dish', exact: true }).click();
     const dishSheet = page.getByRole('dialog').last();
     await dishSheet.getByLabel('Dish name').fill(dish);
-    await dishSheet.getByLabel(/Price/).fill('55');
+    await dishSheet.getByLabel(/price/i).fill('55');
     await dishSheet.getByRole('button', { name: 'Add dish', exact: true }).click();
     await expect(page.getByText(dish)).toBeVisible({ timeout: 15_000 });
 

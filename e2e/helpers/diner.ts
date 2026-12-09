@@ -7,15 +7,12 @@ export async function openMenu(page: Page, path = '/') {
   await expect(page.getByRole('heading', { name: 'Shops at the court' })).toBeVisible({ timeout: 30_000 });
 }
 
-/** Opens a shop's menu: from Home by tapping its card, or by its tab once already on a shop's page. */
+/** Opens a shop's menu: from Home (or the "Shops at the court" row on a shop's page) by tapping its card. */
 export async function pickShop(page: Page, name: string) {
-  const tab = page.getByRole('tab', { name });
-  if (await tab.isVisible()) {
-    await tab.click();
-    return;
-  }
+  const title = page.getByRole('heading', { name, level: 1 });
+  if (await title.isVisible()) return;
   await page.locator('section[aria-labelledby="court-shops"]').getByRole('button', { name }).click();
-  await expect(page.getByRole('tab', { name })).toBeVisible({ timeout: 30_000 });
+  await expect(title).toBeVisible({ timeout: 30_000 });
 }
 
 /** A dish shows on more than one shelf ("Most ordered" and its own section); either card will do. */

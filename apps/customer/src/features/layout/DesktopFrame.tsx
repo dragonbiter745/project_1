@@ -167,8 +167,9 @@ function Order() {
               {totals.platformFeePaise > 0 && <div className="flex justify-between"><dt>Qrave fee · {formatPaise(config.platformFeePaise)} × {dishes} {dishes === 1 ? 'dish' : 'dishes'}</dt><dd className="tabular-nums">{formatPaise(totals.platformFeePaise)}</dd></div>}
               <div className="flex items-baseline justify-between pt-2 text-ink"><dt className="text-[16px] font-extrabold">To pay</dt><dd className="font-display text-[26px] font-extrabold tabular-nums">{formatPaise(totals.totalPaise)}</dd></div>
             </dl>
-            <button type="button" onClick={() => show('cart')} className="pressable mt-4 h-[56px] w-full rounded-[16px] bg-accent text-[17px] font-extrabold text-ink shadow-[0_3px_0_rgb(var(--ink))]">
+            <button type="button" onClick={() => show('cart')} aria-label={`View cart, Pay ${formatPaise(totals.totalPaise)}`} className="pressable mt-4 h-[56px] w-full rounded-[16px] bg-accent text-[17px] font-extrabold text-ink shadow-[0_3px_0_rgb(var(--ink))]">
               Pay {formatPaise(totals.totalPaise)}
+              <span className="sr-only"> · {dishes} {dishes === 1 ? 'item' : 'items'}</span>
             </button>
           </>
         )}
