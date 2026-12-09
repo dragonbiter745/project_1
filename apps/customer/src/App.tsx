@@ -21,6 +21,7 @@ import { ActiveOrderBar } from './features/tracking/ActiveOrderBar';
 import { TrackingSheet } from './features/tracking/TrackingSheet';
 import { AppToaster } from './features/ui/AppToaster';
 import { OfflineBanner } from './features/ui/OfflineBanner';
+import { ReloadGate } from './features/ui/Reload';
 import { useUi } from './features/ui/uiStore';
 
 // A shop's full menu is its own chunk: Home is what loads first.
@@ -124,6 +125,7 @@ function Layers({ session }: { session: TableSession | null }) {
       <CouponSheet />
       <LazyAccountHub session={session} />
       <OfflineBanner />
+      <ReloadGate />
       <AppToaster />
     </>
   );
