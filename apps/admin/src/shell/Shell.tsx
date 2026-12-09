@@ -49,6 +49,8 @@ export function Shell({ staff, vendorId }: { staff: StaffUser; vendorId: string 
   // and let them show through; everywhere else they stay solid enough to read.
   const glass = tab === 'finance' ? 'bg-surface/40 backdrop-blur-md' : 'bg-surface/85 backdrop-blur-xl';
 
+  // Home and Menu draw their own phone header (shop avatar and title); the other tabs still use the bar.
+  const own = tab === 'home' || tab === 'menu';
   let page: ReactNode;
   if (tab === 'home') page = <Home vendorId={vendorId} onOpenMoney={() => go('finance')} onOpenMenu={() => go('menu')} />;
   else if (tab === 'menu') page = <Menu vendorId={vendorId} />;
@@ -83,7 +85,7 @@ export function Shell({ staff, vendorId }: { staff: StaffUser; vendorId: string 
         </div>
       </aside>
 
-      <header className={cx('sticky top-0 z-header border-b border-line/70 md:hidden', glass, tab === 'home' && 'hidden')}>
+      <header className={cx('sticky top-0 z-header border-b border-line/70 md:hidden', glass, own && 'hidden')}>
         <div className="flex items-center gap-3 px-4 py-3">
           <BrandMark size="sm" className="h-9 w-9" />
           <span aria-hidden className="h-8 w-px shrink-0 bg-line" />
@@ -96,7 +98,7 @@ export function Shell({ staff, vendorId }: { staff: StaffUser; vendorId: string 
       <main className="px-4 pb-28 pt-5 md:ml-60 md:px-8 md:pb-16 md:pt-8">
         <div className="mx-auto max-w-[1040px]">
           {page}
-          {tab === 'home' && <PoweredBy className="mt-8 justify-center md:hidden" />}
+          {own && <PoweredBy className="mt-8 justify-center md:hidden" />}
         </div>
       </main>
 
