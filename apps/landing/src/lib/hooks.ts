@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState, type RefObject } from 'react';
+import { trackSection, type ScrollMode } from './scroll';
 
 /** Marks `[data-reveal]` descendants (and the root) as seen once they scroll into view. */
 export function useReveal<T extends HTMLElement>(): RefObject<T | null> {
@@ -78,40 +79,25 @@ export function useMediaQuery(query: string): boolean {
 }
 
 /**
- * Scroll progress for an element, written straight into the CSS variable --p (0..1) so
- * scroll-linked transforms never re-render React.
- * - 'pin':     0 when the element's top reaches the viewport top, 1 when its bottom reaches the viewport bottom
- *              (use on a tall section whose child is position: sticky).
- * - 'through': 0 when the element enters at the bottom, 1 when it leaves at the top.
+ * Scroll progress for a section, written into the CSS variable --p (0..1) of the section's
+ * `.scroll-p` elements, so scroll-linked transforms never re-render React. --p does not inherit
+ * (see index.css): only the elements that move are restyled, not everything inside the section.
+ * - 'pin':     0 when the section's top reaches the viewport top, 1 when its pinned first child lets go.
+ * - 'through': 0 when the section enters at the bottom, 1 when it leaves at the top.
  */
-export function useScrollProgress<T extends HTMLElement>(mode: 'pin' | 'through', onProgress?: (p: number) => void): RefObject<T | null> {
+export function useScrollProgress<T extends HTMLElement>(mode: ScrollMode, onProgress?: (p: number) => void): RefObject<T | null> {
   const ref = useRef<T>(null);
   const cb = useRef(onProgress);
   cb.current = onProgress;
   useEffect(() => {
     const el = ref.current;
     if (!el) return;
-    let raf = 0;
-    const measure = () => {
-      raf = 0;
-      const r = el.getBoundingClientRect();
-      const vh = window.innerHeight;
-      const raw = mode === 'pin' ? -r.top / Math.max(1, r.height - vh) : (vh - r.top) / (vh + r.height);
-      const p = Math.min(1, Math.max(0, raw));
-      el.style.setProperty('--p', p.toFixed(4));
+    const movers = Array.from(el.querySelectorAll<HTMLElement>('.scroll-p'));
+    return trackSection(el, mode, (p) => {
+      const v = p.toFixed(4);
+      for (const m of movers) m.style.setProperty('--p', v);
       cb.current?.(p);
-    };
-    const schedule = () => {
-      if (!raf) raf = requestAnimationFrame(measure);
-    };
-    measure();
-    window.addEventListener('scroll', schedule, { passive: true });
-    window.addEventListener('resize', schedule);
-    return () => {
-      window.removeEventListener('scroll', schedule);
-      window.removeEventListener('resize', schedule);
-      cancelAnimationFrame(raf);
-    };
+    });
   }, [mode]);
   return ref;
 }

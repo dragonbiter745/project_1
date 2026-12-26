@@ -21,19 +21,20 @@ export function Split() {
   const ref = useScrollProgress<HTMLElement>('pin');
   const total = TICKETS.reduce((n, t) => n + priceOf(t.shop, t.items), 0);
   return (
-    <section ref={ref} aria-label="One payment, split per kitchen" className="relative bg-bg" style={{ height: '200vh', ['--k' as string]: 'clamp(0, calc(var(--p) * 1.7 - 0.15), 1)' }}>
-      <div className="sticky top-0 flex h-[100dvh] items-center overflow-hidden">
+    <section ref={ref} aria-label="One payment, split per kitchen" className="relative bg-bg" style={{ height: '200vh' }}>
+      <div className="sticky top-0 h-[100lvh] overflow-hidden">
         <div className="pointer-events-none absolute right-[-10%] top-[10%] h-[560px] w-[560px] rounded-full bg-[radial-gradient(circle,rgb(185_92_60/0.12),transparent_65%)]" />
+        <div className="relative flex h-[100svh] items-center">
         <div className="relative mx-auto w-full max-w-[1240px] px-5 pt-14 md:px-10">
           <div className="grid gap-4 md:grid-cols-[1.15fr_1fr] md:items-end">
-            <RevealWords text="One payment in. A clean ticket for every kitchen out." accent={['ticket']} className="text-[34px] font-semibold leading-[1.04] tracking-[-0.03em] text-ink md:text-6xl" />
-            <p className="max-w-[44ch] text-base leading-relaxed text-ink-2 md:text-lg">
+            <RevealWords text="One payment in. A clean ticket for every kitchen out." accent={['ticket']} className="pin-title text-[34px] font-semibold leading-[1.04] tracking-[-0.03em] text-ink md:text-6xl" />
+            <p className="pin-body max-w-[44ch] text-base leading-relaxed text-ink-2 md:text-lg">
               The court takes a single UPI payment and splits it to the paisa. Each shop sees only its own ticket, its own items and its own takings.
             </p>
           </div>
 
-          <div className="mt-8 grid items-center gap-4 md:mt-12 lg:grid-cols-[320px_1fr] lg:gap-10">
-            <div className="glass-strong spot relative z-10 rounded-[28px] p-5 md:p-6" onPointerMove={spotlight}>
+          <div className="pin-gap mt-8 grid items-center gap-4 md:mt-12 lg:grid-cols-[320px_1fr] lg:gap-10">
+            <div className="pin-card glass-strong spot relative z-10 rounded-[28px] p-5 md:p-6" onPointerMove={spotlight}>
               <p className="flex items-center gap-2 text-sm font-semibold text-ink-3">
                 <span className="grid h-8 w-8 place-items-center rounded-[10px] bg-accent-ink text-white">
                   <IndianRupee className="h-4 w-4" />
@@ -45,7 +46,7 @@ export function Split() {
                 {TICKETS.map((t) => (
                   <span
                     key={t.token}
-                    className="h-full origin-left rounded-full"
+                    className="scroll-p split-k h-full origin-left rounded-full"
                     style={{ width: `${(priceOf(t.shop, t.items) / total) * 100}%`, background: SHOP_BY_ID[t.shop]!.color, transform: 'scaleX(var(--k))' }}
                   />
                 ))}
@@ -59,8 +60,9 @@ export function Split() {
                 return (
                   <li
                     key={t.token}
-                    className="rounded-[20px] bg-white p-3.5 shadow-card ring-1 ring-inset ring-line/60 md:rounded-[24px] md:p-5"
+                    className="scroll-p split-k rounded-[20px] bg-white p-3.5 shadow-card ring-1 ring-inset ring-line/60 md:rounded-[24px] md:p-5"
                     style={{
+                      willChange: 'transform, opacity',
                       opacity: 'calc(0.15 + var(--k) * 0.85)',
                       transform: `translate(calc((1 - var(--k)) * ${-120 - i * 110}px), calc((1 - var(--k)) * ${40 - i * 30}px)) rotate(calc((1 - var(--k)) * ${-12 + i * 9}deg)) scale(calc(0.75 + var(--k) * 0.25))`,
                     }}
@@ -79,6 +81,7 @@ export function Split() {
               })}
             </ul>
           </div>
+        </div>
         </div>
       </div>
     </section>

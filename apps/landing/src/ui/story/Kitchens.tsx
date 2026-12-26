@@ -1,4 +1,4 @@
-import { useRef } from 'react';
+import { useEffect, useRef } from 'react';
 import { BellRing, Clock3, PackageX, PauseCircle, Smartphone, Undo2 } from 'lucide-react';
 import { spotlight, useScrollProgress } from '../../lib/hooks';
 import { RevealWords } from './ScrollFx';
@@ -22,28 +22,45 @@ const TICKETS = [
 export function Kitchens() {
   const track = useRef<HTMLDivElement>(null);
   const viewport = useRef<HTMLDivElement>(null);
+  const travel = useRef(0);
+  const progress = useRef(0);
+  const slide = () => track.current?.style.setProperty('transform', `translate3d(${-progress.current * travel.current}px, 0, 0)`);
   const ref = useScrollProgress<HTMLElement>('pin', (p) => {
+    progress.current = p;
+    slide();
+  });
+
+  // Widths change on rotate or resize only, so they are not read while scrolling.
+  useEffect(() => {
     const t = track.current;
     const v = viewport.current;
     if (!t || !v) return;
-    const travel = Math.max(0, t.scrollWidth - v.clientWidth);
-    t.style.transform = `translate3d(${-p * travel}px, 0, 0)`;
-  });
+    const measure = () => {
+      travel.current = Math.max(0, t.offsetWidth - v.clientWidth);
+      slide();
+    };
+    measure();
+    const ro = new ResizeObserver(measure);
+    ro.observe(t);
+    ro.observe(v);
+    return () => ro.disconnect();
+  }, []);
 
   return (
     <section ref={ref} id="kitchens" aria-label="For kitchens" className="field-mint relative" style={{ height: '280vh' }}>
-      <div className="sticky top-0 flex h-[100dvh] flex-col justify-center overflow-hidden">
+      <div className="sticky top-0 h-[100lvh] overflow-hidden">
+        <div className="flex h-[100svh] flex-col justify-center">
         <div className="mx-auto w-full max-w-[1240px] px-5 pt-14 md:px-10">
           <div className="flex flex-wrap items-end justify-between gap-4">
             <div>
               <p className="text-sm font-semibold text-accent-ink">For kitchens</p>
-              <RevealWords text="A display cooks can read from across the line." accent={['across']} className="mt-2 max-w-[18ch] text-[34px] font-semibold leading-[1.04] tracking-[-0.03em] text-ink md:text-6xl" />
+              <RevealWords text="A display cooks can read from across the line." accent={['across']} className="pin-title mt-2 max-w-[18ch] text-[34px] font-semibold leading-[1.04] tracking-[-0.03em] text-ink md:text-6xl" />
             </div>
             <p className="hidden font-mono text-sm font-semibold text-ink-3 md:block">Keep scrolling →</p>
           </div>
         </div>
 
-        <div ref={viewport} className="mt-8 w-full md:mt-12">
+        <div ref={viewport} className="pin-gap mt-8 w-full md:mt-12">
           <div ref={track} className="flex w-max gap-4 px-5 will-change-transform md:gap-5 md:px-[max(2.5rem,calc((100vw_-_1240px)/2_+_2.5rem))]">
             {/* Live board mock */}
             <article className="w-[min(86vw,640px)] shrink-0 rounded-[30px] bg-white/80 p-4 shadow-card ring-1 ring-inset ring-white md:p-5">
@@ -87,7 +104,7 @@ export function Kitchens() {
                   <span className="grid h-12 w-12 place-items-center rounded-[15px] text-white shadow-card" style={{ background: f.tone }}>
                     <f.icon className="h-6 w-6" strokeWidth={2} />
                   </span>
-                  <h3 className="mt-auto pt-16 text-2xl font-semibold leading-tight tracking-tight text-ink">{f.title}</h3>
+                  <h3 className="pin-feature mt-auto pt-16 text-2xl font-semibold leading-tight tracking-tight text-ink">{f.title}</h3>
                   <p className="mt-2 text-[15px] leading-relaxed text-ink-2">{f.body}</p>
                 </article>
               );
@@ -95,10 +112,11 @@ export function Kitchens() {
           </div>
         </div>
 
-        <div className="mx-auto mt-8 w-full max-w-[1240px] px-5 md:px-10">
+        <div className="pin-gap mx-auto mt-8 w-full max-w-[1240px] px-5 md:px-10">
           <div className="h-1 overflow-hidden rounded-full bg-ink/10">
-            <div className="h-full origin-left rounded-full bg-accent" style={{ transform: 'scaleX(var(--p))' }} />
+            <div className="scroll-p h-full origin-left rounded-full bg-accent" style={{ transform: 'scaleX(var(--p))' }} />
           </div>
+        </div>
         </div>
       </div>
     </section>

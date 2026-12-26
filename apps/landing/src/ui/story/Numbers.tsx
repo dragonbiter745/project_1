@@ -16,7 +16,7 @@ export function Numbers() {
     <section ref={band} aria-label="Why it works" className="relative overflow-hidden bg-bg pb-16 pt-6 md:pb-24 md:pt-10">
       {/* A band of its own above the heading, drifting with the scroll; never behind text. */}
       <div aria-hidden className="pointer-events-none overflow-hidden [mask-image:linear-gradient(to_right,transparent,black_12%,black_88%,transparent)]">
-        <p className="text-outline whitespace-nowrap text-[12vw] font-bold leading-[1.1] tracking-[-0.04em] md:text-[9vw]" style={{ transform: 'translateX(calc(var(--p) * -30%))' }}>
+        <p className="scroll-p text-outline will-change-transform whitespace-nowrap text-[12vw] font-bold leading-[1.1] tracking-[-0.04em] md:text-[9vw]" style={{ transform: 'translateX(calc(var(--p) * -30%))' }}>
           Scan · Order · Pay once · Eat · Scan · Order · Pay once · Eat
         </p>
       </div>

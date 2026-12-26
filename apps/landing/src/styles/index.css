@@ -116,6 +116,41 @@
   }
 }
 
+/* Scroll progress, set on `.scroll-p` elements by useScrollProgress. Not inherited, so writing it
+   restyles that one element instead of everything inside it. */
+@property --p {
+  syntax: '<number>';
+  inherits: false;
+  initial-value: 0;
+}
+/* The payment splits in the middle stretch of its section. */
+.split-k {
+  --k: clamp(0, calc(var(--p) * 1.7 - 0.15), 1);
+}
+
+/* Phones: live background blur is re-run on every scrolled frame. Use near-solid panels and soft
+   gradients that look the same here and cost nothing to move. */
+@media (pointer: coarse) {
+  .glass {
+    background: rgb(255 255 255 / 0.86);
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+  }
+  .glass-strong {
+    background: rgb(255 255 255 / 0.98);
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+  }
+  .soft-glow {
+    filter: none;
+    background: radial-gradient(closest-side, rgb(var(--accent) / 0.2), rgb(var(--ready) / 0.1) 60%, transparent);
+  }
+  .soft-white {
+    filter: none;
+    background: radial-gradient(closest-side, rgb(255 255 255 / 0.5) 45%, transparent);
+  }
+}
+
 /* Colour fields behind the story sections. */
 .field-saffron {
   background: rgb(var(--surface-2));
@@ -130,6 +165,255 @@
 .dot-grid {
   background-image: radial-gradient(rgb(52 58 54 / 0.08) 1px, transparent 1px);
   background-size: 22px 22px;
+}
+
+/* ── "How it works" ──
+   Phones: progress bar, copy, then a full-size device that fills what is left and runs off the
+   bottom edge. Its screens lay out in the part that is visible even with the address bar showing. */
+.story-layout {
+  --bar: calc(100lvh - 100svh); /* the address bar */
+  --s: 1; /* device scale */
+  display: flex;
+  flex-direction: column;
+  height: 100svh;
+  padding-top: 88px;
+}
+.story-steps {
+  display: flex;
+  gap: 6px;
+}
+.story-title {
+  font-size: 34px;
+  line-height: 1.04;
+}
+.story-body {
+  font-size: 15px;
+  line-height: 1.5;
+}
+.story-stage {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+  margin-top: 20px;
+}
+.story-device {
+  position: absolute;
+  left: 50%;
+  top: 0;
+  width: 322px;
+  height: calc((100% + var(--bar) + 40px) / var(--s));
+  transform-origin: top;
+  transform: translateX(-50%) scale(var(--s));
+}
+.story-tilt {
+  height: 100%;
+}
+.story-screen-fit {
+  height: calc(100% - (var(--bar) + 29px) / var(--s));
+}
+.story-chip {
+  display: none;
+}
+@media (max-height: 740px) {
+  .story-layout {
+    --s: 0.88;
+    padding-top: 80px;
+  }
+  .story-title {
+    font-size: 30px;
+  }
+  .story-stage {
+    margin-top: 14px;
+  }
+}
+@media (max-height: 640px) {
+  .story-layout {
+    --s: 0.7;
+    padding-top: 74px;
+  }
+  .story-title {
+    font-size: 26px;
+  }
+  .story-body {
+    font-size: 14px;
+    line-height: 1.4;
+    margin-top: 6px;
+  }
+}
+/* A phone on its side: copy left, device right. */
+@media (min-width: 640px) and (max-height: 640px) {
+  .story-layout {
+    display: grid;
+    grid-template-columns: 1fr 260px;
+    grid-template-rows: 100%;
+    gap: 32px;
+  }
+  .story-stage {
+    margin-top: 0;
+  }
+}
+@media (min-width: 640px) and (min-height: 641px) {
+  .story-layout {
+    --s: 0.78;
+    display: grid;
+    align-content: center;
+    align-items: center;
+    gap: 24px;
+    padding-top: 64px;
+  }
+  /* Wide screens keep the step list under the copy. */
+  .story-copy {
+    margin-top: 20px;
+  }
+  .story-steps {
+    order: 1;
+    gap: 8px;
+    margin-top: 20px;
+  }
+  .story-title {
+    font-size: clamp(40px, 6vw, 68px);
+    line-height: 1.02;
+  }
+  .story-body {
+    font-size: 18px;
+    line-height: 1.625;
+  }
+  /* The box reserves the scaled device's real footprint; transforms alone don't shrink layout. */
+  .story-stage {
+    justify-self: center;
+    margin-top: 0;
+    width: 250px;
+    height: 485px;
+  }
+  .story-device {
+    height: 622px;
+  }
+  .story-tilt {
+    transform: perspective(1600px) rotateY(calc((0.5 - var(--p)) * 18deg)) rotateX(calc((var(--p) - 0.5) * 6deg));
+    will-change: transform;
+  }
+  .story-screen-fit {
+    height: 100%;
+  }
+  .story-chip {
+    display: block;
+  }
+}
+@media (min-width: 1024px) and (min-height: 641px) {
+  .story-layout {
+    --s: 1;
+    grid-template-columns: 1fr auto;
+    gap: 64px;
+  }
+  .story-stage {
+    width: 322px;
+    height: 622px;
+  }
+}
+
+/* Steps leave the way the reader is heading and arrive from the other side. */
+.story-text {
+  grid-area: 1 / 1;
+  transition: opacity 260ms var(--ease-out), transform 420ms var(--ease-out), visibility 0s;
+}
+.story-text[data-pos='on'] {
+  transition-delay: 90ms, 90ms, 0s;
+}
+.story-text:not([data-pos='on']) {
+  opacity: 0;
+  visibility: hidden;
+  transition-delay: 0s, 0s, 260ms;
+  transition-duration: 160ms, 260ms, 0s;
+}
+.story-text[data-pos='before'] {
+  transform: translate3d(0, -18px, 0);
+}
+.story-text[data-pos='after'] {
+  transform: translate3d(0, 18px, 0);
+}
+
+.story-screen {
+  transition: transform 520ms cubic-bezier(0.32, 0.72, 0, 1), visibility 0s;
+  will-change: transform;
+}
+.story-screen:not([data-pos='on']) {
+  visibility: hidden;
+  transition-delay: 0s, 520ms;
+}
+.story-screen[data-pos='before'] {
+  transform: translate3d(-28%, 0, 0);
+}
+.story-screen[data-pos='after'] {
+  transform: translate3d(101%, 0, 0);
+}
+.story-pop {
+  transition: opacity 360ms var(--ease-out), transform 460ms var(--ease-out);
+  transition-delay: calc(160ms + var(--i, 0) * 55ms);
+}
+.story-fill {
+  transform-origin: left;
+  transition: transform 380ms var(--ease-out);
+  transition-delay: calc(320ms + var(--i, 0) * 70ms);
+}
+/* Screens still to come wait unbuilt; ones already seen stay as they were for scrolling back. */
+.story-screen[data-pos='after'] .story-pop {
+  opacity: 0;
+  transform: translate3d(0, 14px, 0);
+  transition-delay: 0s;
+}
+.story-screen[data-pos='after'] .story-fill {
+  transform: scaleX(0);
+  transition-delay: 0s;
+}
+.story-scan {
+  opacity: 0;
+}
+.story-screen[data-pos='on'] .story-scan {
+  opacity: 1;
+  animation: story-scan 2.4s ease-in-out infinite;
+}
+@keyframes story-scan {
+  0%, 100% { transform: translate3d(0, -64px, 0); }
+  50% { transform: translate3d(0, 64px, 0); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .story-text,
+  .story-screen,
+  .story-pop,
+  .story-fill {
+    transition: none !important;
+  }
+  .story-screen[data-pos='on'] .story-scan {
+    animation: none;
+  }
+}
+
+/* Short phones: the other pinned sections have to clear the nav and fit without scrolling. */
+@media (max-width: 639px) and (max-height: 740px) {
+  .pin-title {
+    font-size: 28px;
+  }
+  .pin-body {
+    font-size: 14px;
+    line-height: 1.5;
+  }
+  .pin-gap {
+    margin-top: 20px;
+  }
+}
+@media (max-width: 639px) and (max-height: 640px) {
+  .pin-title {
+    font-size: 23px;
+  }
+  .pin-gap {
+    margin-top: 12px;
+  }
+  .pin-card {
+    padding: 14px 16px;
+  }
+  .pin-feature {
+    padding-top: 28px;
+  }
 }
 
 /* Scroll reveal: elements start low and faded, settle in once seen. */

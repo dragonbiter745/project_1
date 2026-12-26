@@ -5,10 +5,14 @@ import { AREAS, TABLES } from '../../data/layout';
 import { SHOPS } from '../../data/shops';
 import { setAmbient } from '../../lib/audio';
 import { useCart } from '../../store/cart';
+import type { Alert } from '../../store/sim';
 import { useUi, type CameraMode, type DayMode, type Quality, type Weather } from '../../store/ui';
 import type { Crowd, Speed } from '../../sim/types';
 import { formatClock } from '../format';
 import { Popover, Segmented } from './Popover';
+
+// Fixed fallbacks: a fresh [] or {} on every read makes the store re-render forever before the court has loaded.
+const NO_ALERTS: Alert[] = [];
 
 const iconBtn =
   'pressable glass grid h-11 w-11 place-items-center rounded-full text-ink-2 transition-colors hover:bg-white/90 hover:text-ink aria-expanded:bg-white aria-expanded:text-ink';
@@ -265,7 +269,7 @@ function Toggle({ label, on, onClick, wide }: { label: string; on: boolean; onCl
 }
 
 function AlertsMenu() {
-  const alerts = useUi((s) => s.snapshot?.alerts ?? []);
+  const alerts = useUi((s) => s.snapshot?.alerts ?? NO_ALERTS);
   return (
     <Popover
       label="Court alerts"

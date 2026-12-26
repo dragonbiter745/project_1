@@ -7,9 +7,13 @@ import { SHOPS, SHOP_BY_ID } from '../../data/shops';
 import { chime } from '../../lib/audio';
 import { orderOnline } from '../../lib/links';
 import { useCart } from '../../store/cart';
-import { getSim, type YouOrder } from '../../store/sim';
+import { getSim, type Snapshot, type YouOrder } from '../../store/sim';
 import { useUi } from '../../store/ui';
 import { formatClock } from '../format';
+
+// Fixed fallbacks: a fresh [] or {} on every read makes the store re-render forever before the court has loaded.
+const NONE: string[] = [];
+const NO_TABLES: Partial<Snapshot['tableStatus']> = {};
 
 // Demo checkout uses the same pricing maths as the real app: 5% GST on top.
 const DEMO_CONFIG: GlobalConfig = {
@@ -64,7 +68,7 @@ function PanelHeader({ title, sub, onBack }: { title: string; sub?: string; onBa
 
 function MenuStep({ onCheckout }: { onCheckout: () => void }) {
   const shopId = useUi((s) => s.orderShop);
-  const soldOut = useUi((s) => s.snapshot?.shops.find((x) => x.id === shopId)?.soldOut ?? []);
+  const soldOut = useUi((s) => s.snapshot?.shops.find((x) => x.id === shopId)?.soldOut ?? NONE);
   const lines = useCart((s) => s.lines);
   const history = useCart((s) => s.history);
   const add = useCart((s) => s.add);
@@ -248,7 +252,7 @@ type Method = 'upi' | 'card' | 'counter';
 
 function PayStep({ onBack, onPlaced }: { onBack: () => void; onPlaced: () => void }) {
   const lines = useCart((s) => s.lines);
-  const tableStatus = useUi((s) => s.snapshot?.tableStatus ?? {});
+  const tableStatus = useUi((s) => s.snapshot?.tableStatus ?? NO_TABLES);
   const preset = useUi((s) => s.presetTable);
   const [table, setTable] = useState<string>(preset ?? 'auto');
   const [method, setMethod] = useState<Method>('upi');

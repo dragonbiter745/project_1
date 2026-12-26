@@ -18,14 +18,21 @@ function glow(key: MatKey, color: string, day: number, night: number) {
   return std({ color: '#111', emissive: color, emissiveIntensity: day, roughness: 0.6 });
 }
 
-function build(): Map<MatKey, THREE.Material> {
+/** Most of the time here goes on painting textures, so it pauses after each family of them. */
+function* build(): Generator<void, Map<MatKey, THREE.Material>> {
   const m = new Map<MatKey, THREE.Material>();
   const steel = steelMaps();
+  yield;
   const oak = woodMaps('oak', [176, 128, 82]);
+  yield;
   const walnut = woodMaps('walnut', [104, 70, 46]);
+  yield;
   const cream = plasterMaps('cream', '#efe7da');
+  yield;
   const white = plasterMaps('white', '#f4f2ee');
+  yield;
   const sage = plasterMaps('sage', '#c9d3c0');
+  yield;
 
   m.set('plaster', std({ map: cream.map, bumpMap: cream.bump, bumpScale: 0.6, roughness: 0.92 }));
   m.set('plasterSage', std({ map: sage.map, bumpMap: sage.bump, bumpScale: 0.6, roughness: 0.92 }));
@@ -49,7 +56,9 @@ function build(): Map<MatKey, THREE.Material> {
   m.set('glassTint', new THREE.MeshPhysicalMaterial({ color: '#b9d6dc', side: THREE.DoubleSide, roughness: 0.06, transparent: true, opacity: 0.32, envMapIntensity: 1.4, depthWrite: false }));
   m.set('concrete', std({ color: '#b5b1aa', roughness: 0.9 }));
   m.set('paving', std({ map: pavingMap(), roughness: 0.85 }));
+  yield;
   m.set('grass', std({ map: grassMap(), roughness: 1 }));
+  yield;
   m.set('hedge', std({ color: '#3f6b2a', roughness: 0.9 }));
   m.set('leaf', std({ color: '#4d7c2f', roughness: 0.8 }));
   m.set('leafLight', std({ color: '#7aa63e', roughness: 0.8 }));
@@ -65,11 +74,14 @@ function build(): Map<MatKey, THREE.Material> {
   m.set('waterBlue', new THREE.MeshPhysicalMaterial({ color: '#7cc4f0', roughness: 0.05, transparent: true, opacity: 0.55, depthWrite: false }));
   m.set('rope', std({ color: '#8b1e2d', roughness: 0.8 }));
   m.set('mat', std({ map: doorMatMap(), roughness: 1 }));
+  yield;
   m.set('notice', std({ map: noticeMap(), roughness: 0.9 }));
   m.set('kitchenFloor', std({ color: '#5b5f63', roughness: 0.85 }));
   m.set('screenDark', std({ color: '#0d0f12', roughness: 0.25, metalness: 0.4 }));
+  yield;
   m.set('umbrellaA', std({ map: fabricMap('ua', '#e4570f'), roughness: 0.9, side: THREE.DoubleSide }));
   m.set('umbrellaB', std({ map: fabricMap('ub', '#f2efe8'), roughness: 0.9, side: THREE.DoubleSide }));
+  yield;
   m.set('cushion', std({ map: fabricMap('cushion', '#3f4c5a'), roughness: 0.95 }));
   m.set('food', std({ color: '#d99a3e', roughness: 0.7 }));
   m.set('foodGreen', std({ color: '#5d8c35', roughness: 0.7 }));
@@ -91,12 +103,16 @@ function build(): Map<MatKey, THREE.Material> {
     const f = facadeMaps(style);
     NIGHT_GLOW.set(`facade:${style}`, { day: 0, night: 1.15 });
     m.set(`facade:${style}`, std({ map: f.map, emissiveMap: f.emissive, emissive: '#ffffff', emissiveIntensity: 0, roughness: style === 'modern' ? 0.35 : 0.85, metalness: style === 'modern' ? 0.25 : 0 }));
+    yield;
   }
   m.set('asphalt', std({ map: asphaltMap(), roughness: 0.92 }));
+  yield;
   m.set('court', std({ map: courtMap(), roughness: 0.8 }));
+  yield;
   const sign = gateSignMap();
   NIGHT_GLOW.set('gateSign', { day: 0.15, night: 1.2 });
   m.set('gateSign', std({ map: sign, emissiveMap: sign, emissive: '#ffffff', emissiveIntensity: 0.15, roughness: 0.5 }));
+  yield;
   const court = courtSignMap();
   NIGHT_GLOW.set('courtSign', { day: 0.25, night: 0.9 });
   m.set('courtSign', std({ map: court, emissiveMap: court, emissive: '#ffffff', emissiveIntensity: 0.25, roughness: 0.45 }));
@@ -119,8 +135,18 @@ function build(): Map<MatKey, THREE.Material> {
 }
 
 export function materials(): Map<MatKey, THREE.Material> {
-  if (!registry) registry = build();
+  if (!registry) {
+    const steps = build();
+    let step = steps.next();
+    while (!step.done) step = steps.next();
+    registry = step.value;
+  }
   return registry;
+}
+
+/** Same registry, made a texture at a time. */
+export function* materialSteps(): Generator<void> {
+  if (!registry) registry = yield* build();
 }
 
 export function mat(key: MatKey): THREE.Material {

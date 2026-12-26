@@ -115,7 +115,8 @@ export class Batch {
     this.add(key, geo.cyl(rt, rb, h, seg), trs(x, y + h / 2, z));
   }
 
-  build(): Array<{ key: MatKey; geometry: THREE.BufferGeometry }> {
+  /** Merges material by material, pausing after each so the caller can hand the thread back. */
+  *build(): Generator<void, Array<{ key: MatKey; geometry: THREE.BufferGeometry }>> {
     const out: Array<{ key: MatKey; geometry: THREE.BufferGeometry }> = [];
     for (const [key, list] of this.parts) {
       const merged = mergeGeometries(list, false);
@@ -124,6 +125,7 @@ export class Batch {
       merged.computeBoundingSphere();
       merged.computeBoundingBox();
       out.push({ key, geometry: merged });
+      yield;
     }
     this.parts.clear();
     return out;

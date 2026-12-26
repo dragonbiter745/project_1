@@ -18,17 +18,36 @@ interface StaticWorld {
 
 let built: StaticWorld | null = null;
 
-/** Builds the merged static hall once per page. */
-export function staticWorld(): StaticWorld {
+/** Builds the merged static hall in small steps; the caller decides when to pause between them. */
+export function* buildSteps(): Generator<void, StaticWorld> {
   if (built) return built;
   const b = new Batch();
   buildHall(b);
+  yield;
   buildCourtyard(b);
-  const fx = SHOP_SLOTS.map((slot) => ({ shopId: slot.shopId, fx: buildShop(b, slot, SHOP_BY_ID[slot.shopId]!) }));
+  yield;
+  const fx: StaticWorld['fx'] = [];
+  for (const slot of SHOP_SLOTS) {
+    fx.push({ shopId: slot.shopId, fx: buildShop(b, slot, SHOP_BY_ID[slot.shopId]!) });
+    yield;
+  }
   buildFurniture(b);
+  yield;
   buildStations(b);
-  const campus = new Batch();
-  buildCampus(campus);
-  built = { meshes: b.build(), campus: campus.build(), fx };
+  yield;
+  const c = new Batch();
+  buildCampus(c);
+  yield;
+  const meshes = yield* b.build();
+  const campus = yield* c.build();
+  built = { meshes, campus, fx };
   return built;
+}
+
+/** The static hall, built once per page. `prepareWorld` normally has it ready long before the scene asks. */
+export function staticWorld(): StaticWorld {
+  const steps = buildSteps();
+  let step = steps.next();
+  while (!step.done) step = steps.next();
+  return step.value;
 }

@@ -1,28 +1,18 @@
 import { useEffect, useRef, type CSSProperties } from 'react';
 import { cx } from '@foodcourt/ui';
 import { useReveal } from '../../lib/hooks';
+import { onPageProgress } from '../../lib/scroll';
 import { useUi } from '../../store/ui';
 
 /** Thin saffron bar across the top showing how far down the page you are. */
 export function ScrollProgress() {
   const bar = useRef<HTMLDivElement>(null);
   useEffect(() => {
-    let raf = 0;
-    const on = () => {
-      if (raf) return;
-      raf = requestAnimationFrame(() => {
-        raf = 0;
-        const max = document.documentElement.scrollHeight - window.innerHeight;
-        bar.current?.style.setProperty('transform', `scaleX(${max > 0 ? window.scrollY / max : 0})`);
-      });
-    };
-    on();
-    window.addEventListener('scroll', on, { passive: true });
-    return () => window.removeEventListener('scroll', on);
+    return onPageProgress((p) => bar.current?.style.setProperty('transform', `scaleX(${p})`));
   }, []);
   return (
     <div aria-hidden className="pointer-events-none fixed inset-x-0 top-0 z-[45] h-[3px]">
-      <div ref={bar} className="h-full origin-left bg-gradient-to-r from-ink via-accent-ink to-accent" style={{ transform: 'scaleX(0)' }} />
+      <div ref={bar} className="h-full origin-left will-change-transform bg-gradient-to-r from-ink via-accent-ink to-accent" style={{ transform: 'scaleX(0)' }} />
     </div>
   );
 }

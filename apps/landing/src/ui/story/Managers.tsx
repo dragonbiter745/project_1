@@ -75,7 +75,7 @@ export function Managers() {
 
         {/* Lands flat as it scrolls into view. */}
         <div
-          className="mt-10 origin-top rounded-[32px] bg-white/75 p-4 shadow-[0_40px_80px_-40px_rgba(52,58,54,0.35)] ring-1 ring-inset ring-white md:p-6"
+          className="scroll-p mt-10 origin-top will-change-transform rounded-[32px] bg-white/75 p-4 shadow-[0_40px_80px_-40px_rgba(52,58,54,0.35)] ring-1 ring-inset ring-white md:p-6"
           style={{ transform: 'perspective(1600px) rotateX(calc((1 - min(1, var(--p) * 2.6)) * 24deg)) scale(calc(0.9 + min(1, var(--p) * 2.6) * 0.1))' }}
         >
           <ConsoleSketch />

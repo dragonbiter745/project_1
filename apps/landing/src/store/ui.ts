@@ -50,11 +50,12 @@ interface UiState {
 
 let flyId = 0;
 
-// Phones and small screens start light; the performance monitor raises quality when there is headroom.
+/** Phones and tablets. They keep one light preset: stepping up mid-use rebuilds the effects and drops frames. */
+export const TOUCH = typeof window !== 'undefined' && window.matchMedia('(pointer: coarse)').matches;
+
 function initialQuality(): Quality {
   if (typeof window === 'undefined') return 'high';
-  const coarse = window.matchMedia('(pointer: coarse)').matches;
-  if (coarse || window.innerWidth < 768) return 'low';
+  if (TOUCH || window.innerWidth < 768) return 'low';
   return (navigator.hardwareConcurrency ?? 8) <= 4 ? 'medium' : 'high';
 }
 

@@ -12,7 +12,8 @@ function canvasTexture(key: string, size: number, paint: Paint, opts: { color?: 
   if (hit) return hit;
   const canvas = document.createElement('canvas');
   canvas.width = canvas.height = size;
-  const ctx = canvas.getContext('2d')!;
+  // Painted and read back on the CPU: a GPU canvas would stall on every getImageData.
+  const ctx = canvas.getContext('2d', { willReadFrequently: true })!;
   paint(ctx, size, new Rng(hash(key)));
   const tex = new THREE.CanvasTexture(canvas);
   tex.wrapS = tex.wrapT = THREE.RepeatWrapping;

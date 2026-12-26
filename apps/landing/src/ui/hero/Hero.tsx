@@ -5,7 +5,14 @@ import { HeroOverlay } from './HeroOverlay';
 import { Hud } from './Hud';
 import { Loader } from './Loader';
 
-const World = lazy(() => import('../../scene/World'));
+/** The headline, fonts and buttons go first; the 3D starts once the browser has a quiet moment. */
+const quietMoment = () =>
+  new Promise<void>((resolve) => {
+    if ('requestIdleCallback' in window) window.requestIdleCallback(() => resolve(), { timeout: 1200 });
+    else setTimeout(resolve, 250);
+  });
+
+const World = lazy(() => quietMoment().then(() => import('../../scene/World')));
 
 function webglAvailable(): boolean {
   try {
@@ -86,7 +93,7 @@ export function Hero() {
   }, [explore]);
 
   return (
-    <section ref={section} id="live" aria-label="Live 3D food court" className="relative h-[100dvh] min-h-[600px] w-full">
+    <section ref={section} id="live" aria-label="Live 3D food court" className="relative h-[100svh] min-h-[600px] w-full">
       <div className={explore ? 'fixed inset-0 z-50 bg-[#d6dee4]' : 'absolute inset-0 overflow-hidden bg-[#d6dee4]'}>
         {failed ? (
           <Backdrop />
