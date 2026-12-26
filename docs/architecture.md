@@ -396,6 +396,7 @@ Protection (E-Commerce) Rules 2020 apply. Decisions:
 ## ADR 032: Landing page smoothness on phones (2026-12-26)
 - **One scroll loop** (`apps/landing/src/lib/scroll.ts`). Section positions are measured only when layout changes; a scroll frame reads `scrollY` and writes `--p` on the `.scroll-p` elements only (`--p` does not inherit). Do not add per-component scroll listeners.
 - **Pinned sections** are `100lvh` panes with content laid out in `100svh`, and the hero is `100svh`. `dvh` resized the canvas and the pins while the address bar moved.
+- **Below 1024 px only "How it works" is pinned.** The payment and kitchen sections flow normally (the kitchen row is swiped): two centred pinned panes in a row leave a large empty band on tall phones.
 - **The 3D court is prepared in 6 ms slices** (`scene/prepare.ts`) before the canvas mounts; textures upload one by one and shaders compile in the background before the first frame.
 - **Touch devices** stay on the low preset (stepping up rebuilt the effects mid-scroll), pause the court while the page scrolls, and use near-solid panels instead of live background blur.
 - **"How it works"**: scroll picks the step, CSS transitions play it. All steps stay mounted, so the layout never moves.

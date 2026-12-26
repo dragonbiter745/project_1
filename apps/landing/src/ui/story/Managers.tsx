@@ -1,5 +1,6 @@
 import { AlertTriangle, PauseCircle, QrCode, Radio } from 'lucide-react';
 import { cx } from '@foodcourt/ui';
+import { SHOPS, SHOP_BY_ID } from '../../data/shops';
 import { spotlight, useScrollProgress } from '../../lib/hooks';
 import { RevealWords } from './ScrollFx';
 
@@ -10,46 +11,78 @@ const FEATURES = [
   { icon: QrCode, title: 'Print table QR codes', body: 'Generate and reprint the code for any table; each one carries its table number into every order.' },
 ];
 
-const ROWS = ['bg-accent', 'bg-ink', 'bg-ready', 'bg-accent/60', 'bg-ink/60', 'bg-ready/60'];
-const TABLE_TONES = ['bg-ready-tint', 'bg-accent/50', 'bg-accent/50', 'bg-ready-tint', 'bg-accent-tint', 'bg-accent/50', 'bg-danger/40', 'bg-ready-tint', 'bg-accent/50', 'bg-ready-tint', 'bg-accent/50', 'bg-ready-tint'];
+const ORDERS = [
+  { token: 'DC-042', shop: 'dosa-corner', items: '1 × Masala Dosa', status: 'Cooking' },
+  { token: 'WM-019', shop: 'wok-momos', items: '1 × Chicken Momos', status: 'New' },
+  { token: 'JS-063', shop: 'juice-shakes', items: '2 × Mango Shake', status: 'Ready' },
+  { token: 'BH-118', shop: 'biryani-house', items: '2 × Chicken Biryani', status: 'Cooking' },
+  { token: 'CC-107', shop: 'chai-chaat', items: '2 × Masala Chai', status: 'Ready' },
+];
+const STATUS_TONE: Record<string, string> = { New: 'bg-accent-tint text-accent-ink', Cooking: 'bg-prep-tint text-prep', Ready: 'bg-ready-tint text-ready' };
+const PAUSED = 'burger-barn';
+const HOURS = [
+  ['9', 30],
+  ['10', 45],
+  ['11', 70],
+  ['12', 95],
+  ['1', 80],
+  ['2', 55],
+  ['3', 40],
+  ['4', 60],
+  ['5', 85],
+  ['6', 50],
+] as const;
 
-/** The operations console, shown as a wireframe illustration: no figures until real ones exist. */
+/** The operations console with example orders, labelled as such: no totals or takings until real ones exist. */
 function ConsoleSketch() {
   return (
-    <div className="grid gap-3 md:grid-cols-[1.4fr_1fr]">
+    <div role="img" aria-label="Example of the operations console: live orders, kitchens and the day's busy hours" className="grid gap-3 md:grid-cols-[1.4fr_1fr]">
       <div className="rounded-[20px] bg-white p-4 ring-1 ring-inset ring-line/60">
-        <div className="flex items-center justify-between">
-          <span className="h-3 w-28 rounded-full bg-ink/80" />
-          <span className="flex gap-1.5">
-            {['bg-accent-tint', 'bg-surface-2', 'bg-surface-2'].map((c, i) => (
-              <span key={i} className={cx('h-6 w-14 rounded-full', c)} />
-            ))}
-          </span>
+        <div className="flex items-center justify-between gap-2">
+          <p className="text-base font-semibold tracking-tight text-ink">Live orders</p>
+          <span className="rounded-full bg-surface-2 px-2.5 py-1 text-xs font-semibold text-ink-3">Example</span>
         </div>
-        <ul className="mt-4 space-y-2">
-          {ROWS.map((tone, i) => (
-            <li key={i} className="flex items-center gap-3 rounded-[12px] bg-bg px-3 py-2.5">
-              <span className={cx('h-7 w-7 shrink-0 rounded-[9px]', tone)} />
-              <span className="h-2.5 rounded-full bg-ink/15" style={{ width: `${30 + ((i * 37) % 35)}%` }} />
-              <span className={cx('ml-auto h-5 w-16 rounded-full', i % 3 === 0 ? 'bg-ready-tint' : i % 3 === 1 ? 'bg-prep-tint' : 'bg-accent-tint')} />
-            </li>
-          ))}
+        <ul className="mt-3 space-y-2">
+          {ORDERS.map((o) => {
+            const shop = SHOP_BY_ID[o.shop]!;
+            return (
+              <li key={o.token} className="flex items-center gap-3 rounded-[12px] bg-bg px-3 py-2.5">
+                <span className="grid h-9 w-9 shrink-0 place-items-center rounded-[10px] font-mono text-xs font-semibold text-white" style={{ background: shop.color }}>
+                  {shop.code}
+                </span>
+                <span className="min-w-0 flex-1">
+                  <span className="block font-mono text-sm font-semibold text-ink">{o.token}</span>
+                  <span className="block truncate text-xs text-ink-3">{o.items}</span>
+                </span>
+                <span className={cx('shrink-0 rounded-full px-2.5 py-1 text-xs font-semibold', STATUS_TONE[o.status])}>{o.status}</span>
+              </li>
+            );
+          })}
         </ul>
       </div>
       <div className="grid gap-3">
         <div className="rounded-[20px] bg-white p-4 ring-1 ring-inset ring-line/60">
-          <span className="block h-3 w-20 rounded-full bg-ink/70" />
-          <ul className="mt-3 grid grid-cols-6 gap-1.5">
-            {TABLE_TONES.map((t, i) => (
-              <li key={i} className={cx('h-8 rounded-[8px]', t)} />
+          <p className="text-base font-semibold tracking-tight text-ink">Kitchens</p>
+          <ul className="mt-2 grid grid-cols-2 gap-x-4">
+            {SHOPS.map((s) => (
+              <li key={s.id} className="flex items-center gap-2 py-1.5 text-xs font-medium text-ink-2">
+                <span className={cx('h-2 w-2 shrink-0 rounded-full', s.id === PAUSED ? 'bg-prep' : 'bg-ready')} />
+                <span className="truncate">{s.name}</span>
+                {s.id === PAUSED && <span className="ml-auto text-[11px] font-semibold text-prep">Paused</span>}
+              </li>
             ))}
           </ul>
         </div>
         <div className="rounded-[20px] bg-white p-4 ring-1 ring-inset ring-line/60">
-          <span className="block h-3 w-24 rounded-full bg-ink/70" />
-          <div className="mt-4 flex h-20 items-end gap-1.5">
-            {[30, 45, 70, 95, 80, 55, 40, 60, 85, 50].map((h, i) => (
-              <span key={i} className="flex-1 rounded-t-[4px] bg-accent" style={{ height: `${h}%` }} />
+          <p className="text-base font-semibold tracking-tight text-ink">Busy hours</p>
+          <div className="mt-4 flex gap-1.5">
+            {HOURS.map(([hour, h]) => (
+              <span key={hour} className="flex-1 text-center">
+                <span className="flex h-20 items-end">
+                  <span className={cx('w-full rounded-t-[4px]', h > 75 ? 'bg-accent' : 'bg-accent/40')} style={{ height: `${h}%` }} />
+                </span>
+                <span className="mt-1.5 block text-[11px] tabular-nums text-ink-3">{hour}</span>
+              </span>
             ))}
           </div>
         </div>
@@ -81,7 +114,7 @@ export function Managers() {
           <ConsoleSketch />
         </div>
 
-        <ul className="mt-6 grid gap-3 sm:grid-cols-2 lg:grid-cols-5">
+        <ul className="mt-6 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
           {FEATURES.map((f) => (
             <li key={f.title} className="glass spot lift rounded-[22px] p-5" style={{ ['--spot' as string]: '124 58 237' }} onPointerMove={spotlight}>
               <span className="grid h-10 w-10 place-items-center rounded-[13px] bg-accent-tint text-accent-ink">

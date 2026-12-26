@@ -67,6 +67,9 @@ export function useCountUp(target: number, durationMs = 1400): [RefObject<HTMLSp
   return [ref, value];
 }
 
+/** Room to pin a section to the screen. Below this, pinning leaves tall empty bands around the content. */
+export const WIDE = '(min-width: 1024px)';
+
 export function useMediaQuery(query: string): boolean {
   const [match, setMatch] = useState(() => window.matchMedia(query).matches);
   useEffect(() => {
