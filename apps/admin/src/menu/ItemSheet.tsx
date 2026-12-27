@@ -1,7 +1,7 @@
 import { useRef, useState } from 'react';
 import { Field, FormError, inputClass, parseRupees } from '@foodcourt/finance-ui';
 import { deleteShopImage, newRequestKey, shopAdmin } from '@foodcourt/firebase-client/shop-admin';
-import { MENU_PRICE_MAX_PAISE, MENU_PRICE_MIN_PAISE, formatPaise, isFavourite, type MenuCategory, type MenuItem } from '@foodcourt/shared';
+import { ALLERGENS, MENU_PRICE_MAX_PAISE, MENU_PRICE_MIN_PAISE, formatPaise, isFavourite, type AllergenKey, type MenuCategory, type MenuItem } from '@foodcourt/shared';
 import { Sheet, cx, run } from '@foodcourt/ui';
 import { useLocal } from '../lib/store';
 import { PhotoField } from './PhotoField';
@@ -43,6 +43,10 @@ function ItemForm({ target, categories, vendorId, onDone }: { target: ItemTarget
   const [desc, setDesc] = useState(item?.desc ?? '');
   const [photo, setPhoto] = useState<string | null>(item?.imageUrl ?? null);
   const [favourite, setFavourite] = useState(item ? isFavourite(item) : false);
+  // null: the shop has not said, and customers are told to ask at the counter.
+  const [allergens, setAllergens] = useState<AllergenKey[] | null>(item?.allergens ?? null);
+  const [prep, setPrep] = useState(item?.prepMin ? String(item.prepMin) : '');
+  const [oddPrice, setOddPrice] = useState(false);
   const [error, setError] = useState('');
   const [saving, setSaving] = useState(false);
   const [confirmRemove, setConfirmRemove] = useState(false);
@@ -51,10 +55,14 @@ function ItemForm({ target, categories, vendorId, onDone }: { target: ItemTarget
     const pricePaise = parseRupees(price);
     if (name.trim().length < 2) return setError('Give the dish a name.');
     if (pricePaise === null || pricePaise < MENU_PRICE_MIN_PAISE || pricePaise > MENU_PRICE_MAX_PAISE) return setError('Enter a price between ₹1 and ₹5,000.');
+    const prepMin = prep ? Number(prep) : null;
+    if (prepMin !== null && (prepMin < 1 || prepMin > 120)) return setError('Waiting time must be between 1 and 120 minutes.');
+    // 1200 typed for 120 would be charged to customers at once, so a big jump is asked about first.
+    if (item && !oddPrice && (pricePaise > item.pricePaise * 2 || pricePaise * 2 < item.pricePaise)) return setOddPrice(true);
     setError('');
     setSaving(true);
     const ok = await run(
-      shopAdmin({ action: 'SAVE_ITEM', requestKey: requestKey.current, categoryId, itemId: item?.id, name, pricePaise, veg, desc: desc.trim() || null, imageUrl: photo, favourite })
+      shopAdmin({ action: 'SAVE_ITEM', requestKey: requestKey.current, categoryId, itemId: item?.id, name, pricePaise, veg, desc: desc.trim() || null, imageUrl: photo, favourite, prepMin, allergens })
     );
     setSaving(false);
     if (ok) {
@@ -87,7 +95,10 @@ function ItemForm({ target, categories, vendorId, onDone }: { target: ItemTarget
       <Field label="Dish name">{(id) => <input id={id} className={inputClass} value={name} maxLength={60} onChange={(e) => setName(e.target.value)} placeholder="Paneer Roll" autoComplete="off" />}</Field>
       <div className="grid gap-4 sm:grid-cols-2">
         <Field label="Counter price (₹)" hint={appHint(price, fee)}>
-          {(id) => <input id={id} className={inputClass} value={price} inputMode="decimal" onChange={(e) => setPrice(e.target.value)} placeholder="120" autoComplete="off" />}
+          {(id) => <input id={id} className={inputClass} value={price} inputMode="decimal" onChange={(e) => {
+            setPrice(e.target.value);
+            setOddPrice(false);
+          }} placeholder="120" autoComplete="off" />}
         </Field>
         <Field label="Section">
           {(id) => (
@@ -126,6 +137,29 @@ function ItemForm({ target, categories, vendorId, onDone }: { target: ItemTarget
         {(id) => <textarea id={id} className={cx(inputClass, 'h-24 resize-none py-3')} value={desc} maxLength={200} onChange={(e) => setDesc(e.target.value)} placeholder="Grilled paneer, onions and mint chutney" />}
       </Field>
 
+      <fieldset>
+        <legend className="text-sm font-medium text-ink">Contains (for people with allergies)</legend>
+        <p className="mt-0.5 text-[13px] text-ink-3">Only tick what you are sure of. If you leave this empty, customers are told to ask at the counter.</p>
+        <div className="mt-2 flex flex-wrap gap-2">
+          {(Object.keys(ALLERGENS) as AllergenKey[]).map((k) => {
+            const on = Boolean(allergens?.includes(k));
+            return (
+              <button key={k} type="button" aria-pressed={on} onClick={() => setAllergens((a) => (on ? (a ?? []).filter((x) => x !== k) : [...(a ?? []), k]))} className={cx('pressable h-11 rounded-full px-4 text-[14px] font-semibold ring-1 ring-inset', on ? 'bg-prep-tint text-prep ring-prep/40' : 'bg-surface text-ink-2 ring-line-strong')}>
+                {ALLERGENS[k]}
+              </button>
+            );
+          })}
+        </div>
+        <label className="mt-2 flex min-h-11 cursor-pointer items-center gap-2.5 text-[14px] text-ink">
+          <input type="checkbox" checked={allergens !== null && allergens.length === 0} onChange={(e) => setAllergens(e.target.checked ? [] : null)} className="h-5 w-5 accent-[rgb(var(--accent-ink))]" />
+          I checked: it contains none of these
+        </label>
+      </fieldset>
+
+      <Field label="Waiting time for this dish (minutes, optional)" hint="Fill this only if it takes longer or shorter than your usual time.">
+        {(id) => <input id={id} className={inputClass} inputMode="numeric" value={prep} onChange={(e) => setPrep(e.target.value.replace(/\D/g, '').slice(0, 3))} autoComplete="off" />}
+      </Field>
+
       <button
         type="button"
         role="switch"
@@ -143,8 +177,13 @@ function ItemForm({ target, categories, vendorId, onDone }: { target: ItemTarget
       </button>
 
       <FormError text={error} />
+      {oddPrice && item && (
+        <p role="alert" className="rounded-[14px] bg-prep-tint px-4 py-3 text-[15px] font-semibold leading-snug text-prep">
+          The price goes from {formatPaise(item.pricePaise)} to {formatPaise(parseRupees(price) ?? 0)}. Is that right? Customers pay the new price from now on.
+        </p>
+      )}
       <button type="submit" disabled={saving} className={SAVE_BUTTON}>
-        {saving ? 'Saving…' : item ? 'Save changes' : 'Add dish'}
+        {saving ? 'Saving…' : oddPrice ? 'Yes, save this price' : item ? 'Save changes' : 'Add dish'}
       </button>
       {item &&
         (confirmRemove ? (

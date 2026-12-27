@@ -13,7 +13,7 @@ import { Shell } from './shell/Shell';
 
 const inviteLookup = async (token: string) => {
   const i = await lookupInvite(token);
-  return { email: i.email, shopName: i.shopName, roleLabel: VENDOR_LOGIN_LABEL[i.role] };
+  return { email: i.email, shopName: i.shopName, roleLabel: i.role === 'master' ? 'Court console' : VENDOR_LOGIN_LABEL[i.role] };
 };
 const inviteFinish = async (token: string, password: string) => {
   await finishInvite(token, password);

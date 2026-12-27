@@ -2,6 +2,7 @@ import { Suspense, lazy, useEffect, useState, type ReactNode } from 'react';
 import { House, MessageSquareWarning, Settings2, Star, UtensilsCrossed, Wallet, type LucideIcon } from 'lucide-react';
 import { connectVendor, whenVisible } from '@foodcourt/firebase-client/live';
 import type { StaffUser } from '@foodcourt/firebase-client/staff';
+import { AnnouncementBar } from '@foodcourt/finance-ui/announcements';
 import { Complaints, useComplaints } from '@foodcourt/finance-ui/complaints';
 import { BrandMark, Monogram, Skeleton, cx } from '@foodcourt/ui';
 import { useLocal } from '../lib/store';
@@ -110,6 +111,9 @@ export function Shell({ staff, vendorId }: { staff: StaffUser; vendorId: string 
 
       <main className="px-4 pb-28 pt-5 md:ml-60 md:px-8 md:pb-16 md:pt-8">
         <div className="mx-auto max-w-[1040px]">
+          <div className="-mx-4 mb-4 empty:hidden">
+            <AnnouncementBar vendorId={vendorId} />
+          </div>
           {page}
           {own && <PoweredBy className="mt-8 justify-center md:hidden" />}
         </div>

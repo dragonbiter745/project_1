@@ -1,7 +1,7 @@
 import { useState, type FormEvent } from 'react';
 import { Eye, EyeOff } from 'lucide-react';
-import { staffSignIn } from '@foodcourt/firebase-client/staff';
-import { cx } from '@foodcourt/ui';
+import { staffResetPassword, staffSignIn } from '@foodcourt/firebase-client/staff';
+import { ForgotPassword, cx } from '@foodcourt/ui';
 
 const FIELD = 'h-[52px] w-full rounded-[14px] bg-surface px-4 text-[16px] text-ink outline-none ring-1 ring-inset ring-line-strong placeholder:text-ink-3 focus:ring-2 focus:ring-accent';
 
@@ -50,7 +50,7 @@ export default function OwnerLogin() {
           <label className="mt-4 block text-[13.5px] font-bold text-ink-2" htmlFor="owner-password">Password</label>
           <div className="relative mt-1.5">
             <input id="owner-password" type={show ? 'text' : 'password'} autoComplete="current-password" value={password} onChange={(e) => setPassword(e.target.value)} className={cx(FIELD, 'pr-12')} />
-            <button type="button" onClick={() => setShow((s) => !s)} aria-label={show ? 'Hide password' : 'Show password'} className="absolute right-1.5 top-1/2 grid h-10 w-10 -translate-y-1/2 place-items-center rounded-full text-ink-3">
+            <button type="button" onClick={() => setShow((s) => !s)} aria-label={show ? 'Hide password' : 'Show password'} className="absolute right-1.5 top-1/2 grid h-11 w-11 -translate-y-1/2 place-items-center rounded-full text-ink-3">
               {show ? <EyeOff className="h-5 w-5" /> : <Eye className="h-5 w-5" />}
             </button>
           </div>
@@ -64,7 +64,7 @@ export default function OwnerLogin() {
           <button type="submit" disabled={busy} className="pressable mt-4 inline-flex h-[54px] w-full items-center justify-center rounded-[14px] bg-accent text-[16px] font-bold text-ink disabled:opacity-60">
             {busy ? 'Signing in…' : 'Sign in'}
           </button>
-          <p className="mt-4 text-[13.5px] text-ink-3">Forgot it? Ask Qrave to send you a reset link.</p>
+          <ForgotPassword email={email} onSend={staffResetPassword} help="Nothing after a few minutes? Ask Qrave." />
           <p className="mt-5 flex items-center gap-2 text-[12.5px] font-semibold text-ink-3">
             Shop admin by <img src="/qrave-wordmark.png" alt="Qrave" width="420" height="149" className="h-5 w-auto" draggable={false} />
           </p>

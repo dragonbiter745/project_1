@@ -2,8 +2,8 @@ import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import { getShopReport } from '@foodcourt/firebase-client/finance';
 import { pauseOrders, resumeOrders } from '@foodcourt/firebase-client/ops';
 import { listOpenIssues, type ShopIssue } from '@foodcourt/firebase-client/shop-admin';
-import { formatPaise, getIstDateKey, isSpecialLive, thumbUrlOf, type ShopReport, type SubOrder } from '@foodcourt/shared';
-import { Monogram, Skeleton, cx, run } from '@foodcourt/ui';
+import { formatPaise, getIstDateKey, isSpecialLive, nextOpening, pauseText, thumbUrlOf, type ShopReport, type SubOrder } from '@foodcourt/shared';
+import { Monogram, PauseSheet, Skeleton, cx, run } from '@foodcourt/ui';
 import { useLocal } from '../lib/store';
 
 const PLUM = 'bg-[rgb(var(--plum))] text-[rgb(var(--plum-ink))]';
@@ -21,6 +21,7 @@ export function Home({ vendorId, onOpenMoney, onOpenMenu, onOpenSpecial }: { ven
   const today = useToday(vendorId);
   const [issues, setIssues] = useState<ShopIssue[]>([]);
   const [toggling, setToggling] = useState(false);
+  const [pausing, setPausing] = useState(false);
   useEffect(() => {
     let on = true;
     listOpenIssues(vendorId).then((r) => on && setIssues(r)).catch(() => undefined);
@@ -46,16 +47,20 @@ export function Home({ vendorId, onOpenMoney, onOpenMenu, onOpenSpecial }: { ven
   }, [soldOutIds, dishes]);
 
   const open = vendor?.acceptingOrders ?? false;
-  const togglePause = async () => {
+  const resume = async () => {
     setToggling(true);
-    await run(open ? pauseOrders(vendorId, null) : resumeOrders(vendorId));
+    await run(resumeOrders(vendorId));
     setToggling(false);
   };
+  const until = vendor?.pausedUntil ? ` until ${new Date(vendor.pausedUntil).toLocaleTimeString('en-IN', { hour: 'numeric', minute: '2-digit', timeZone: 'Asia/Kolkata' })}` : '';
+  // Paused by whom and why, so the owner never has to call the shop to find out.
+  const pausedText = vendor ? `${pauseText(vendor)}${until}` : '';
+  const opens = vendor && open ? nextOpening(vendor.hours) : null;
   const special = vendor?.special && isSpecialLive(vendor.special) ? vendor.special : null;
   const specialItem = special ? dishes.find((d) => d.id === special.itemId) : undefined;
   const pauseBtn = (
-    <button type="button" onClick={() => void togglePause()} disabled={!vendor || toggling || vendor.managerHold} className="pressable h-11 shrink-0 rounded-[12px] bg-surface px-5 text-[14.5px] font-bold text-ink ring-1 ring-inset ring-ink disabled:opacity-50">
-      {open ? 'Pause orders' : 'Resume orders'}
+    <button type="button" onClick={() => (open ? setPausing(true) : void resume())} disabled={!vendor || toggling || vendor.managerHold} className="pressable h-11 shrink-0 rounded-[12px] bg-surface px-5 text-[14.5px] font-bold text-ink ring-1 ring-inset ring-ink disabled:opacity-50">
+      {open ? 'Pause online orders' : 'Resume online orders'}
     </button>
   );
   const dateLong = new Intl.DateTimeFormat('en-IN', { weekday: 'long', day: 'numeric', month: 'long', timeZone: 'Asia/Kolkata' }).format(new Date());
@@ -73,6 +78,15 @@ export function Home({ vendorId, onOpenMoney, onOpenMenu, onOpenSpecial }: { ven
 
   return (
     <div className="space-y-4 md:space-y-5">
+      <PauseSheet
+        shopName={vendor?.name ?? 'your shop'}
+        open={pausing}
+        onClose={() => setPausing(false)}
+        onPause={(end, reason) => {
+          void run(pauseOrders(vendorId, end, 'owner', reason));
+          setPausing(false);
+        }}
+      />
       <header className="hidden items-end justify-between gap-4 md:flex">
         <div>
           <p className="text-[13px] font-medium text-ink-3">{dateLong}</p>
@@ -83,7 +97,7 @@ export function Home({ vendorId, onOpenMoney, onOpenMenu, onOpenSpecial }: { ven
         <div className="flex items-center gap-3">
           <span className={cx('inline-flex items-center gap-2 rounded-full px-4 py-2.5 text-[14px] font-bold', open ? 'bg-ready-tint text-ready' : 'bg-prep-tint text-prep')} role="status">
             <span className={cx('h-2 w-2 rounded-full', open ? 'bg-ready' : 'bg-prep')} aria-hidden />
-            {vendor ? (open ? `Taking orders · ${hoursText}` : vendor.managerHold ? 'Closed by the court manager' : 'Orders paused') : 'Loading shop…'}
+            {vendor ? (opens ? `Closed now · opens ${opens}` : open ? `Taking orders · ${hoursText}` : pausedText) : 'Loading shop…'}
           </span>
           {pauseBtn}
         </div>
@@ -101,8 +115,8 @@ export function Home({ vendorId, onOpenMoney, onOpenMenu, onOpenSpecial }: { ven
       <section className={cx('flex items-center gap-3 rounded-[20px] p-4 md:hidden', open ? 'bg-ready-tint' : 'bg-prep-tint')} aria-live="polite">
         <span className={cx('h-2.5 w-2.5 rounded-full', open ? 'bg-ready' : 'bg-prep')} aria-hidden />
         <div>
-          <p className={cx('text-[17px] font-bold leading-tight', open ? 'text-ready' : 'text-prep')}>{vendor ? (open ? 'Taking orders' : 'Orders paused') : 'Loading shop…'}</p>
-          <p className="text-[13px] text-ink-2">{vendor ? (open ? `Open ${hoursText}` : vendor.managerHold ? 'Closed by the court manager' : 'New orders are paused') : ' '}</p>
+          <p className={cx('text-[17px] font-bold leading-tight', open ? 'text-ready' : 'text-prep')}>{vendor ? (opens ? 'Closed now' : open ? 'Taking orders' : 'Online orders paused') : 'Loading shop…'}</p>
+          <p className="text-[13px] text-ink-2">{vendor ? (opens ? `Opens ${opens}` : open ? `Open ${hoursText}` : pausedText) : ' '}</p>
         </div>
         <span className="ml-auto">{pauseBtn}</span>
       </section>

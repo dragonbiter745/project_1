@@ -70,6 +70,15 @@ const STATUS: Record<string, [string, string]> = {
   TIMED_OUT: ['Timed out · refunded', 'bg-surface-2 text-ink-3'],
   CANCELLED: ['Cancelled · refunded', 'bg-surface-2 text-ink-3'],
 };
+const statusOf = (t: SubOrder): [string, string] => {
+  if (t.notCollected) return ['Nobody came for it', 'bg-prep-tint text-prep'];
+  if (t.autoClosed) return ['Closed at night, pickup not confirmed', 'bg-surface-2 text-ink-2'];
+  // Qrave refunds online payments; at the counter the shop hands the money back itself.
+  if (t.paymentMode === 'COUNTER' && FAILED.has(t.status)) return [`Cancelled · given back${t.cancelledBy ? ` by ${t.cancelledBy}` : ''}`, 'bg-danger-tint text-danger'];
+  return STATUS[t.status] ?? [t.status, 'bg-surface-2 text-ink-3'];
+};
+/** How the customer paid, so the till can be checked against it. */
+const paidBy = (t: SubOrder) => (t.paymentMode === 'COUNTER' ? (t.paymentMethod === 'upi_direct' ? 'UPI at counter' : 'Cash') : 'Online');
 
 type Point = ShopReport['series'][number];
 const food = (s: Pick<Point, 'salesPaise' | 'counterSalesPaise'>) => s.salesPaise + s.counterSalesPaise;
@@ -172,7 +181,7 @@ export default function Money({ vendorId }: { vendorId: string }) {
     await run(
       allShopTickets(vendorId, p.from, p.to).then((list) =>
         downloadCsv(`${report?.code || 'shop'}-orders-${p.from}_to_${p.to}.csv`, ['Placed at', 'Token', 'Items', 'Paid', 'Amount (Rs)', 'Commission (Rs)', 'Status'],
-          list.map((t) => [placedAt.format(t.ts.placed), t.token, t.items.map((i) => `${i.qty} x ${i.name}`).join('; '), t.paymentMode === 'COUNTER' ? 'Counter' : 'App', rupees(t.subtotalPaise), rupees(FAILED.has(t.status) ? 0 : t.commissionPaise ?? 0), STATUS[t.status]?.[0] ?? t.status]))
+          list.map((t) => [placedAt.format(t.ts.placed), t.token, t.items.map((i) => `${i.qty} x ${i.name}`).join('; '), paidBy(t), rupees(t.subtotalPaise), rupees(FAILED.has(t.status) ? 0 : t.commissionPaise ?? 0), statusOf(t)[0]]))
       )
     );
   };
@@ -415,13 +424,13 @@ export default function Money({ vendorId }: { vendorId: string }) {
                 <thead><tr className="bg-surface-2/60 text-[11.5px] font-bold uppercase tracking-wider text-ink-3"><th className="px-5 py-2.5">Placed</th><th className="px-3 py-2.5">Token</th><th className="px-3 py-2.5">Items</th><th className="px-3 py-2.5">Paid</th><th className="px-3 py-2.5 text-right">Amount</th><th className="px-3 py-2.5 text-right">Commission</th><th className="px-5 py-2.5">Status</th></tr></thead>
                 <tbody>
                   {shown.map((t) => {
-                    const [text, tone] = STATUS[t.status] ?? [t.status, 'bg-surface-2 text-ink-3'];
+                    const [text, tone] = statusOf(t);
                     return (
                       <tr key={t.id} className="border-t border-line/60">
                         <td className="whitespace-nowrap px-5 py-3.5 text-ink-2">{placedAt.format(t.ts.placed)}</td>
                         <td className="px-3 py-3.5 font-bold tabular-nums text-ink">{t.token}</td>
                         <td className="max-w-[260px] truncate px-3 py-3.5 text-ink">{t.items.map((i) => `${i.qty > 1 ? `${i.qty}× ` : ''}${i.name}`).join(', ')}</td>
-                        <td className="px-3 py-3.5 text-ink-2">{t.paymentMode === 'COUNTER' ? 'Counter' : 'App'}</td>
+                        <td className="px-3 py-3.5 text-ink-2">{paidBy(t)}</td>
                         <td className="px-3 py-3.5 text-right font-bold tabular-nums text-ink">{fmt(t.subtotalPaise)}</td>
                         <td className="px-3 py-3.5 text-right tabular-nums text-ink-3">{fmt(FAILED.has(t.status) ? 0 : t.commissionPaise ?? 0)}</td>
                         <td className="px-5 py-3.5"><span className={cx('whitespace-nowrap rounded-lg px-2.5 py-1 text-[12.5px] font-bold', tone)}>{text}</span></td>
