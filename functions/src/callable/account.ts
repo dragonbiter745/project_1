@@ -208,7 +208,7 @@ export const accountAction = onCall({ region: REGION, enforceAppCheck: APP_CHECK
   ]);
   // What they wrote in complaints goes too; the reason and the token stay for the shop's records.
   const complaints = await db.collection('issues').where('uid', '==', uid).limit(500).get();
-  await updateInChunks(complaints.docs.map((d) => d.ref), { text: null, entries: FieldValue.delete() });
+  await updateInChunks(complaints.docs.map((d) => d.ref), { text: null, entries: FieldValue.delete(), customerName: null });
   await updateInChunks(orders.docs.map((d) => d.ref), { customerPhone: FieldValue.delete(), displayName: FORMER_DINER, complaints: FieldValue.delete(), accountDeletedAt: now });
   await updateInChunks(tickets.docs.map((d) => d.ref), { customerDisplay: FORMER_DINER });
   await Promise.all([ref.delete(), customerRef(uid).delete()]);

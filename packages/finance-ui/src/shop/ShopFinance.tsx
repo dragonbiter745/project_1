@@ -116,7 +116,7 @@ export function ShopFinance({ vendorId, range, onLoaded }: { vendorId: string; r
               t.paymentMode === 'COUNTER' ? (t.paymentMethod === 'upi_direct' ? 'Counter (UPI)' : 'Counter (Cash)') : 'Online',
               rupees(t.subtotalPaise),
               rupees(commission),
-              rupees(failed ? 0 : t.paymentMode === 'COUNTER' ? -commission : t.subtotalPaise - commission),
+              rupees(failed ? 0 : t.paymentMode === 'COUNTER' ? -commission : t.subtotalPaise - commission - (t.shopRefundPaise ?? 0)),
               TICKET[t.status]?.label ?? t.status,
               t.refund && t.refund.status !== 'NOT_REQUIRED' ? rupees(t.refund.amountPaise) : '',
             ];
@@ -179,6 +179,7 @@ export function ShopFinance({ vendorId, range, onLoaded }: { vendorId: string; r
           <dl className="mt-4 divide-y divide-line/80 border-y border-line/80 text-sm">
             <Line label="Paid to you this period" value={money(f.paidOutPaise)} />
             <Line label={`Court commission (${rateText(f)})`} value={`− ${money(f.commissionPaise)}`} />
+            {f.shopRefundsPaise > 0 && <Line label="Refunds you gave for bad food" value={`− ${money(f.shopRefundsPaise)}`} />}
             <Line label={`Paid online (App) · ${Math.max(0, f.orders - f.counterOrders)}`} value={money(f.salesPaise)} />
             <Line label={`Paid at your counter · ${f.counterOrders}`} value={money(f.counterSalesPaise)} />
           </dl>
@@ -276,7 +277,7 @@ export function ShopFinance({ vendorId, range, onLoaded }: { vendorId: string; r
                       <td className={cx('px-3 py-3.5 text-right font-semibold tabular-nums', failed ? 'line-through' : 'text-ink')}>{formatPaise(t.subtotalPaise, true)}</td>
                       <td className="px-3 py-3.5 text-right tabular-nums text-ink-2">{failed ? '—' : formatPaise(t.commissionPaise ?? 0, true)}</td>
                       <td className="py-3.5 pl-3 pr-5">
-                        <span className={cx('inline-flex h-7 items-center rounded-full px-2.5 text-xs font-semibold', s.tone)}>{s.label}</span>
+                        <span className={cx('inline-flex h-7 items-center rounded-full px-2.5 text-xs font-semibold', s.tone)}>{s.label}{t.refund?.paidBy === 'shop' ? ' · refunded' : ''}</span>
                       </td>
                     </tr>
                   );
@@ -295,7 +296,7 @@ export function ShopFinance({ vendorId, range, onLoaded }: { vendorId: string; r
       </section>
 
       <p className="mt-4 text-xs text-ink-3">
-        Your earnings are online sales minus the court's commission ({rateText(f)}). Commission on counter orders is also taken from what the court pays you, because
+        Your earnings are online sales minus the court's commission ({rateText(f)}) and any refunds you gave for bad food. Commission on counter orders is also taken from what the court pays you, because
         you already hold that cash. Questions about a payment? Ask the court manager with the UTR.
       </p>
     </div>

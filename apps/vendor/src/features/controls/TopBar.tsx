@@ -1,4 +1,4 @@
-import { ArrowLeftRight, BarChart3, Loader2, PackageX, PauseCircle, PlayCircle, PlusCircle, Volume2, VolumeX, WifiOff } from 'lucide-react';
+import { ArrowLeftRight, BarChart3, Loader2, MessageSquareWarning, PackageX, PauseCircle, PlayCircle, PlusCircle, Volume2, VolumeX, WifiOff } from 'lucide-react';
 import type { Vendor } from '@foodcourt/shared';
 import type { SyncStatus } from '../../lib/store';
 import { BrandMark, Button, IconButton, Monogram, cx, useNow } from '@foodcourt/ui';
@@ -13,6 +13,8 @@ interface TopBarProps {
   onToggleAlarm: () => void;
   onOpenStock: () => void;
   onOpenToday: () => void;
+  complaintCount: number;
+  onOpenComplaints: () => void;
   onOpenCounterOrder: () => void;
   onPause: () => void;
   onResume: () => void;
@@ -55,7 +57,7 @@ export function TopBar(props: TopBarProps) {
           )}
         </div>
 
-        <p className="pointer-events-none absolute left-1/2 hidden -translate-x-1/2 font-mono text-[28px] font-semibold tabular-nums tracking-tight text-ink xl:block" aria-label="Current time">
+        <p className="pointer-events-none absolute left-1/2 hidden -translate-x-1/2 font-mono text-[28px] font-semibold tabular-nums tracking-tight text-ink min-[1700px]:block" aria-label="Current time">
           {timeFormat.format(now)}
         </p>
 
@@ -77,6 +79,10 @@ export function TopBar(props: TopBarProps) {
           <div className="flex items-center gap-1 rounded-full bg-surface-2 p-1">
             <Button variant="ghost" onClick={props.onOpenToday} icon={<BarChart3 className="h-4 w-4" strokeWidth={2} />} className="hover:bg-surface">
               Today
+            </Button>
+            <Button variant="ghost" onClick={props.onOpenComplaints} icon={<MessageSquareWarning className="h-4 w-4" strokeWidth={2} />} className="hover:bg-surface">
+              Complaints
+              {props.complaintCount > 0 && <span className="ml-0.5 inline-flex h-6 items-center rounded-full bg-[#B3261E] px-2 text-[12px] font-bold text-white">{props.complaintCount}</span>}
             </Button>
             <Button variant="ghost" onClick={props.onOpenStock} icon={<PackageX className="h-4 w-4" strokeWidth={2} />} className="hover:bg-surface">
               Stock

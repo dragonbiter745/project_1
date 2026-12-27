@@ -58,7 +58,7 @@ export function LiveOrders() {
     return inShop.filter(
       (s) =>
         match(s.status) &&
-        (!q || s.token.toLowerCase().includes(q) || s.customerDisplay.toLowerCase().includes(q))
+        (!q || s.token.toLowerCase().includes(q) || s.customerDisplay.toLowerCase().includes(q) || s.pickupCode === q)
     );
   }, [inShop, filter, deferredQuery]);
 
@@ -207,7 +207,10 @@ export function LiveOrders() {
                           {s.source === 'counter' ? 'Counter' : 'Online'}
                         </span>
                       </td>
-                      <td className="max-w-[170px] truncate px-3 py-3.5 text-ink-2">{s.customerDisplay}</td>
+                      <td className="max-w-[170px] truncate px-3 py-3.5 text-ink-2">
+                        {s.customerDisplay}
+                        {s.pickupCode && <span className="block font-mono text-xs text-ink-3">code {s.pickupCode}</span>}
+                      </td>
                       <td className="max-w-[300px] truncate px-3 py-3.5 text-ink-2">{s.items.map((i) => `${i.qty} × ${i.name}`).join(', ')}</td>
                       <td className="px-3 py-3.5 text-right font-semibold tabular-nums text-ink">{formatPaise(s.subtotalPaise)}</td>
                       <td className="px-3 py-3.5">

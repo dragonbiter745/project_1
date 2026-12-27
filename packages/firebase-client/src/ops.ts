@@ -1,5 +1,5 @@
 import { deleteField, doc, serverTimestamp, setDoc, updateDoc } from 'firebase/firestore';
-import type { VendorActionName } from '@foodcourt/shared';
+import type { ComplaintActionInput, VendorActionName } from '@foodcourt/shared';
 import { getDb } from './db';
 import { getFunctionsClient, httpsCallable } from './functions';
 
@@ -22,6 +22,20 @@ async function vendorAction(subOrderId: string, action: VendorActionName, reason
     throw new ActionError(message(err));
   }
 }
+
+async function complaintAction(data: ComplaintActionInput): Promise<boolean> {
+  try {
+    await httpsCallable(getFunctionsClient(), 'complaintAction')(data);
+    return true;
+  } catch (err) {
+    throw new ActionError(message(err));
+  }
+}
+
+/** Answers a complaint; the customer sees the reply on their order. */
+export const replyToComplaint = (issueId: string, reply: string) => complaintAction({ action: 'REPLY', issueId, reply });
+/** Gives the customer everything they paid for this ticket back; the shop pays. */
+export const refundOrder = (subOrderId: string, reply: string) => complaintAction({ action: 'REFUND', subOrderId, reply });
 
 export const acceptOrder = (id: string) => vendorAction(id, 'ACCEPT');
 export const markReady = (id: string) => vendorAction(id, 'READY');

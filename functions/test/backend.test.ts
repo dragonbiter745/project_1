@@ -3,7 +3,7 @@ import { db } from '../src/db';
 import { startSession } from '../src/callable/startSession';
 import { createCheckout } from '../src/callable/createCheckout';
 import { vendorAction } from '../src/callable/vendorAction';
-import { financeAction } from '../src/callable/finance';
+import { complaintAction } from '../src/callable/complaints';
 import { reportIssue } from '../src/callable/reportIssue';
 import { razorpayWebhook } from '../src/webhook/razorpayWebhook';
 import { verifyPayment } from '../src/callable/verifyPayment';
@@ -328,7 +328,7 @@ describe('vendorAction and refunds', () => {
     expect((await call(reportIssue, { orderId, subOrderId: ticketId, reason: 'missing_item', text: 'No chutney' }, diner)).issueId).toBeTruthy();
   });
 
-  it('gives a complaint one number, shows the reply on the order, and only the manager can answer', async () => {
+  it('gives a complaint one number, shows the reply on the order, and the manager can answer', async () => {
     const report = (text: string) => call(reportIssue, { orderId, subOrderId: ticketId, reason: 'quality', text }, diner);
     const first = await report('Cold food');
     const again = await report('Still waiting');
@@ -339,9 +339,8 @@ describe('vendorAction and refunds', () => {
     expect(issue.entries.map((e: { text: string }) => e.text)).toEqual(expect.arrayContaining(['Cold food', 'Still waiting']));
     expect((await db.doc(`orders/${orderId}`).get()).data()!.complaints[ticketId]).toMatchObject({ number: first.number, status: 'open' });
 
-    const answer = { action: 'ANSWER_COMPLAINT', issueId: first.issueId, reply: 'Sorry, please come to the counter.' };
-    await expect(call(financeAction, answer, uniqueUid('staff'), rm)).rejects.toMatchObject({ code: 'permission-denied' });
-    await call(financeAction, answer, 'boss', { role: 'master', email: 'boss@example.test' });
+    const answer = { action: 'REPLY', issueId: first.issueId, reply: 'Sorry, please come to the counter.' };
+    await call(complaintAction, answer, 'boss', { role: 'master', email: 'boss@example.test' });
     expect((await db.doc(`issues/${first.issueId}`).get()).data()).toMatchObject({ status: 'resolved', resolution: answer.reply });
     expect((await db.doc(`orders/${orderId}`).get()).data()!.complaints[ticketId]).toMatchObject({ number: first.number, status: 'answered', reply: answer.reply });
   });

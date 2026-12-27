@@ -7,7 +7,7 @@ import { Overview } from './features/overview/Overview';
 import { connectMaster, whenVisible } from '@foodcourt/firebase-client/live';
 import { staffSignOut, watchStaff, type StaffUser } from '@foodcourt/firebase-client/staff';
 import { Coupons } from './features/coupons/Coupons';
-import { Complaints, useComplaints } from './features/complaints/Complaints';
+import { Complaints, useComplaints } from '@foodcourt/finance-ui/complaints';
 import { Customers } from './features/customers/Customers';
 import { Insights } from './features/insights/Insights';
 import { Inventory } from './features/inventory/Inventory';
@@ -89,7 +89,7 @@ function Console({ staff }: { staff: StaffUser }) {
     }),
     jsonEqual
   );
-  const openComplaints = useComplaints('open').rows?.length ?? 0;
+  const openComplaints = useComplaints(null, 'open').rows?.length ?? 0;
   const now = useNow(30_000);
   const current = PAGES.find((p) => p.key === page)!;
   const Page = current.component;

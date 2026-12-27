@@ -218,8 +218,8 @@ service cloud.firestore {
 
     // Reports arrive through the reportIssue function (validated, rate-limited).
     match /issues/{id} {
-      // A shop admin sees the problems diners reported on its own tickets (queried by its vendorId).
-      allow read: if isMaster() || (resource.data.vendorId is string && isShopFinance(resource.data.vendorId));
+      // A shop (owner and kitchen) sees the problems diners reported on its own tickets (queried by its vendorId).
+      allow read: if isMaster() || (resource.data.vendorId is string && (isShopFinance(resource.data.vendorId) || isVendor(resource.data.vendorId)));
       allow update: if isMaster();
       allow create, delete: if false;
     }

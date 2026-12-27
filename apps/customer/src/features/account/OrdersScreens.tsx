@@ -284,6 +284,11 @@ export function OrderDetailScreen({ id }: { id: string }) {
                   <div className="min-w-0">
                     <p className="truncate text-base font-semibold text-ink">{t.vendorName}</p>
                     <p className="text-sm text-ink-3">{TICKET_STATUS[t.status]}</p>
+                    {t.pickupCode && (t.status === 'NEW' || t.status === 'ACCEPTED' || t.status === 'PREPARING' || t.status === 'READY') && (
+                      <p className="mt-1 text-sm text-ink">
+                        Pickup code <b className="font-mono text-base">{t.pickupCode}</b>
+                      </p>
+                    )}
                   </div>
                   <span className="shrink-0 rounded-field bg-surface-2 px-2.5 py-1 font-mono text-base font-semibold text-ink">{t.token}</span>
                 </div>

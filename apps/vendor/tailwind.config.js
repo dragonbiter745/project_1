@@ -10,5 +10,5 @@ export default {
       },
     },
   },
-  content: ['./index.html', './src/**/*.{js,ts,jsx,tsx}', '../../packages/ui/src/**/*.{js,ts,jsx,tsx}'],
+  content: ['./index.html', './src/**/*.{js,ts,jsx,tsx}', '../../packages/ui/src/**/*.{js,ts,jsx,tsx}', '../../packages/finance-ui/src/complaints/**/*.{js,ts,jsx,tsx}'],
 };

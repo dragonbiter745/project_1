@@ -1,6 +1,9 @@
+import { useState } from 'react';
+import { RefundForm } from '@foodcourt/finance-ui/complaints';
 import { Minus, Plus, Printer } from 'lucide-react';
-import type { SubOrder, Vendor } from '@foodcourt/shared';
-import { Sheet, cx, useNow } from '@foodcourt/ui';
+import { formatPaise, type SubOrder, type Vendor } from '@foodcourt/shared';
+import { Button, Sheet, cx, useNow } from '@foodcourt/ui';
+import { customerOf } from '../board/PickupCode';
 import { run } from '@foodcourt/ui';
 import { setPrepMinutes } from '@foodcourt/firebase-client/ops';
 import { jsonEqual, useLocal } from '../../lib/store';
@@ -113,10 +116,24 @@ function StepButton({ label, onClick, disabled, children }: { label: string; onC
   );
 }
 
+/** What happened to the money of a finished order, in the kitchen's words. */
+function refundLabel(sub: SubOrder): string | null {
+  const r = sub.refund;
+  if (!r || r.status === 'NOT_REQUIRED') return null;
+  if (r.status === 'PROCESSED') return `Refunded ${formatPaise(r.amountPaise)}`;
+  if (r.status === 'FAILED') return 'Refund failed. The court manager has been told.';
+  return 'Refund on its way';
+}
+
 function FinishedRow({ sub, onPrint }: { sub: SubOrder; onPrint?: (sub: SubOrder) => void }) {
   const outcome = OUTCOME[sub.status] ?? { label: sub.status, tone: 'text-ink-3' };
+  const [refunding, setRefunding] = useState(false);
+  const refund = refundLabel(sub);
+  // Only food that was handed over and paid for online; anything the kitchen could not make refunds itself.
+  const canRefund = sub.status === 'COLLECTED' && sub.paymentMode === 'ONLINE' && !sub.refund;
   return (
-    <li className="flex items-start gap-3 px-4 py-3">
+    <li className="px-4 py-3">
+    <div className="flex items-start gap-3">
       <div className="w-20 shrink-0">
         <div className="flex items-center gap-1.5">
           <p className="font-mono text-base font-semibold text-ink">{sub.token}</p>
@@ -129,13 +146,23 @@ function FinishedRow({ sub, onPrint }: { sub: SubOrder; onPrint?: (sub: SubOrder
         <p className="text-xs tabular-nums text-ink-3">{formatTime(sub.ts.placed)}</p>
       </div>
       <div className="min-w-0 flex-1">
+        <p className="text-sm font-semibold text-ink [overflow-wrap:anywhere]">
+          {customerOf(sub)}
+          {sub.pickupCode && <span className="font-mono font-medium text-ink-3"> · code {sub.pickupCode}</span>}
+        </p>
         <p className="truncate text-sm text-ink-2">{sub.items.map((i) => `${i.qty} × ${i.name}`).join(', ')}</p>
         <p className={cx('text-xs font-medium', outcome.tone)}>
           {outcome.label}
           {sub.rejectReason && `: ${sub.rejectReason}`}
+          {refund && <span className="text-danger"> · {refund}</span>}
         </p>
       </div>
       <div className="flex shrink-0 items-center gap-2">
+        {canRefund && !refunding && (
+          <Button variant="outline" size="sm" onClick={() => setRefunding(true)} aria-label={`Refund ${sub.token}`}>
+            Refund
+          </Button>
+        )}
         {onPrint && (
           <button
             type="button"
@@ -148,6 +175,12 @@ function FinishedRow({ sub, onPrint }: { sub: SubOrder; onPrint?: (sub: SubOrder
           </button>
         )}
       </div>
+    </div>
+      {refunding && canRefund && (
+        <div className="mt-3">
+          <RefundForm subOrderId={sub.id} onDone={() => setRefunding(false)} onCancel={() => setRefunding(false)} />
+        </div>
+      )}
     </li>
   );
 }

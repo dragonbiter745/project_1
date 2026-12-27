@@ -22,6 +22,10 @@ export interface ComplaintInput {
   vendorId: string | null;
   vendorName: string | null;
   token: string | null;
+  /** What staff need to find the order and judge the complaint. */
+  pickupCode: string | null;
+  customerName: string | null;
+  dishes: string | null;
   reason: IssueReason;
   text: string | null;
   uid: string;
@@ -47,8 +51,8 @@ export async function fileComplaint(input: ComplaintInput, now = Date.now()): Pr
   return { issueId: id, number };
 }
 
-/** The manager's answer: kept on the complaint, shown on the diner's order, and the complaint is closed. */
-export async function answerComplaint(issueId: string, reply: string, by: string, now = Date.now()): Promise<'answered' | 'missing'> {
+/** The answer from the shop or the manager: kept on the complaint, shown on the diner's order, and the complaint is closed. */
+export async function answerComplaint(issueId: string, reply: string, by: string, from: 'shop' | 'manager', now = Date.now()): Promise<'answered' | 'missing'> {
   const ref = db.collection('issues').doc(issueId);
   return db.runTransaction(async (tx) => {
     const issue = (await tx.get(ref)).data() as (ComplaintInput & { number?: string; createdAt: number; entries?: unknown[] }) | undefined;
@@ -61,7 +65,7 @@ export async function answerComplaint(issueId: string, reply: string, by: string
       resolvedAt: now,
       resolvedBy: by,
       resolution: reply,
-      entries: [...(issue.entries ?? []), { from: 'manager', text: reply, by, at: now }].slice(-20),
+      entries: [...(issue.entries ?? []), { from, text: reply, by, at: now }].slice(-20),
     });
     if (order.exists) {
       const shown: OrderComplaint = { number: issue.number ?? complaintNumber(issueId), status: 'answered', reply, at: issue.createdAt, repliedAt: now };
@@ -69,4 +73,9 @@ export async function answerComplaint(issueId: string, reply: string, by: string
     }
     return 'answered';
   });
+}
+
+/** Answers whatever the diner reported about this ticket, if anything. */
+export async function answerTicketComplaint(orderId: string, subOrderId: string, reply: string, by: string, from: 'shop' | 'manager', now = Date.now()): Promise<'answered' | 'missing'> {
+  return answerComplaint(complaintId(orderId, subOrderId), reply, by, from, now);
 }

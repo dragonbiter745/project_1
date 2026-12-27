@@ -1,7 +1,8 @@
 import { Suspense, lazy, useEffect, useState, type ReactNode } from 'react';
-import { House, Settings2, Star, UtensilsCrossed, Wallet, type LucideIcon } from 'lucide-react';
+import { House, MessageSquareWarning, Settings2, Star, UtensilsCrossed, Wallet, type LucideIcon } from 'lucide-react';
 import { connectVendor, whenVisible } from '@foodcourt/firebase-client/live';
 import type { StaffUser } from '@foodcourt/firebase-client/staff';
+import { Complaints, useComplaints } from '@foodcourt/finance-ui/complaints';
 import { BrandMark, Monogram, Skeleton, cx } from '@foodcourt/ui';
 import { useLocal } from '../lib/store';
 import { Home } from '../home/Home';
@@ -11,12 +12,13 @@ import { Special } from '../special/Special';
 
 const Money = lazy(() => import('../finance/Money'));
 
-type Tab = 'home' | 'menu' | 'finance' | 'special' | 'more';
+type Tab = 'home' | 'menu' | 'finance' | 'complaints' | 'special' | 'more';
 
 const TABS: Array<{ key: Tab; label: string; icon: LucideIcon; /** Left out of the phone's bottom bar (reached from Home). */ rail?: true }> = [
   { key: 'home', label: 'Home', icon: House },
   { key: 'menu', label: 'Menu', icon: UtensilsCrossed },
   { key: 'finance', label: 'Money', icon: Wallet },
+  { key: 'complaints', label: 'Complaints', icon: MessageSquareWarning },
   { key: 'special', label: "Today's special", icon: Star, rail: true },
   { key: 'more', label: 'Settings', icon: Settings2 },
 ];
@@ -41,6 +43,7 @@ export function Shell({ staff, vendorId }: { staff: StaffUser; vendorId: string 
   useEffect(() => whenVisible(() => connectVendor(vendorId)), [vendorId]);
 
   const vendor = useLocal((s) => s.vendors.find((v) => v.id === vendorId) ?? null, (a, b) => a?.name === b?.name && a?.code === b?.code);
+  const waiting = useComplaints(vendorId, 'open').rows?.length ?? 0;
   const go = (next: Tab) => {
     if (next === tab) return scrollTo({ top: 0, behavior: 'smooth' });
     location.hash = `/${next}`;
@@ -56,6 +59,14 @@ export function Shell({ staff, vendorId }: { staff: StaffUser; vendorId: string 
   else if (tab === 'menu') page = <Menu vendorId={vendorId} />;
   else if (tab === 'special') page = <Special vendorId={vendorId} />;
   else if (tab === 'finance') page = <Suspense fallback={<Skeleton className="h-64 w-full rounded-sheet" />}><Money vendorId={vendorId} /></Suspense>;
+  else if (tab === 'complaints')
+    page = (
+      <div>
+        <h1 className="font-display text-[28px] font-bold tracking-tight text-ink">Complaints and refunds</h1>
+        <p className="mb-5 mt-1 text-sm text-ink-2">Check what went wrong, then reply or refund. Refunds come off your payout.</p>
+        <Complaints vendorId={vendorId} />
+      </div>
+    );
   else page = <More staff={staff} vendorId={vendorId} />;
 
   return (
@@ -75,6 +86,7 @@ export function Shell({ staff, vendorId }: { staff: StaffUser; vendorId: string 
               )}
             >
               <t.icon className="h-5 w-5" strokeWidth={2} /> {t.label}
+              {t.key === 'complaints' && waiting > 0 && <Waiting n={waiting} className="ml-auto" />}
             </button>
           ))}
         </nav>
@@ -107,16 +119,17 @@ export function Shell({ staff, vendorId }: { staff: StaffUser; vendorId: string 
         aria-label="Shop admin"
         className={cx('fixed inset-x-0 bottom-0 z-header border-t border-line/70 pb-[env(safe-area-inset-bottom)] md:hidden', glass)}
       >
-        <ul className="mx-auto grid max-w-md grid-cols-4">
+        <ul className="mx-auto grid max-w-md grid-cols-5">
           {TABS.filter((t) => !t.rail).map((t) => (
             <li key={t.key}>
               <button
                 type="button"
                 onClick={() => go(t.key)}
                 aria-current={tab === t.key ? 'page' : undefined}
-                className={cx('pressable flex h-16 w-full flex-col items-center justify-center gap-1 text-xs font-semibold', tab === t.key ? 'text-accent-ink' : 'text-ink-3')}
+                className={cx('pressable relative flex h-16 w-full flex-col items-center justify-center gap-1 text-xs font-semibold', tab === t.key ? 'text-accent-ink' : 'text-ink-3')}
               >
                 <t.icon className="h-6 w-6" strokeWidth={tab === t.key ? 2.4 : 1.9} />
+                {t.key === 'complaints' && waiting > 0 && <Waiting n={waiting} className="absolute left-1/2 top-1.5 ml-1.5" />}
                 {t.label}
               </button>
             </li>
@@ -125,6 +138,11 @@ export function Shell({ staff, vendorId }: { staff: StaffUser; vendorId: string 
       </nav>
     </div>
   );
+}
+
+/** How many complaints nobody has answered yet. */
+function Waiting({ n, className }: { n: number; className?: string }) {
+  return <span className={cx('inline-flex h-5 min-w-5 items-center justify-center rounded-full bg-[#B3261E] px-1.5 text-[11px] font-bold text-white', className)}>{n}</span>;
 }
 
 /** The Qrave mark on every shop-admin screen: "Shop admin by Qrave". */

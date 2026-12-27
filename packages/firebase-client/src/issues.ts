@@ -18,6 +18,9 @@ export interface Complaint {
   vendorId: string | null;
   vendorName?: string | null;
   token?: string | null;
+  pickupCode?: string | null;
+  customerName?: string | null;
+  dishes?: string | null;
   reason: IssueReason;
   text: string | null;
   uid: string;
@@ -26,12 +29,12 @@ export interface Complaint {
   resolvedAt?: number;
   resolvedBy?: string;
   resolution?: string;
-  entries?: Array<{ from: 'diner' | 'manager'; reason?: IssueReason; text: string | null; at: number; by?: string }>;
+  entries?: Array<{ from: 'diner' | 'manager' | 'shop'; reason?: IssueReason; text: string | null; at: number; by?: string }>;
 }
 
-/** Diners' complaints for the court manager, newest first. Bounded, and only complaints (not money issues). */
-export function watchComplaints(status: Complaint['status'], onRows: (rows: Complaint[]) => void, onError: (message: string) => void): Unsubscribe {
-  const q = query(collection(getDb(), 'issues'), where('status', '==', status), where('reason', 'in', [...ISSUE_REASONS]), limit(100));
+/** Diners' complaints, newest first: one shop's (`vendorId`) for that shop, or every shop's for the court manager. Bounded, and only complaints (not money issues). */
+export function watchComplaints(vendorId: string | null, status: Complaint['status'], onRows: (rows: Complaint[]) => void, onError: (message: string) => void): Unsubscribe {
+  const q = query(collection(getDb(), 'issues'), ...(vendorId ? [where('vendorId', '==', vendorId)] : []), where('status', '==', status), where('reason', 'in', [...ISSUE_REASONS]), limit(100));
   return onSnapshot(
     q,
     (snap) => onRows(snap.docs.map((d) => ({ ...(d.data() as Omit<Complaint, 'id'>), id: d.id })).sort((a, b) => b.createdAt - a.createdAt)),

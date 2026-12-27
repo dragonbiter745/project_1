@@ -254,6 +254,8 @@ export interface SubOrder {
   vendorId: string;
   vendorName?: string;
   token: string; // e.g. "RM-042"
+  /** Four digits only the diner and the kitchen see; the same on every shop's ticket of one order. */
+  pickupCode?: string;
   tableLabel: string;
   customerDisplay: string; // "Zesty Mango · #042"
   items: Array<{
@@ -283,7 +285,11 @@ export interface SubOrder {
     attempt?: number;
     failReason?: string;
     updatedAt?: number;
+    /** 'shop': a bad-food refund the shop gave after the food was collected; it comes off the shop's payout. */
+    paidBy?: 'shop';
   };
+  /** What this shop gave back in a bad-food refund, fixed when the refund is claimed. */
+  shopRefundPaise?: number;
   source?: 'app' | 'counter';
   paymentMethod?: 'cash' | 'upi_direct';
   createdBy?: string;

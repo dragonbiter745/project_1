@@ -18,6 +18,7 @@ const READY_UNDO_MS = 30_000; // PRD FR-V2
 const COLLECT_UNDO_MS = 10_000;
 const CHIME_EVERY_MS = 4_000;
 const ALERT_MS = 8_000;
+const REPEAT_TAP_MS = 2_500;
 
 type ColumnKey = 'new' | 'cooking' | 'ready';
 const COLUMN_KEYS: ColumnKey[] = ['new', 'cooking', 'ready'];
@@ -121,12 +122,22 @@ export function Board({ vendorId, alarmOn, phone, onMore, onPrint, moreAlert }: 
     };
   }, []);
 
+  // A second tap on the same button, before the ticket has moved on screen, is the same press: ignore it.
+  const pressed = useRef(new Map<string, number>());
+  const firstPress = (key: string) => {
+    if (Date.now() - (pressed.current.get(key) ?? 0) < REPEAT_TAP_MS) return false;
+    pressed.current.set(key, Date.now());
+    return true;
+  };
+
   const onAccept = useCallback((sub: SubOrder) => {
+    if (!firstPress(`accept ${sub.id}`)) return;
     void run(acceptOrder(sub.id)).then((ok) => ok && buzz(10));
   }, []);
   const onReject = useCallback((sub: SubOrder) => setRejecting(sub), []);
 
   const onReady = useCallback((sub: SubOrder) => {
+    if (!firstPress(`ready ${sub.id}`)) return;
     void run(markReady(sub.id)).then((ok) => {
       if (!ok) return;
       buzz(10);
@@ -135,6 +146,7 @@ export function Board({ vendorId, alarmOn, phone, onMore, onPrint, moreAlert }: 
   }, []);
 
   const onCollect = useCallback((sub: SubOrder) => {
+    if (timers.current.has(sub.id)) return;
     buzz(10);
     setCollecting((c) => ({ ...c, [sub.id]: true }));
     const finish = () => {

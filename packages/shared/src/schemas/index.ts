@@ -92,6 +92,15 @@ export const ISSUE_REASON_LABELS: Record<IssueReason, string> = {
 
 export type ReportIssueInput = z.infer<typeof ReportIssueSchema>;
 
+/** A shop can refund its own collected orders this long; after that only the court manager can. */
+export const SHOP_REFUND_WINDOW_DAYS = 7;
+const ReplySchema = z.string().trim().min(3, 'Write a message for the customer').max(300);
+export const ComplaintActionSchema = z.discriminatedUnion('action', [
+  z.object({ action: z.literal('REPLY'), issueId: z.string().min(1).max(200), reply: ReplySchema }),
+  z.object({ action: z.literal('REFUND'), subOrderId: z.string().min(1).max(200), reply: ReplySchema }),
+]);
+export type ComplaintActionInput = z.infer<typeof ComplaintActionSchema>;
+
 const ID = z.string().min(1).max(200);
 
 export const AccountActionSchema = z.discriminatedUnion('action', [
@@ -177,7 +186,6 @@ export const FinanceActionSchema = z.discriminatedUnion('action', [
   // Marks a money issue handled, with what was done.
   z.object({ action: z.literal('RESOLVE_ISSUE'), issueId: z.string().min(1).max(200), note: z.string().trim().min(3, 'Say what was done').max(300) }),
   // Answers a diner's complaint: the reply shows on their order, and the complaint is closed.
-  z.object({ action: z.literal('ANSWER_COMPLAINT'), issueId: z.string().min(1).max(200), reply: z.string().trim().min(3, 'Write a reply for the diner').max(300) }),
   // Applies to tickets created from now on.
   z.object({
     action: z.literal('SET_COMMISSION'),

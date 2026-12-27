@@ -1,4 +1,4 @@
-import { ArrowLeftRight, BarChart3, ChevronRight, PackageX, PauseCircle, PlayCircle, PlusCircle, Volume2, VolumeX, type LucideIcon } from 'lucide-react';
+import { ArrowLeftRight, BarChart3, ChevronRight, MessageSquareWarning, PackageX, PauseCircle, PlayCircle, PlusCircle, Volume2, VolumeX, type LucideIcon } from 'lucide-react';
 import type { Vendor } from '@foodcourt/shared';
 import { Sheet, cx } from '@foodcourt/ui';
 
@@ -10,6 +10,8 @@ interface MoreSheetProps {
   onClose: () => void;
   onCounterOrder: () => void;
   onToday: () => void;
+  complaintCount: number;
+  onComplaints: () => void;
   onStock: () => void;
   onPause: () => void;
   onResume: () => void;
@@ -27,6 +29,13 @@ export function MoreSheet(props: MoreSheetProps) {
       <ul className="space-y-2">
         <Row icon={PlusCircle} tone="bg-ready-tint text-ready" label="New order" hint="Take a walk-in order and send it to the board" onClick={props.onCounterOrder} />
         <Row icon={BarChart3} tone="bg-accent-tint text-accent-ink" label="Today" hint="Orders, speed and finished orders" onClick={props.onToday} />
+        <Row
+          icon={MessageSquareWarning}
+          tone={props.complaintCount > 0 ? 'bg-danger-tint text-danger' : 'bg-surface-2 text-ink-2'}
+          label="Complaints and refunds"
+          hint={props.complaintCount > 0 ? `${props.complaintCount} waiting for you` : 'Nothing waiting'}
+          onClick={props.onComplaints}
+        />
         <Row
           icon={PackageX}
           tone={soldOutCount > 0 ? 'bg-danger-tint text-danger' : 'bg-surface-2 text-ink-2'}

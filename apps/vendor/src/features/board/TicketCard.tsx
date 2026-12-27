@@ -2,6 +2,7 @@ import { memo, useState } from 'react';
 import { Printer } from 'lucide-react';
 import type { SubOrder } from '@foodcourt/shared';
 import { cx } from '@foodcourt/ui';
+import { PickupCode, customerOf } from './PickupCode';
 
 export interface TicketCardProps {
   sub: SubOrder;
@@ -35,14 +36,20 @@ export const TicketCard = memo(function TicketCard({ sub, now, compact, onAccept
   const minutes = Math.floor(elapsed / 60_000);
   const isNew = sub.status === 'NEW';
   const isReady = sub.status === 'READY';
-  const who = sub.source === 'counter' ? `Counter${sub.customerDisplay ? ` · ${sub.customerDisplay}` : ''}` : sub.customerDisplay;
+  const who = customerOf(sub);
 
   if (isReady) {
     return (
       <article aria-label={`Order ${sub.token}`} className="ticket-in rounded-[20px] bg-white/70 p-4 text-center ring-1 ring-inset ring-ready/20">
         <p className="font-mono text-[34px] font-extrabold leading-none tracking-tight text-ready">{sub.token}</p>
+        {who && <p className="mt-2 text-[18px] font-extrabold leading-tight text-ink [overflow-wrap:anywhere]">{who}</p>}
+        {sub.pickupCode && (
+          <>
+            <PickupCode code={sub.pickupCode} size="lg" className="mt-2.5" />
+            <p className="mt-1.5 text-[12.5px] font-semibold text-ink-2">Ask for the code. Hand over only if it matches.</p>
+          </>
+        )}
         <p className="mt-2 text-[13px] leading-snug text-ready/90">
-          {who ? `${who} · ` : ''}
           {sub.items.map((i) => `${i.qty}× ${i.name}`).join(' + ')}
         </p>
         <p className="mt-1 text-[12px] text-ready/80">{waiting(elapsed)}</p>
@@ -60,10 +67,11 @@ export const TicketCard = memo(function TicketCard({ sub, now, compact, onAccept
     >
       <header className={cx('flex items-start justify-between gap-3 px-4', compact ? 'py-3' : 'py-3.5', isNew && 'bg-[#FFE3C8]')}>
         <div className="min-w-0">
-          <div className="flex flex-wrap items-center gap-2">
+          <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
             <p className={cx('font-mono font-extrabold leading-none tracking-tight text-ink', compact ? 'text-[26px]' : 'text-[30px]')}>{sub.token}</p>
-            {who && <span className={cx('truncate rounded-md px-2 py-1 font-mono text-[12px] font-bold', isNew ? 'bg-ink text-white' : 'bg-[#EDE3D8] text-ink-2')}>{who}</span>}
+            <PickupCode code={sub.pickupCode} />
           </div>
+          {who && <p className="mt-2 text-[17px] font-extrabold leading-tight text-ink [overflow-wrap:anywhere]">{who}</p>}
         </div>
         <div className="flex shrink-0 items-center gap-1.5">
           {onPrint && (

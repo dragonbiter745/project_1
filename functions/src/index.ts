@@ -7,6 +7,7 @@ export { startSession } from './callable/startSession';
 export { createCheckout } from './callable/createCheckout';
 export { vendorAction } from './callable/vendorAction';
 export { shopAdmin } from './callable/shopAdmin';
+export { complaintAction } from './callable/complaints';
 export { reportIssue } from './callable/reportIssue';
 export { vendorAccess, inspectInvite, completeInvite } from './callable/vendorAccess';
 export { accountAction } from './callable/account';

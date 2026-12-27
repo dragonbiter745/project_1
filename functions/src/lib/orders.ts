@@ -1,3 +1,4 @@
+import { randomInt } from 'node:crypto';
 import { FieldValue, Timestamp, type DocumentReference, type DocumentSnapshot, type Transaction } from 'firebase-admin/firestore';
 import { REFUNDABLE_STATUSES, commissionFor, deriveParentOrderStatus, formatVendorToken, type Order, type SubOrder, type Vendor } from '@foodcourt/shared';
 import { db } from '../db';
@@ -49,6 +50,9 @@ export function writeTickets(
   paymentMode: 'ONLINE' | 'COUNTER',
   reserved?: Map<string, string>
 ): void {
+  // One code for the whole order, so the diner says the same four digits at every shop.
+  const existingCode = [...reads.existing.values()].map((d) => (d.data() as SubOrder | undefined)?.pickupCode).find(Boolean);
+  const pickupCode = existingCode ?? String(randomInt(1000, 10_000));
   for (const vendorId of vendorIdsOf(order)) {
     if (reads.existing.get(vendorId)?.exists) continue;
     const vendor = reads.vendors.get(vendorId)!.data() as Vendor | undefined;
@@ -70,6 +74,7 @@ export function writeTickets(
       vendorId,
       vendorName: vendor?.name ?? '',
       token,
+      pickupCode,
       tableLabel: order.tableLabel,
       customerDisplay: order.displayName ?? '',
       items: items.map((i) => ({ id: i.itemId, name: i.name, qty: i.qty, pricePaise: i.pricePaise, ...(i.note ? { note: i.note } : {}) })),

@@ -1,6 +1,7 @@
 import { createPortal } from 'react-dom';
 import type { SubOrder, Vendor } from '@foodcourt/shared';
 import { useLocal } from '../../lib/store';
+import { customerOf } from '../board/PickupCode';
 
 const dateFormat = new Intl.DateTimeFormat('en-IN', {
   day: '2-digit',
@@ -90,10 +91,12 @@ export function PrintBill({ sub, vendor }: { sub: SubOrder | null; vendor: Vendo
           <span className="tabular-nums text-right">{timeStr}</span>
         </div>
 
-        <div className="mt-1 flex items-center justify-between text-[11px]">
-          <span className="font-bold">TOKEN: <span className="text-[14px]">{sub.token}</span></span>
-          {sub.customerDisplay && <span className="truncate max-w-[40mm]">{sub.customerDisplay}</span>}
+        {/* What the kitchen matches the food to: token, pickup code, name. */}
+        <div className="mt-1.5 flex items-end justify-between border-2 border-black px-2 py-1">
+          <span className="text-[9px] font-bold uppercase">Token<span className="block text-[18px] font-extrabold leading-tight">{sub.token}</span></span>
+          {sub.pickupCode && <span className="text-right text-[9px] font-bold uppercase">Pickup code<span className="block text-[22px] font-extrabold leading-tight tracking-[0.1em]">{sub.pickupCode}</span></span>}
         </div>
+        {customerOf(sub) && <p className="mt-1 text-[13px] font-bold [overflow-wrap:anywhere]">Name: {customerOf(sub)}</p>}
 
         <Divider />
 
@@ -173,6 +176,8 @@ export function PrintBill({ sub, vendor }: { sub: SubOrder | null; vendor: Vendo
           <p className="text-[10px] font-bold uppercase tracking-[0.14em]">Pickup Coupon</p>
           <p className="mt-0.5 text-[11px] font-bold uppercase">{vendor.name}</p>
           <p className="my-1 text-[24px] font-extrabold leading-none">{sub.token}</p>
+          {sub.pickupCode && <p className="my-1 text-[20px] font-extrabold leading-none tracking-[0.1em]">Code {sub.pickupCode}</p>}
+          {customerOf(sub) && <p className="text-[11px] font-bold [overflow-wrap:anywhere]">{customerOf(sub)}</p>}
           <p className="text-[10.5px] font-semibold tabular-nums">
             {totalQty} {totalQty === 1 ? 'item' : 'items'} · Rs {fmtRs(netPaise)}
           </p>

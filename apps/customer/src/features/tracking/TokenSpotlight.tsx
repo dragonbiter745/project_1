@@ -5,6 +5,7 @@ import { lockScroll, unlockScroll, useBackDismiss } from '@foodcourt/ui';
 
 export interface Spotlight {
   token: string;
+  pickupCode?: string;
   vendorName?: string;
   displayName: string;
   dailyNo: number;
@@ -51,6 +52,12 @@ export function TokenSpotlight({ spot, onClose }: { spot: Spotlight | null; onCl
       <p className="mt-3 font-display text-[clamp(120px,48vw,200px)] font-extrabold leading-[0.9] tracking-tight" aria-hidden>
         {String(Number.parseInt(spot.token.split('-').pop() ?? '', 10) || spot.token)}
       </p>
+      {spot.pickupCode && (
+        <p className="mt-6 rounded-[18px] bg-white px-6 py-3 font-mono text-[44px] font-extrabold leading-none tracking-[0.12em] text-ink">
+          <span className="mb-1 block font-sans text-[12px] uppercase tracking-[0.14em] text-ink-2">Pickup code</span>
+          {spot.pickupCode}
+        </p>
+      )}
       <p className="mt-6 text-[18px] opacity-90">{spot.vendorName} counter · show this screen</p>
       <p className="mt-2 text-[14px] opacity-70">
         {spot.displayName} · {formatDailyCustomerNo(spot.dailyNo)} · {placeName(spot)}

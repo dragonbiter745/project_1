@@ -5,9 +5,9 @@ import { db } from '../db';
 import { sendPush, tokensFor, type PushPayload } from '../lib/push';
 
 /** What a diner's phone says when one shop's part of their order changes; null means stay quiet. */
-export function ticketMessage(t: Pick<SubOrder, 'status' | 'vendorName' | 'token'>): Omit<PushPayload, 'link'> | null {
+export function ticketMessage(t: Pick<SubOrder, 'status' | 'vendorName' | 'token' | 'pickupCode'>): Omit<PushPayload, 'link'> | null {
   const shop = t.vendorName || 'The shop';
-  if (t.status === 'READY') return { title: `${shop}: your food is ready`, body: `Show token ${t.token} at the counter.` };
+  if (t.status === 'READY') return { title: `${shop}: your food is ready`, body: t.pickupCode ? `Token ${t.token}. Tell the counter your pickup code ${t.pickupCode}.` : `Show token ${t.token} at the counter.` };
   if (REFUNDABLE_STATUSES.has(t.status)) return { title: `${shop} couldn't make your order`, body: `Token ${t.token}. Your refund for this part is on its way.` };
   return null;
 }

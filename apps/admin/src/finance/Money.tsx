@@ -323,6 +323,7 @@ export default function Money({ vendorId }: { vendorId: string }) {
               </div>
               <dl className="mt-4 space-y-2 text-[14px] text-ink-2">
                 <div className="flex justify-between gap-3"><dt>Refunded to diners</dt><dd className="font-bold text-ink">{fmt(report.refundsPaise)}</dd></div>
+                {report.shopRefundsPaise > 0 && <div className="flex justify-between gap-3"><dt>Refunds you paid (off your payout)</dt><dd className="font-bold text-ink">− {fmt(report.shopRefundsPaise)}</dd></div>}
                 <div className="flex justify-between gap-3"><dt>Court commission</dt><dd className="font-bold text-ink">{fmt(report.commissionPaise)}</dd></div>
               </dl>
             </Card>

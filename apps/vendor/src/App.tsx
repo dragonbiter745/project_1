@@ -2,7 +2,8 @@ import { useEffect, useState } from 'react';
 import { LogOut, ShieldAlert } from 'lucide-react';
 import type { SubOrder } from '@foodcourt/shared';
 import { VENDOR_LOGIN_LABEL } from '@foodcourt/shared';
-import { ActionToast, Button, PauseSheet, SetPassword, run, useNow, useWakeLock } from '@foodcourt/ui';
+import { Complaints, useComplaints } from '@foodcourt/finance-ui/complaints';
+import { ActionToast, Button, PauseSheet, Sheet, SetPassword, run, useNow, useWakeLock } from '@foodcourt/ui';
 import KitchenLogin from './login/KitchenLogin';
 import { finishInvite, lookupInvite } from '@foodcourt/firebase-client/vendor-access';
 import { connectVendor, loadShopList } from '@foodcourt/firebase-client/live';
@@ -103,10 +104,11 @@ function Kitchen({ staff }: { staff: StaffUser }) {
   }, [isMaster, vendorId]);
   useEffect(() => (vendorId ? connectVendor(vendorId) : undefined), [vendorId]);
   const soldOutCount = useLocal((s) => (vendor ? Object.keys(s.availability[vendor.id]?.unavailable ?? {}).length : 0));
+  const complaintCount = useComplaints(vendorId ?? null, 'open', Boolean(vendorId)).rows?.length ?? 0;
   const sync = useSyncStatus();
   const [started, setStarted] = useState(false);
   const [alarmOn, setAlarmOn] = useState(true);
-  const [sheet, setSheet] = useState<'stock' | 'pause' | 'today' | 'more' | 'counter' | null>(null);
+  const [sheet, setSheet] = useState<'stock' | 'pause' | 'today' | 'more' | 'counter' | 'complaints' | null>(null);
   const [printSub, setPrintSub] = useState<SubOrder | null>(null);
   const phone = useIsPhone();
   const now = useNow(15_000, Boolean(vendor && !vendor.acceptingOrders));
@@ -186,6 +188,8 @@ function Kitchen({ staff }: { staff: StaffUser }) {
         onToggleAlarm={() => setAlarmOn((on) => !on)}
         onOpenStock={() => setSheet('stock')}
         onOpenToday={() => setSheet('today')}
+        complaintCount={complaintCount}
+        onOpenComplaints={() => setSheet('complaints')}
         onOpenCounterOrder={() => setSheet('counter')}
         onPause={() => setSheet('pause')}
         onResume={() => void run(resumeOrders(vendor.id))}
@@ -199,7 +203,7 @@ function Kitchen({ staff }: { staff: StaffUser }) {
         phone={phone}
         onMore={() => setSheet('more')}
         onPrint={triggerPrint}
-        moreAlert={!vendor.acceptingOrders || !alarmOn || soldOutCount > 0}
+        moreAlert={!vendor.acceptingOrders || !alarmOn || soldOutCount > 0 || complaintCount > 0}
       />
 
       <MoreSheet
@@ -209,6 +213,8 @@ function Kitchen({ staff }: { staff: StaffUser }) {
         soldOutCount={soldOutCount}
         onClose={() => setSheet(null)}
         onToday={() => setSheet('today')}
+        complaintCount={complaintCount}
+        onComplaints={() => setSheet('complaints')}
         onCounterOrder={() => setSheet('counter')}
         onStock={() => setSheet('stock')}
         onPause={() => setSheet('pause')}
@@ -221,6 +227,9 @@ function Kitchen({ staff }: { staff: StaffUser }) {
       <StockSheet vendorId={vendor.id} open={sheet === 'stock'} onClose={() => setSheet(null)} />
       <TodaySheet vendor={vendor} open={sheet === 'today'} onClose={() => setSheet(null)} onPrint={triggerPrint} />
       <CounterOrderSheet vendor={vendor} open={sheet === 'counter'} onClose={() => setSheet(null)} onPrint={triggerPrint} />
+      <Sheet open={sheet === 'complaints'} onClose={() => setSheet(null)} title="Complaints" description="Check what went wrong, then reply or refund">
+        {sheet === 'complaints' && <Complaints vendorId={vendor.id} />}
+      </Sheet>
       <PauseSheet
         shopName={vendor.name}
         open={sheet === 'pause'}

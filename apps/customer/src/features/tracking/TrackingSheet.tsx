@@ -87,6 +87,7 @@ export function TrackingSheet({ session }: { session: TableSession | null }) {
                 onShowToken={() =>
                   setSpotlight({
                     token: sub.token,
+                    pickupCode: sub.pickupCode,
                     vendorName: sub.vendorName,
                     displayName,
                     dailyNo: session?.dailyNo ?? 0,
@@ -162,7 +163,7 @@ function statusMessage(sub: SubOrder, displayName: string): string {
     case 'READY':
       return `${displayName}, your ${shop} order is ready at the counter.`;
     case 'COLLECTED':
-      return 'Collected. Enjoy your meal.';
+      return sub.refund ? `${shop} refunded this order. ${refundLine(sub)}` : 'Collected. Enjoy your meal.';
     case 'REJECTED':
       return `${shop} couldn't take this order${sub.rejectReason ? `: ${sub.rejectReason.toLowerCase()}` : ''}. ${refundLine(sub)}`;
     case 'TIMED_OUT':
@@ -229,6 +230,13 @@ function SubOrderCard({ sub, order, displayName, fee, prepMin, now, onShowToken,
             {number}
           </p>
           <p className="font-mono text-[14px] font-bold tracking-wider text-white/60">{sub.token}</p>
+          {sub.pickupCode && !done && (
+            <div className="mx-auto w-fit rounded-[20px] bg-white px-6 py-3 text-ink">
+              <p className="text-[12px] font-extrabold uppercase tracking-[0.14em] text-ink-2">Pickup code</p>
+              <p className="font-mono text-[44px] font-extrabold leading-none tracking-[0.12em]">{sub.pickupCode}</p>
+              <p className="mt-1.5 text-[13px] text-ink-2">Tell this code at the counter to get your food</p>
+            </div>
+          )}
           <button type="button" onClick={onShowToken} aria-label={`Show token ${sub.token} full screen`} className="pressable mx-auto flex items-center gap-3 rounded-full bg-white/10 py-2 pl-2 pr-5 text-[15px] font-bold text-white">
             <span className="grid h-10 w-10 place-items-center rounded-full bg-white/15 text-[13px] font-extrabold">{(sub.vendorName ?? 'S').slice(0, 2).toUpperCase()}</span>
             Show this at the {sub.vendorName} counter

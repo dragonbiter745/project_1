@@ -29,6 +29,9 @@ export function refundIdFor(subOrderId: string, attempt = 0): string {
 /** Refunds that already hold part of the captured money, whatever Razorpay finally says about them. */
 const CLAIMED = new Set(['PENDING', 'PROCESSED', 'FAILED']);
 
+/** A ticket that owes the diner money: the kitchen never made it, or the shop is paying for bad food. */
+const owesRefund = (t: Pick<SubOrder, 'status' | 'refund'>) => REFUNDABLE_STATUSES.has(t.status) || t.refund?.paidBy === 'shop';
+
 export type Claim =
   | { state: 'skipped' | 'not-required' }
   | { state: 'claimed' | 'existing'; refund: Refund; paymentId: string | null; token: string; ticketStatus: string };
@@ -43,15 +46,18 @@ export async function claimRefund(subOrderId: string): Promise<Claim> {
   // Several callers can claim at the same instant (trigger, sweeper, retry): a lost lock race is retried.
   return retryContention(() => db.runTransaction(async (tx): Promise<Claim> => {
     const t = (await tx.get(ref)).data() as SubOrder | undefined;
-    if (!t || !REFUNDABLE_STATUSES.has(t.status)) return { state: 'skipped' };
+    if (!t || !owesRefund(t)) return { state: 'skipped' };
+    const byShop = t.refund?.paidBy === 'shop';
+    const kind = byShop ? { paidBy: 'shop' as const } : {};
     if (t.refund?.status === 'NOT_REQUIRED') return { state: 'not-required' };
     const order = (await tx.get(db.collection('orders').doc(t.orderId))).data() as Order | undefined;
     const paymentId = order?.payment.rzpPaymentId ?? null;
     if (t.refund && t.refund.status !== 'REQUIRED') return { state: 'existing', refund: t.refund, paymentId, token: t.token, ticketStatus: t.status };
     const now = Date.now();
+    const nothing: Refund = { status: 'NOT_REQUIRED', amountPaise: 0, updatedAt: now, ...kind };
     const paidOnline = order?.payment.mode === 'ONLINE' && order.payment.status === 'SUCCESS' && !!paymentId;
     if (!order || !paidOnline) {
-      tx.update(ref, { refund: { status: 'NOT_REQUIRED', amountPaise: 0, updatedAt: now } });
+      tx.update(ref, { refund: nothing });
       return { state: 'not-required' };
     }
     const siblings = await tx.get(db.collection('subOrders').where('orderId', '==', t.orderId));
@@ -59,20 +65,21 @@ export async function claimRefund(subOrderId: string): Promise<Claim> {
     const claimed = others.reduce((n, s) => n + (s.refund && CLAIMED.has(s.refund.status) ? s.refund.amountPaise : 0), 0);
     const { subtotalPaise, totalPaise } = order.totals;
     const left = Math.max(0, totalPaise - claimed);
-    const othersSettled = others.every((s) => REFUNDABLE_STATUSES.has(s.status) && !!s.refund && s.refund.status !== 'REQUIRED');
+    const othersSettled = others.every((s) => owesRefund(s) && !!s.refund && s.refund.status !== 'REQUIRED');
     const share = subtotalPaise > 0 ? Math.floor((totalPaise * t.subtotalPaise) / subtotalPaise) : 0;
     const amountPaise = othersSettled ? left : Math.min(share, left);
     if (amountPaise <= 0) {
-      tx.update(ref, { refund: { status: 'NOT_REQUIRED', amountPaise: 0, updatedAt: now } });
+      tx.update(ref, { refund: nothing });
       return { state: 'not-required' };
     }
-    const refund: Refund = { status: 'PENDING', amountPaise, refundId: refundIdFor(subOrderId), updatedAt: now };
-    tx.update(ref, { refund });
+    const refund: Refund = { status: 'PENDING', amountPaise, refundId: refundIdFor(subOrderId), updatedAt: now, ...kind };
+    // A shop's own refund comes off its payout, so the court's books (and the coupon it paid for) stay as they are.
+    tx.update(ref, { refund, ...(byShop ? { shopRefundPaise: amountPaise } : {}) });
     // The court no longer pays this ticket's part of the coupon (the shop is not paid for it either), so its
     // share comes off the order's coupon cost: collected − refunded = payable + commission − coupons, exactly.
     const couponLeft = (order as Order & { couponCostPaise?: number }).couponCostPaise ?? 0;
-    if (couponLeft > 0 && order.coupon && !order.coupon.released) {
-      const couponShare = othersSettled ? couponLeft : Math.min(couponLeft, subtotalPaise > 0 ? Math.floor((order.coupon.discountPaise * t.subtotalPaise) / subtotalPaise) : 0);
+    if (!byShop && couponLeft > 0 && order.coupon && !order.coupon.released) {
+      const couponShare = othersSettled && others.every((s) => REFUNDABLE_STATUSES.has(s.status)) ? couponLeft : Math.min(couponLeft, subtotalPaise > 0 ? Math.floor((order.coupon.discountPaise * t.subtotalPaise) / subtotalPaise) : 0);
       if (couponShare > 0) tx.update(db.collection('orders').doc(t.orderId), { couponCostPaise: couponLeft - couponShare });
     }
     return { state: 'claimed', refund, paymentId, token: t.token, ticketStatus: t.status };

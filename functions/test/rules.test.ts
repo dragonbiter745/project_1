@@ -358,7 +358,11 @@ describe('firestore.rules', () => {
     await assertFails(getDoc(doc(fin, 'issues/i3')));
     await assertFails(getDocs(collection(fin, 'issues')));
     await assertFails(getDoc(doc(diner('alice'), 'issues/i1')));
-    await assertFails(getDoc(doc(staff(), 'issues/i1')));
+    // The kitchen of that shop too, and nobody else's.
+    await assertSucceeds(getDoc(doc(staff(), 'issues/i1')));
+    await assertFails(getDoc(doc(staff(), 'issues/i2')));
+    await assertFails(getDoc(doc(staff(), 'issues/i3')));
+    await assertFails(updateDoc(doc(staff(), 'issues/i1'), { status: 'resolved' }));
     await assertFails(updateDoc(doc(fin, 'issues/i1'), { status: 'resolved' }));
     await assertSucceeds(getDoc(doc(master(), 'issues/i1')));
   });

@@ -42,6 +42,7 @@ export function NewOrderAlert({ sub, onAccept, onView, onDismiss }: NewOrderAler
             <span className="block text-xs font-semibold text-accent-ink">New order{shown.customerDisplay ? ` · ${shown.customerDisplay}` : ''}</span>
             <span className="block font-mono text-lg font-semibold leading-tight text-ink">{shown.token}</span>
             <span className="block truncate text-xs text-ink-3">
+              {shown.pickupCode && <b className="font-mono text-ink">Code {shown.pickupCode} · </b>}
               {items} {items === 1 ? 'item' : 'items'} · {shown.items.map((i) => i.name).join(', ')}
             </span>
           </span>

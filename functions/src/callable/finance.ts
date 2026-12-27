@@ -26,7 +26,6 @@ import {
 import { RAZORPAY_SECRETS, REGION } from '../config';
 import { db } from '../db';
 import { limitLocal, limitShared, requireSecondFactor, requireUid, roleOf } from '../lib/guard';
-import { answerComplaint } from '../lib/complaints';
 import { retryRefund } from '../lib/refunds';
 import { getCapturedPayment } from '../lib/razorpay';
 import { settleCapture } from '../lib/payments';
@@ -83,6 +82,7 @@ interface TicketTotals {
   commissionPaise: number;
   refundsPaise: number;
   refundsPendingPaise: number;
+  shopRefundsPaise: number;
 }
 
 function ticketQuery(vendorId: string | null, mode: 'ONLINE' | 'COUNTER', w: Window): Query {
@@ -102,11 +102,13 @@ async function ticketTotals(vendorId: string | null, mode: 'ONLINE' | 'COUNTER',
   // Failed tickets are counted by status alone, in their own query: a failed ticket whose refund record is
   // missing or incomplete must still come out of sales, whatever the refund sums do with it. "Refunded" is
   // only what Razorpay has processed; anything owed or in flight is reported on its own line.
-  const [all, failed, refunded, pending] = await Promise.all([
+  const [all, failed, refunded, pending, byShop] = await Promise.all([
     q.aggregate({ n: AggregateField.count(), sales: AggregateField.sum('subtotalPaise'), commission: AggregateField.sum('commissionPaise') }).get(),
     q.where('status', 'in', FAILED).aggregate({ n: AggregateField.count(), sales: AggregateField.sum('subtotalPaise'), commission: AggregateField.sum('commissionPaise') }).get(),
     q.where('refund.status', '==', 'PROCESSED').aggregate({ refunds: AggregateField.sum('refund.amountPaise') }).get(),
     q.where('refund.status', 'in', ['REQUIRED', 'PENDING', 'FAILED']).aggregate({ refunds: AggregateField.sum('refund.amountPaise') }).get(),
+    // Its own query: an aggregation only counts documents that have every summed field.
+    q.aggregate({ refunds: AggregateField.sum('shopRefundPaise') }).get(),
   ]);
   const a = all.data();
   const f = failed.data();
@@ -116,6 +118,7 @@ async function ticketTotals(vendorId: string | null, mode: 'ONLINE' | 'COUNTER',
     commissionPaise: (a.commission ?? 0) - (f.commission ?? 0),
     refundsPaise: refunded.data().refunds ?? 0,
     refundsPendingPaise: pending.data().refunds ?? 0,
+    shopRefundsPaise: byShop.data().refunds ?? 0,
   };
 }
 
@@ -126,7 +129,8 @@ const combine = (online: TicketTotals, counter: TicketTotals): PeriodTotals => (
   refundsPaise: online.refundsPaise,
   refundsPendingPaise: online.refundsPendingPaise,
   commissionPaise: online.commissionPaise + counter.commissionPaise,
-  payablePaise: online.salesPaise - online.commissionPaise - counter.commissionPaise,
+  shopRefundsPaise: online.shopRefundsPaise,
+  payablePaise: online.salesPaise - online.commissionPaise - counter.commissionPaise - online.shopRefundsPaise,
   counterSalesPaise: counter.salesPaise,
 });
 
@@ -191,6 +195,7 @@ async function shopFinance(vendorId: string, v: Partial<Vendor>, from: string, t
     refundsPaise: now.refundsPaise,
     refundsPendingPaise: now.refundsPendingPaise,
     commissionPaise: now.commissionPaise,
+    shopRefundsPaise: now.shopRefundsPaise,
     payablePaise: now.payablePaise,
     counterOrders: now.counterOrders,
     counterSalesPaise: now.counterSalesPaise,
@@ -439,13 +444,6 @@ export const financeAction = onCall({ region: REGION, secrets: RAZORPAY_SECRETS,
     if (!(await ref.get()).exists) throw new HttpsError('not-found', 'No such issue.');
     await ref.update({ status: 'resolved', resolvedAt: now, resolvedBy: by, resolution: input.note });
     await audit({ action: 'RESOLVE_ISSUE', issueId: input.issueId, note: input.note });
-    return { issueId: input.issueId };
-  }
-
-  if (input.action === 'ANSWER_COMPLAINT') {
-    const outcome = await answerComplaint(input.issueId, input.reply, by, now);
-    if (outcome === 'missing') throw new HttpsError('not-found', 'No such complaint.');
-    await audit({ action: 'ANSWER_COMPLAINT', issueId: input.issueId, reply: input.reply });
     return { issueId: input.issueId };
   }
 
