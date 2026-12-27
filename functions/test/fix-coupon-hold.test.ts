@@ -45,7 +45,7 @@ describe('coupon holds cover the whole payable life of an order', () => {
     return webhookCall(razorpayWebhook as any, body, { 'x-razorpay-signature': sign(JSON.stringify(body)) });
   };
 
-  it('a second order cannot take the coupon while the first can still be paid; the first still pays', async () => {
+  it('a second order takes the coupon only by closing the first; only one of them can ever use it', async () => {
     await call(couponAdmin, { action: 'SAVE', create: true, coupon: { ...couponBase, code: 'PV06ONCE', kind: 'FLAT', flatPaise: 5000, firstOrderOnly: true, perCustomerLimit: 1, totalLimit: 1 } }, 'boss', master);
     const t0 = Date.now();
     vi.useFakeTimers({ toFake: ['Date'] });
@@ -53,10 +53,16 @@ describe('coupon holds cover the whole payable life of an order', () => {
     const a = await checkout('fix-key-A');
     vi.setSystemTime(t0 + 21 * MIN);
     await reconcilePayments(t0 + 21 * MIN);
-    await expect(checkout('fix-key-B')).rejects.toMatchObject({ code: 'failed-precondition' });
+    const b = await checkout('fix-key-B');
+    expect((await db.doc(`orders/${a.orderId}`).get()).data()!.status).toBe('EXPIRED');
+    expect((await db.doc(`couponHolds/PV06ONCE_${uid}`).get()).data()?.orderId).toBe(b.orderId);
     vi.setSystemTime(t0 + 23 * MIN);
+    // Both get paid: the closed one goes back in full, the open one is cooked, and the coupon counts once.
     const ra = await pay(a.orderId, a.totalPaise, 'pay_fix_A');
-    expect((ra.payload as any).outcome).toBe('created');
+    expect((ra.payload as any).outcome).toBe('late');
+    expect((await db.doc(`orders/${a.orderId}`).get()).data()!.lateRefund).toMatchObject({ amountPaise: a.totalPaise, paymentId: 'pay_fix_A' });
+    const rb = await pay(b.orderId, b.totalPaise, 'pay_fix_B');
+    expect((rb.payload as any).outcome).toBe('created');
     const coupon = (await db.doc('coupons/PV06ONCE').get()).data()!;
     expect(coupon.usedCount).toBe(1);
   });
@@ -72,7 +78,10 @@ describe('coupon holds cover the whole payable life of an order', () => {
     const ra = await pay(a.orderId, a.totalPaise, 'pay_fix_A');
     expect((ra.payload as any).outcome).toBe('late');
     expect((await db.doc(`couponHolds/PV06ONCE_${uid}`).get()).data()?.orderId).toBe(b.orderId);
-    await expect(checkout('fix-var-C', cart)).rejects.toMatchObject({ code: 'failed-precondition' });
+    // A third cart closes the second and takes over its hold: there is still only one payable coupon order.
+    const c = await checkout('fix-var-C', cart);
+    expect((await db.doc(`orders/${b.orderId}`).get()).data()!.status).toBe('EXPIRED');
+    expect((await db.doc(`couponHolds/PV06ONCE_${uid}`).get()).data()?.orderId).toBe(c.orderId);
     const use = await db.doc(`couponUses/PV06ONCE_${uid}`).get();
     expect(use.exists ? use.data()!.count : 0).toBe(0);
   });

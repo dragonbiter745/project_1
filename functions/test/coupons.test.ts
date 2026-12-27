@@ -146,15 +146,21 @@ describe('coupons at checkout', () => {
     const first = await checkout('coupon-key-02', 'ONCE');
     // A second Pay press for the same cart is the same order (one payment window, never two).
     expect((await checkout('coupon-key-03', 'ONCE')).orderId).toBe(first.orderId);
-    // A different cart with the same coupon while the first payment is open is refused.
-    const other = { sessionId, items: [rollAndDosa[0]!], customerPhone: '9123456780', couponCode: 'ONCE' };
-    await expect(call(createCheckout, { ...other, checkoutKey: 'coupon-key-3b' }, uid)).rejects.toMatchObject({ code: 'failed-precondition' });
     // Retrying the same checkout is the same order, not a second use.
     expect((await checkout('coupon-key-02', 'ONCE')).orderId).toBe(first.orderId);
     await pay(first.orderId, FULL - 1000);
     // Pressing Pay again straight after paying shows the paid order; asking for a second one finds the coupon used.
     expect(await checkout('coupon-key-04', 'ONCE')).toMatchObject({ orderId: first.orderId, alreadyPaid: true });
     await expect(call(createCheckout, { sessionId, checkoutKey: 'coupon-key-05b', items: rollAndDosa, customerPhone: '9123456780', couponCode: 'ONCE', allowRepeat: true }, uid)).rejects.toMatchObject({ message: "You've already used this coupon." });
+  });
+
+  it('moves the coupon to a changed cart by closing the first payment, so two payable orders never share it', async () => {
+    await createCoupon({ code: 'MOVES', kind: 'FLAT', flatPaise: 1000 });
+    const first = await checkout('coupon-move-01', 'MOVES');
+    const second = await call<any>(createCheckout, { sessionId, items: [rollAndDosa[0]!], customerPhone: '9123456780', couponCode: 'MOVES', checkoutKey: 'coupon-move-02' }, uid);
+    expect(second.orderId).not.toBe(first.orderId);
+    expect((await db.doc(`orders/${first.orderId}`).get()).data()!.status).toBe('EXPIRED');
+    expect((await db.collection('orders').where('uid', '==', uid).where('status', '==', 'PENDING_PAYMENT').get()).size).toBe(1);
   });
 
   it('frees the coupon when the payment could not even start', async () => {

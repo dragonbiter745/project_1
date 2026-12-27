@@ -45,7 +45,8 @@ async function call<T>(path: string, init: { method: 'GET' | 'POST'; body?: unkn
     }
     if (/^\/payments\?/.test(path) && init.method === 'GET') return { items: [] } as T;
     if (/^\/orders\/[^/]+\/payments$/.test(path)) {
-      return { items: [{ id: 'pay_mock', order_id: path.split('/')[2], amount: 100, currency: 'INR', status: 'captured', method: 'upi' }] } as T;
+      // Nobody has paid until e2e signs the webhook itself: an invented payment here would settle or refund open orders.
+      return { items: [] } as T;
     }
     if (/^\/orders\/[^/]+$/.test(path)) {
       return { id: path.split('/')[2], amount: 100, amount_paid: 100, currency: 'INR', status: 'paid' } as T;

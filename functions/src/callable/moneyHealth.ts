@@ -19,7 +19,7 @@ export interface MoneyHealth {
   settlement: { dateKey: string; ok: boolean; netPaise: number; feePaise: number; taxPaise: number; unknownPayments: number; ranAt: number } | null;
 }
 
-const MONEY_ISSUES = ['refund_failed', 'chargeback', 'shop_unattended', 'ticket_stuck'];
+const MONEY_ISSUES = ['refund_failed', 'extra_payment', 'chargeback', 'shop_unattended', 'ticket_stuck'];
 
 /**
  * Everything the court manager needs to see that money is safe, on one page: is the sweeper running, are

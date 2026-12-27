@@ -8,6 +8,7 @@ import { db } from '../db';
 import { createOrder, MIN_AMOUNT_PAISE, RazorpayError } from '../lib/razorpay';
 import { clientIp, limitLocal, limitShared, requireUid, roleOf } from '../lib/guard';
 import { discountForCheckout, holdCoupon, releaseHold } from '../lib/coupons';
+import { closeOlderPayments } from '../lib/openPayments';
 import { writeCustomerOrder } from '../lib/customers';
 import { isVerifiedMember } from './account';
 import { readForTickets, retryContention, writeTickets } from '../lib/orders';
@@ -309,6 +310,13 @@ export const createCheckout = onCall(
     try {
       // Only a brand-new online payment waits out a cooldown; the open order for this cart was answered above.
       if (config.flags.paymentsEnabled) await assertNotCoolingDown(uid, now);
+      // One open payment per diner: the previous cart's payment is closed before this one opens. If its money had
+      // already arrived, show that order instead of charging again (unless the diner asked for a second one).
+      const paidBefore = await closeOlderPayments(uid, orderId, now);
+      if (paidBefore && !allowRepeat) {
+        await releaseCartLock(lockRef, orderId);
+        return { ...respond(paidBefore, (await db.collection('orders').doc(paidBefore).get()).data() as Order), alreadyPaid: true };
+      }
       // Coupons are paid by the court and only work online: at the counter the shop holds the cash.
       let coupon: {
         code: string;
