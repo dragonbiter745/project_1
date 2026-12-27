@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { notify, notifyError } from '../../lib/toast';
+import { notify, notifyError as toastError } from '../../lib/toast';
 import { getIstDateKey, type CartItem, type Order, type OrderTotals } from '@foodcourt/shared';
 import { useAuth } from '../../lib/authStore';
 import { ensureAnonymousUser, getCallable } from '../../lib/firebase';
@@ -45,6 +45,9 @@ declare global {
     Razorpay?: new (options: RazorpayOptions) => RazorpayInstance;
   }
 }
+
+/** A payment problem stays on screen until the diner closes it: four seconds is too short to read about money. */
+const notifyError: typeof toastError = (message, options) => toastError(message, { duration: Infinity, closeButton: true, ...options });
 
 const RAZORPAY_SDK = 'https://checkout.razorpay.com/v1/checkout.js';
 let razorpayLoader: Promise<Window['Razorpay']> | null = null;
@@ -336,8 +339,10 @@ export function useCheckout(tableSession: TableSession | null) {
 
       if (data.alreadyPaid) {
         finalize(attempt, data.orderId, 'PAID');
-        notify('You already paid for this order', {
-          description: 'It is with the kitchen now. Want the same again?',
+        notify('Your earlier payment went through', {
+          duration: Infinity,
+          closeButton: true,
+          description: 'That order is with the kitchen now, and you were not charged again. Still want this one too?',
           action: {
             label: 'Order again',
             onClick: () => {
@@ -390,7 +395,7 @@ export function useCheckout(tableSession: TableSession | null) {
         // A UPI approval can still complete after the window closes. The attempt stays saved: if it does
         // complete, the order appears by itself; if not, the next Pay press reopens this same order.
         if (outcome.failed) notifyError("Payment didn't go through", { description: `${outcome.message ? `${outcome.message}. ` : ''}Tap Pay to try again. ${AFTER_FAILURE}` });
-        else notify('Payment not finished', { description: `Your cart is saved. Tap Pay when you are ready. ${AFTER_FAILURE}` });
+        else notify('Payment not finished', { duration: Infinity, closeButton: true, description: `Your cart is saved. Tap Pay when you are ready. ${AFTER_FAILURE}` });
         void recoverAttempt();
         return;
       }

@@ -20,6 +20,8 @@ interface UiState {
   loginRequired: boolean;
   /** The account page to open straight to (a notification tap opens the inbox). */
   hubStart: 'inbox' | null;
+  /** The order whose receipt the account page opens straight to. */
+  hubReceipt: string | null;
   /** `welcome` straight after a sign-in that left the name or number missing, `checkout` when paying needs a mobile number. */
   detailsMode: 'welcome' | 'checkout';
   showDetails: (mode: 'welcome' | 'checkout') => void;
@@ -27,6 +29,7 @@ interface UiState {
   hide: (sheet: SheetName) => void;
   showLogin: (reason?: string, options?: LoginOptions) => void;
   showHub: (start?: 'inbox') => void;
+  showReceipt: (orderId: string) => void;
 }
 
 export const useUi = create<UiState>()((set) => ({
@@ -35,6 +38,7 @@ export const useUi = create<UiState>()((set) => ({
   loginMode: 'choose',
   loginRequired: false,
   hubStart: null,
+  hubReceipt: null,
   detailsMode: 'checkout',
   showDetails: (mode) => set((s) => ({ detailsMode: mode, open: { ...s.open, details: true } })),
   show: (sheet) => set((s) => ({ open: { ...s.open, [sheet]: true } })),
@@ -46,5 +50,6 @@ export const useUi = create<UiState>()((set) => ({
       loginRequired: options?.required ?? false,
       open: { ...s.open, login: true },
     })),
-  showHub: (start) => set((s) => ({ hubStart: start ?? null, open: { ...s.open, account: true } })),
+  showHub: (start) => set((s) => ({ hubStart: start ?? null, hubReceipt: null, open: { ...s.open, account: true } })),
+  showReceipt: (orderId) => set((s) => ({ hubStart: null, hubReceipt: orderId, open: { ...s.open, account: true } })),
 }));

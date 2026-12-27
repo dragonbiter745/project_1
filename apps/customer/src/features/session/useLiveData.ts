@@ -59,8 +59,13 @@ export function useProfileSync() {
 
 /** Live status of the order being tracked. */
 export function useActiveOrderSync() {
-  const orderId = useCart((s) => s.activeOrderId);
-  useLiveListener(orderId, (uid, live) => live.watchOrder(uid, orderId!));
+  // The tracked order and every other open one, so a second order's food is announced too. The cart keeps at most
+  // five, and an order leaves the list as soon as it is over. Sorted, so opening another order restarts nothing.
+  const key = useCart((s) => [...new Set([...(s.activeOrderId ? [s.activeOrderId] : []), ...s.openOrderIds])].sort().join(','));
+  useLiveListener(key || null, (uid, live) => {
+    const stops = key.split(',').map((id) => live.watchOrder(uid, id));
+    return () => stops.forEach((stop) => stop());
+  });
 }
 
 /** Past orders and points, only while the account sheet is open. */

@@ -9,7 +9,7 @@ import { jsonEqual, useLocal } from '../../lib/store';
 import { notify } from '../../lib/toast';
 import { ReportProblemSheet, type ReportTarget } from '../tracking/ReportProblemSheet';
 import { reorder, shopsOf, track, useHub, useMyOrders, useVendorNames } from './data';
-import { Empty, ORDER_STATUS, Pill, dayFormat, isLive, shortOrderNo, timeFormat } from './hubParts';
+import { Empty, ORDER_STATUS, Pill, dayFormat, isLive, isPaid, isUnpaid, shortOrderNo, timeFormat } from './hubParts';
 
 type Filter = 'all' | 'live' | 'refunds';
 const FILTERS: Array<{ key: Filter; label: string }> = [
@@ -31,7 +31,7 @@ export function OrdersScreen() {
   const shown = useMemo(
     () =>
       orders.filter((o) =>
-        filter === 'live' ? isLive(o) : filter === 'refunds' ? o.status === 'PARTIALLY_REFUNDED' || o.status === 'REFUNDED' || o.status === 'CANCELLED' : true
+        filter === 'live' ? isLive(o) || o.status === 'PENDING_PAYMENT' : filter === 'refunds' ? o.status === 'PARTIALLY_REFUNDED' || o.status === 'REFUNDED' || o.status === 'CANCELLED' : true
       ),
     [orders, filter]
   );
@@ -164,10 +164,16 @@ export function OrderCard({ order, shops, onOpen }: { order: Order; shops: strin
         <span className="min-w-0 flex-1">
           <Pill tone={status.tone}>{status.label}</Pill>
         </span>
-        <button type="button" onClick={() => push({ name: 'receipt', id: order.id })} className="pressable h-11 rounded-[12px] border border-line px-4 text-[14px] font-bold text-ink">
-          Receipt
-        </button>
-        {isLive(order) ? (
+        {isPaid(order) && (
+          <button type="button" onClick={() => push({ name: 'receipt', id: order.id })} className="pressable h-11 rounded-[12px] border border-line px-4 text-[14px] font-bold text-ink">
+            Receipt
+          </button>
+        )}
+        {order.status === 'PENDING_PAYMENT' ? (
+          <button type="button" onClick={() => track(order.id, closeHub)} className="pressable inline-flex h-11 items-center rounded-[12px] border-[1.5px] border-[#C2410C] bg-accent-tint px-4 text-[14px] font-extrabold text-accent-ink">
+            Check payment
+          </button>
+        ) : isLive(order) ? (
           <button type="button" onClick={() => track(order.id, closeHub)} className="pressable inline-flex h-11 items-center gap-1.5 rounded-[12px] border-[1.5px] border-[#C2410C] bg-accent-tint px-4 text-[14px] font-extrabold text-accent-ink">
             <Radio className="h-4 w-4" /> Track
           </button>
@@ -245,23 +251,27 @@ export function OrderDetailScreen({ id }: { id: string }) {
           <Pill tone={status.tone}>{status.label}</Pill>
         </div>
         <div className="mt-4 grid grid-cols-2 gap-2">
-          {isLive(order) ? (
+          {isLive(order) || order.status === 'PENDING_PAYMENT' ? (
             <Button variant="accent" icon={<Radio className="h-4 w-4" />} onClick={() => track(order.id, closeHub)}>
-              Track live
+              {isLive(order) ? 'Track live' : 'Check payment'}
             </Button>
           ) : (
             <Button variant="accent" icon={<RotateCcw className="h-4 w-4" />} onClick={() => reorder(order, closeHub)}>
               Reorder
             </Button>
           )}
-          <Button variant="outline" icon={<ReceiptText className="h-4 w-4" />} onClick={() => push({ name: 'receipt', id: order.id })}>
-            Receipt
-          </Button>
+          {isPaid(order) && (
+            <Button variant="outline" icon={<ReceiptText className="h-4 w-4" />} onClick={() => push({ name: 'receipt', id: order.id })}>
+              Receipt
+            </Button>
+          )}
         </div>
       </div>
 
       <h3 className="mt-6 px-1 pb-2 text-sm font-medium text-ink-3">From each shop</h3>
-      {tickets.length === 0 ? (
+      {isUnpaid(order) ? (
+        <p className="rounded-card bg-surface p-4 text-sm text-ink-2 ring-1 ring-inset ring-line/70">We have not received a payment for this order, so no shop is making it. If your bank shows a debit, it updates by itself or the money is refunded.</p>
+      ) : tickets.length === 0 ? (
         <div className="shimmer h-28 rounded-card" aria-busy="true" aria-label="Loading tickets" />
       ) : (
         <ul className="space-y-2.5">
@@ -309,7 +319,7 @@ export function OrderDetailScreen({ id }: { id: string }) {
         {order.totals.platformFeePaise > 0 && <BillRow label={`Qrave fee · ${formatPaise(perDishFee(order))} × ${order.items.reduce((n, i) => n + i.qty, 0)} ${order.items.reduce((n, i) => n + i.qty, 0) === 1 ? 'dish' : 'dishes'}`} value={formatPaise(order.totals.platformFeePaise)} />}
         {order.coupon && <CouponLine code={order.coupon.code} paise={order.coupon.discountPaise} />}
         <div className="flex justify-between border-t border-line pt-3 text-base font-semibold text-ink">
-          <dt>{online ? 'Paid' : 'Paid at the counter'}</dt>
+          <dt>{isUnpaid(order) ? 'Total, not paid' : online ? 'Paid' : 'Paid at the counter'}</dt>
           <dd className="tabular-nums">{formatPaise(order.totals.totalPaise)}</dd>
         </div>
         {refunded > 0 && <BillRow label="Refunded" value={`− ${formatPaise(refunded)}`} />}
@@ -358,6 +368,7 @@ export function ReceiptScreen({ id }: { id: string }) {
   const tickets = useTickets(order);
   const gstPct = useLocal((s) => s.config.gstPct);
   if (!order) return <Empty icon={ReceiptText} title="Receipt not found" text="Open it again from your orders." />;
+  if (!isPaid(order)) return <Empty icon={ReceiptText} title="No receipt yet" text="This order has not been paid. The receipt appears here once the payment arrives." />;
   const online = order.payment.mode !== 'COUNTER';
 
   const share = async () => {

@@ -39,7 +39,7 @@ export function BottomNav() {
       .filter((o) => o.uid === uid || ids.has(o.id))
       .sort((a, b) => b.createdAt - a.createdAt);
     return {
-      live: mine.filter((o) => (o.status === 'PAID' || o.status === 'PENDING_PAYMENT') && Date.now() - o.createdAt < SIX_HOURS).map((o) => o.id),
+      live: mine.filter((o) => o.status === 'PAID' && Date.now() - o.createdAt < SIX_HOURS).map((o) => o.id),
       last: mine.find((o) => PAID.has(o.status) && o.items.length > 0)?.id,
     };
   }, jsonEqual);

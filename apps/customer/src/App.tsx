@@ -6,6 +6,7 @@ import { Suspense, lazy, useEffect, useState } from 'react';
 import { warmAuthWhenIdle } from './lib/firebase';
 
 import { CartBar } from './features/cart/CartBar';
+import { useOrderAlerts } from './features/tracking/useActiveOrder';
 import { useCheckoutRecovery } from './features/checkout/useCheckout';
 import { useDish } from './features/menu/dishStore';
 import { HomeScreen } from './features/home/HomeScreen';
@@ -63,6 +64,7 @@ export default function App() {
   useInboxSync();
   useReturnFromPayment();
   useCheckoutRecovery();
+  useOrderAlerts();
   const uid = useAuth((s) => s.user?.uid ?? null);
 
   useEffect(() => {

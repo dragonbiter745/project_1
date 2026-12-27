@@ -135,7 +135,7 @@ export function Pill({ tone, children }: { tone: Tone; children: ReactNode }) {
 
 export const ORDER_STATUS: Record<OrderStatus, { label: string; tone: Tone }> = {
   CREATED: { label: 'Created', tone: 'muted' },
-  PENDING_PAYMENT: { label: 'Confirming payment', tone: 'prep' },
+  PENDING_PAYMENT: { label: 'Not paid yet', tone: 'prep' },
   PAID: { label: 'In the kitchen', tone: 'accent' },
   FAILED: { label: 'Not paid', tone: 'muted' },
   EXPIRED: { label: 'Not paid', tone: 'muted' },
@@ -146,7 +146,9 @@ export const ORDER_STATUS: Record<OrderStatus, { label: string; tone: Tone }> = 
 };
 
 const SIX_HOURS = 6 * 3_600_000;
-export const isLive = (o: Order, now = Date.now()) => (o.status === 'PAID' || o.status === 'PENDING_PAYMENT') && now - o.createdAt < SIX_HOURS;
+/** Paid and with the kitchens. An order whose payment has not arrived is never shown as cooking. */
+export const isLive = (o: Order, now = Date.now()) => o.status === 'PAID' && now - o.createdAt < SIX_HOURS;
+export const isUnpaid = (o: Order) => o.status === 'CREATED' || o.status === 'PENDING_PAYMENT' || o.status === 'FAILED' || o.status === 'EXPIRED';
 export const isPaid = (o: Order) => o.status === 'PAID' || o.status === 'COMPLETED' || o.status === 'PARTIALLY_REFUNDED' || o.status === 'REFUNDED';
 
 export const dayFormat = new Intl.DateTimeFormat('en-IN', { weekday: 'short', day: 'numeric', month: 'short', timeZone: 'Asia/Kolkata' });

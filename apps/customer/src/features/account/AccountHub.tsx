@@ -86,9 +86,10 @@ export default function AccountHub({ session }: { session: TableSession | null }
       const start = useUi.getState().hubStart;
       setStack([
         { key: nextKey.current++, route: { name: 'home' }, open: true },
+        ...(useUi.getState().hubReceipt ? [{ key: nextKey.current++, route: { name: 'receipt', id: useUi.getState().hubReceipt! } as Route, open: true }] : []),
         ...(start === 'inbox' ? [{ key: nextKey.current++, route: { name: 'inbox' } as Route, open: true }] : []),
       ]);
-      useUi.setState({ hubStart: null });
+      useUi.setState({ hubStart: null, hubReceipt: null });
       lockScroll();
       return () => unlockScroll();
     }

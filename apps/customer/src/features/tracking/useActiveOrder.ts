@@ -81,34 +81,54 @@ function playChime() {
   }
 }
 
-// Fires once per sub-order (survives refresh): vibration, chime, a single confetti burst.
-export function useReadyAlert(subOrders: SubOrder[]) {
-  const show = useUi((s) => s.show);
+/** Tickets this phone still waits for, across every open order (not just the one on the tracking screen). */
+function useOpenTickets(): SubOrder[] {
+  const ids = useCart((s) => s.openOrderIds);
+  return useLocal((s) => (ids.length ? Object.values(s.subOrders).filter((t) => ids.includes(t.orderId)) : NO_SUB_ORDERS), jsonEqual);
+}
+
+const isOver = (s: SubOrder) => s.status === 'COLLECTED' || isClosedWithRefund(s.status);
+
+/**
+ * Lives at the top of the app, so food that turns ready (or an order a shop turns down) is announced on any page,
+ * after a reload, and for every open order. Each ticket is announced once: vibration, chime, tracking opened on it.
+ */
+export function useOrderAlerts() {
+  const tickets = useOpenTickets();
+  const orders = useLocal((s) => useCart.getState().openOrderIds.map((id) => ({ id, status: s.orders[id]?.status })), jsonEqual);
   useEffect(() => {
-    const ready = subOrders.filter((s) => s.status === 'READY');
-    if (ready.length === 0) return;
+    const news = tickets.filter((t) => t.status === 'READY' || isClosedWithRefund(t.status));
     const alerted = readAlerted();
-    const fresh = ready.filter((s) => !alerted.includes(s.id));
-    if (fresh.length === 0) return;
-    try {
-      sessionStorage.setItem(ALERTED_KEY, JSON.stringify([...alerted, ...fresh.map((s) => s.id)]));
-    } catch {
-      // ignore
+    const key = (t: SubOrder) => (t.status === 'READY' ? t.id : `${t.id}:${t.status}`);
+    const fresh = news.filter((t) => !alerted.includes(key(t)));
+    if (fresh.length > 0) {
+      try {
+        sessionStorage.setItem(ALERTED_KEY, JSON.stringify([...alerted, ...fresh.map(key)]));
+      } catch {
+        // ignore
+      }
+      const ready = fresh.find((t) => t.status === 'READY');
+      useCart.getState().setActiveOrder((ready ?? fresh[0]!).orderId);
+      useUi.getState().show('tracking');
+      navigator.vibrate?.([180, 80, 180]);
+      playChime();
+      if (ready && !prefersReducedMotion()) {
+        void import('canvas-confetti').then(({ default: confetti }) =>
+          confetti({
+            particleCount: 70,
+            spread: 70,
+            startVelocity: 38,
+            origin: { y: 0.7 },
+            colors: ['#B95C3C', '#69745B', '#343A36'],
+            disableForReducedMotion: true,
+          })
+        );
+      }
     }
-    show('tracking');
-    navigator.vibrate?.([180, 80, 180]);
-    playChime();
-    if (!prefersReducedMotion()) {
-      void import('canvas-confetti').then(({ default: confetti }) =>
-        confetti({
-          particleCount: 70,
-          spread: 70,
-          startVelocity: 38,
-          origin: { y: 0.7 },
-          colors: ['#B95C3C', '#69745B', '#343A36'],
-          disableForReducedMotion: true,
-        })
-      );
+    // Stop listening to orders with nothing left to wait for.
+    for (const o of orders) {
+      const mine = tickets.filter((t) => t.orderId === o.id);
+      if ((mine.length > 0 && mine.every(isOver)) || o.status === 'FAILED' || o.status === 'EXPIRED' || o.status === 'CANCELLED') useCart.getState().closeOrder(o.id);
     }
-  }, [subOrders, show]);
+  }, [tickets, orders]);
 }

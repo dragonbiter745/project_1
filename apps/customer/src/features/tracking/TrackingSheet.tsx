@@ -6,13 +6,14 @@ import { perDishFee } from '../../lib/appPrice';
 import { jsonEqual, useLocal } from '../../lib/store';
 import { SignInNudge } from '../auth/SignInNudge';
 import { PushPrompt } from '../notifications/PushPrompt';
+import { usePushState } from '../notifications/push';
 import { useCart } from '../cart/cartStore';
 import { useProfile } from '../auth/profileStore';
 import { placeLabel, type TableSession } from '../session/useTableSession';
 import { useUi } from '../ui/uiStore';
 import { ReportProblemSheet, type ReportTarget } from './ReportProblemSheet';
 import { TokenSpotlight, type Spotlight } from './TokenSpotlight';
-import { isClosedWithRefund, stepIndex, useActiveOrder, useReadyAlert } from './useActiveOrder';
+import { isClosedWithRefund, stepIndex, useActiveOrder } from './useActiveOrder';
 import { Button, Sheet, useNow, useWakeLock } from '@foodcourt/ui';
 
 const MINUTE = 60_000;
@@ -36,7 +37,6 @@ export function TrackingSheet({ session }: { session: TableSession | null }) {
   const finished =
     subOrders.length > 0 && subOrders.every((s) => s.status === 'COLLECTED' || isClosedWithRefund(s.status));
 
-  useReadyAlert(subOrders);
   useWakeLock(Boolean(orderId) && !finished);
 
   const close = () => hide('tracking');
@@ -55,8 +55,10 @@ export function TrackingSheet({ session }: { session: TableSession | null }) {
               size="lg"
               block
               onClick={() => {
-                setActiveOrder(null);
-                close();
+                // Another order may still be on its way: move on to it instead of losing sight of it.
+                const next = useCart.getState().openOrderIds.find((id) => id !== orderId) ?? null;
+                setActiveOrder(next);
+                if (!next) close();
               }}
             >
               Done
@@ -69,7 +71,7 @@ export function TrackingSheet({ session }: { session: TableSession | null }) {
         }
       >
         {subOrders.length === 0 ? (
-          <PaymentPending order={order} />
+          <PaymentPending order={order} now={now} />
         ) : (
           <div className="space-y-3">
             {subOrders.map((sub) => (
@@ -111,23 +113,39 @@ export function TrackingSheet({ session }: { session: TableSession | null }) {
   );
 }
 
-function PaymentPending({ order }: { order: Order | null }) {
+function PaymentPending({ order, now }: { order: Order | null; now: number }) {
   const failed = order?.status === 'FAILED' || order?.status === 'EXPIRED';
   if (failed) {
     return (
       <div className="px-4 py-10 text-center" role="alert">
-        <p className="text-base font-semibold text-ink">Payment didn't go through</p>
-        <p className="mt-1 text-sm text-ink-3">If any amount was debited, it will be refunded automatically.</p>
+        <p className="text-base font-semibold text-white">Payment didn't go through</p>
+        <p className="mt-1 text-sm text-white/75">No shop is making this order. If any amount was debited, it will be refunded automatically.</p>
+      </div>
+    );
+  }
+  // A payment normally confirms in seconds. After two minutes say plainly that nothing has arrived.
+  if (order && now - order.createdAt > 2 * MINUTE) {
+    return (
+      <div className="px-4 py-10 text-center" role="status">
+        <p className="text-base font-semibold text-white">Not paid yet</p>
+        <p className="mt-1 text-sm text-white/75">We have not received your payment, so no shop has started. If you did pay, this screen updates by itself or the money is refunded. If not, open your cart and tap Pay.</p>
       </div>
     );
   }
   return (
     <div className="flex flex-col items-center px-4 py-10 text-center" aria-live="polite">
       <span className="spinner block h-8 w-8 rounded-full border-[3px] border-accent border-r-transparent" aria-hidden />
-      <p className="mt-5 text-base font-semibold text-ink">Confirming your payment</p>
-      <p className="mt-1 text-sm text-ink-3">This usually takes a few seconds. Keep this screen open.</p>
+      <p className="mt-5 text-base font-semibold text-white">Confirming your payment</p>
+      <p className="mt-1 text-sm text-white/75">This usually takes a few seconds. Keep this screen open.</p>
     </div>
   );
+}
+
+function refundLine(sub: SubOrder): string {
+  const r = sub.refund;
+  if (r?.status === 'PROCESSED') return `${formatPaise(r.amountPaise)} was refunded to the way you paid.`;
+  if (r?.status === 'NOT_REQUIRED') return 'Nothing was charged for it online.';
+  return r?.amountPaise ? `Your refund of ${formatPaise(r.amountPaise)} is on its way.` : 'Your refund is on its way.';
 }
 
 function statusMessage(sub: SubOrder, displayName: string): string {
@@ -144,11 +162,11 @@ function statusMessage(sub: SubOrder, displayName: string): string {
     case 'COLLECTED':
       return 'Collected. Enjoy your meal.';
     case 'REJECTED':
-      return `${shop} couldn't take this order. Your refund is on its way.`;
+      return `${shop} couldn't take this order${sub.rejectReason ? `: ${sub.rejectReason.toLowerCase()}` : ''}. ${refundLine(sub)}`;
     case 'TIMED_OUT':
-      return `${shop} didn't respond in time. Your refund is on its way.`;
+      return `${shop} didn't respond in time. ${refundLine(sub)}`;
     case 'CANCELLED':
-      return 'This part of your order was cancelled. Your refund is on its way.';
+      return `${shop} cancelled this order${sub.cancelReason ? `: ${sub.cancelReason.toLowerCase()}` : ''}. ${refundLine(sub)}`;
     default:
       return '';
   }
@@ -170,6 +188,8 @@ const clockTime = new Intl.DateTimeFormat('en-IN', { hour: 'numeric', minute: '2
 
 /** One shop's part of the order, like the canvas (07): big token, where to show it, progress, and the items. */
 function SubOrderCard({ sub, displayName, fee, prepMin, now, onShowToken, onReport }: SubOrderCardProps) {
+  // Only promise an alert with the app closed when this phone has actually switched alerts on.
+  const alertsOn = usePushState() === 'on';
   const ready = sub.status === 'READY';
   const done = sub.status === 'COLLECTED';
   const closed = isClosedWithRefund(sub.status);
@@ -217,7 +237,7 @@ function SubOrderCard({ sub, displayName, fee, prepMin, now, onShowToken, onRepo
         <div className="flex items-start justify-between gap-3">
           <div>
             <p className="text-[12px] font-extrabold uppercase tracking-wide text-accent-ink">{closed ? 'Update' : 'Now'}</p>
-            <h3 className="font-display text-[26px] font-extrabold leading-tight text-ink" aria-live="polite">{closed ? 'Refund on its way' : headline}</h3>
+            <h3 className="font-display text-[26px] font-extrabold leading-tight text-ink" aria-live="polite">{closed ? (sub.refund?.status === 'PROCESSED' ? 'Refunded' : sub.refund?.status === 'NOT_REQUIRED' ? 'Not going ahead' : 'Refund on its way') : headline}</h3>
           </div>
           {!closed && !ready && !done && (
             <div className="shrink-0 text-right">
@@ -248,7 +268,7 @@ function SubOrderCard({ sub, displayName, fee, prepMin, now, onShowToken, onRepo
           {!closed && !done && !ready && (
             <>
               {' '}
-              We'll buzz your phone and flash this screen when token <b className="text-ink">{number}</b> is ready. You can close the app.
+              {alertsOn ? 'Your phone gets an alert' : 'Keep Qrave open: it buzzes and flashes'} when token <b className="text-ink">{number}</b> is ready.
             </>
           )}
         </p>
@@ -270,7 +290,10 @@ function SubOrderCard({ sub, displayName, fee, prepMin, now, onShowToken, onRepo
           ))}
         </ul>
         <div className="mt-4 grid grid-cols-2 gap-2.5">
-          <button type="button" onClick={() => useUi.getState().showHub()} className="pressable h-12 rounded-[14px] border border-line text-[14.5px] font-bold text-ink">
+          <button type="button" onClick={() => {
+              useUi.getState().hide('tracking');
+              useUi.getState().showReceipt(sub.orderId);
+            }} className="pressable h-12 rounded-[14px] border border-line text-[14.5px] font-bold text-ink">
             Receipt
           </button>
           <button type="button" onClick={onReport} className="pressable h-12 rounded-[14px] border border-line text-[14.5px] font-bold text-ink">

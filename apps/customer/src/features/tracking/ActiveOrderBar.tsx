@@ -2,7 +2,7 @@ import { CheckCircle2, ChefHat } from 'lucide-react';
 import { cx } from '../../lib/format';
 import { selectCartCount, useCart } from '../cart/cartStore';
 import { useUi } from '../ui/uiStore';
-import { shortStatus, useActiveOrder } from './useActiveOrder';
+import { isClosedWithRefund, shortStatus, useActiveOrder } from './useActiveOrder';
 
 export function ActiveOrderBar() {
   const { orderId, subOrders } = useActiveOrder();
@@ -12,7 +12,8 @@ export function ActiveOrderBar() {
 
   const visible = Boolean(orderId) && !trackingOpen;
   const anyReady = subOrders.some((s) => s.status === 'READY');
-  const title = anyReady ? 'Ready at the counter' : subOrders.length ? 'Order in progress' : 'Confirming payment';
+  const allClosed = subOrders.length > 0 && subOrders.every((s) => isClosedWithRefund(s.status));
+  const title = anyReady ? 'Ready at the counter' : allClosed ? 'Order not going ahead' : subOrders.length ? 'Order in progress' : 'Confirming payment';
   const summary = subOrders.map((s) => `${s.token} ${shortStatus(s.status)}`).join(' · ');
 
   return (
