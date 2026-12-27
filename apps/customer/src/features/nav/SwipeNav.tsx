@@ -74,7 +74,8 @@ export function SwipeNav({ children }: { children: ReactNode }) {
           g.mode = 'ignore';
           return;
         }
-        if (Math.abs(dx) > 12 && Math.abs(dx) > Math.abs(dy) * 1.4) {
+        // Clearly sideways only: a thumb scrolling down drifts, and must not change the page.
+        if (Math.abs(dx) > 24 && Math.abs(dx) > Math.abs(dy) * 2.5) {
           if (g.row && rowCanMove(g.row, dx)) {
             g.mode = 'ignore';
             return;
@@ -99,7 +100,7 @@ export function SwipeNav({ children }: { children: ReactNode }) {
       if (mode !== 'drag') return;
       const speed = Math.abs(dx) / Math.max(1, performance.now() - t);
       const target = allowed(dx);
-      if (!target || (Math.abs(dx) < 84 && speed < 0.5)) {
+      if (!target || Math.abs(dx) < 72 || (Math.abs(dx) < window.innerWidth * 0.35 && speed < 0.6)) {
         // Spring back.
         if (reduced()) return clear();
         root.style.transition = `transform 360ms ${EASE}, opacity 360ms ${EASE}`;

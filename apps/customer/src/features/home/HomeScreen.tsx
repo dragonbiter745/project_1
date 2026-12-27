@@ -84,7 +84,8 @@ export function HomeScreen() {
     [shelves, popular]
   );
   const allItems = useMemo(() => categories.flatMap((c) => c.items), [categories]);
-  const open = vendor ? vendor.acceptingOrders && isOpenAt(vendor.hours) : false;
+  const maintenance = useLocal((s) => s.config.flags.maintenance);
+  const open = vendor && !maintenance ? vendor.acceptingOrders && isOpenAt(vendor.hours) : false;
   const allVeg = allItems.length > 0 && allItems.every((i) => i.veg);
 
   return (
@@ -99,7 +100,13 @@ export function HomeScreen() {
         <span className="text-[15px] text-ink-3">Search “masala dosa”, “boba”, “waffle”</span>
       </button>
 
-      <Hero vendor={vendor} meal={tab} cats={shelves} bubbles={picks.slice(0, 2).map((p) => ({ url: p.item.imageUrl, tone: tones.get(p.cat.id)! }))} dishCount={allItems.length} allVeg={allVeg} open={open} />
+      {maintenance && (
+        <p role="status" className="mx-4 mb-3 rounded-[16px] bg-danger-tint px-4 py-3 text-[14px] leading-snug text-ink ring-1 ring-inset ring-danger/20">
+          <b>Ordering is paused for now.</b> You can keep browsing; your cart is saved.
+        </p>
+      )}
+
+      <Hero vendor={vendor} meal={tab} cats={shelves} bubbles={picks.slice(0, 2).map((p) => ({ url: p.item.imageUrl, tone: tones.get(p.cat.id)! }))} dishCount={allItems.length} allVeg={allVeg} open={open} paused={maintenance} />
 
       {vendor && <SpecialCard vendor={vendor} menu={menu} soldOut={unavailable} tones={tones} />}
 
@@ -134,7 +141,7 @@ export function HomeScreen() {
           </div>
           <ul className="mt-3 grid grid-cols-2 gap-3 md:grid-cols-4">
             {picks.map(({ item, cat }, i) => (
-              <PickCard key={item.id} item={item} vendor={vendor} rank={i < 3 ? `#${i + 1} today` : undefined} soldOut={Boolean(unavailable[item.id])} section={cleanLabel(cat.name)} tone={tones.get(cat.id)!} />
+              <PickCard key={item.id} item={item} vendor={vendor} rank={i < 3 ? `#${i + 1} popular` : undefined} soldOut={Boolean(unavailable[item.id])} section={cleanLabel(cat.name)} tone={tones.get(cat.id)!} />
             ))}
           </ul>
         </section>
@@ -193,9 +200,11 @@ interface HeroProps {
   dishCount: number;
   allVeg: boolean;
   open: boolean;
+  /** The whole court has paused ordering. */
+  paused: boolean;
 }
 
-function Hero({ vendor, meal, cats, bubbles, dishCount, allVeg, open }: HeroProps) {
+function Hero({ vendor, meal, cats, bubbles, dishCount, allVeg, open, paused }: HeroProps) {
   const [a, b] = bubbles;
   return (
     <section aria-label="Now serving" className="relative mx-4 overflow-hidden rounded-3xl bg-[rgb(var(--plum))] px-[18px] pb-4 pt-[18px] text-[rgb(var(--plum-ink))]">
@@ -206,7 +215,7 @@ function Hero({ vendor, meal, cats, bubbles, dishCount, allVeg, open }: HeroProp
       <h1 className={cx('mt-2.5 line-clamp-3 max-w-[220px] font-display font-extrabold leading-[0.95] tracking-[-0.02em]', heroTitle(cats).length > 24 ? 'text-[32px]' : 'text-[40px]')}>{heroTitle(cats)}</h1>
       {vendor && (
         <p className="mt-2.5 max-w-[200px] text-sm leading-[1.4] text-[#E9D6CC]">
-          {vendor.name} is {open ? `open till ${clock(vendor.hours.close)}` : vendor.acceptingOrders ? `opening at ${clock(vendor.hours.open)}` : 'not taking orders right now'} · {pluralize(dishCount, 'dish', 'dishes')}
+          {vendor.name} is {paused ? 'not taking orders right now' : open ? `open till ${clock(vendor.hours.close)}` : vendor.acceptingOrders ? `opening at ${clock(vendor.hours.open)}` : 'not taking orders right now'} · {pluralize(dishCount, 'dish', 'dishes')}
           {allVeg ? ', 100% veg' : ''} · collect at the counter
         </p>
       )}
@@ -215,7 +224,7 @@ function Hero({ vendor, meal, cats, bubbles, dishCount, allVeg, open }: HeroProp
         {b && <DishPhoto url={b.url} tone={b.tone} className="absolute right-0 top-[86px] h-[92px] w-[92px] rounded-full border-4 border-[rgb(var(--plum))]" />}
       </div>
       <div className="mt-4 flex gap-2">
-        {vendor && <span className="flex h-[30px] items-center rounded-full bg-white/10 px-3 text-[13px] font-semibold">Ready in ~{vendor.defaultPrepMin} min</span>}
+        {vendor && open && <span className="flex h-[30px] items-center rounded-full bg-white/10 px-3 text-[13px] font-semibold">Ready in ~{vendor.defaultPrepMin} min</span>}
         <span className="flex h-[30px] items-center rounded-full bg-white/10 px-3 text-[13px] font-semibold">Pickup at counter</span>
       </div>
     </section>

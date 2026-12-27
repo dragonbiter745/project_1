@@ -162,7 +162,7 @@ export default function MenuScreen({ target }: MenuScreenProps) {
                   <i className={cx('h-2 w-2 rounded-full', open ? 'bg-white' : 'bg-white/60')} />
                   {open ? `Open till ${clock(vendor.hours.close)}` : vendor.acceptingOrders ? `Opens ${clock(vendor.hours.open)}` : 'Closed now'}
                 </span>
-                <span className="rounded-full bg-white/10 px-3 py-1.5">~{vendor.defaultPrepMin} min</span>
+                {open && <span className="rounded-full bg-white/10 px-3 py-1.5">~{vendor.defaultPrepMin} min</span>}
                 {allVeg && <span className="rounded-full bg-white/10 px-3 py-1.5">100% veg</span>}
                 {menu && <span className="rounded-full bg-white/10 px-3 py-1.5">{dishCount} dishes</span>}
               </div>

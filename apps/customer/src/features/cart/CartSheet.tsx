@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { notify } from '../../lib/toast';
 import { ArrowRight, ChevronRight, Gift, ShoppingBag, TicketPercent, Trash2, X } from 'lucide-react';
 import { LegalLink } from '../ui/LegalLinks';
-import { calculatePointsEarned, computeOrderTotals, formatPaise, thumbUrlOf, withDiscount, type CartItem, type MenuItem } from '@foodcourt/shared';
+import { calculatePointsEarned, computeOrderTotals, formatPaise, isOpenAt, thumbUrlOf, withDiscount, type CartItem, type MenuItem } from '@foodcourt/shared';
 import { couponLines, previewSaving, useCoupon } from '../coupons/couponStore';
 import { Button, QtyStepper, Sheet } from '@foodcourt/ui';
 import { cx } from '../../lib/format';
@@ -195,7 +195,7 @@ export function CartSheet({ session }: { session: TableSession | null }) {
               <section key={id} aria-label={vendor?.name ?? 'Shop not available'}>
                 <div className={cx('mb-3 rounded-[20px] px-4 py-3.5', vendor ? 'bg-[rgb(var(--plum))] text-[rgb(var(--plum-ink))]' : 'bg-danger-tint text-ink')}>
                   <h3 className="text-[17px] font-extrabold">{vendor ? `${vendor.name} · Pickup` : 'Shop not available'}</h3>
-                  <p className="text-[13px] opacity-80">{vendor ? `Ready in ~${vendor.defaultPrepMin} min · we'll call your token` : "These dishes are from a shop that isn't taking orders on Qrave. Remove them to continue."}</p>
+                  <p className="text-[13px] opacity-80">{vendor ? (vendor.acceptingOrders && isOpenAt(vendor.hours) ? `Ready in ~${vendor.defaultPrepMin} min · we'll call your token` : vendor.acceptingOrders ? `Closed now · opens at ${vendor.hours.open}` : 'Not taking orders right now') : "These dishes are from a shop that isn't taking orders on Qrave. Remove them to continue."}</p>
                 </div>
                 <ul className="divide-y divide-line overflow-hidden rounded-[20px] border border-line bg-surface px-3">
                   {vendorItems.map((item) => (

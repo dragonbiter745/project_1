@@ -1,7 +1,7 @@
 import { useDeferredValue, useEffect, useMemo, useRef, useState, type RefObject } from 'react';
 import { createPortal } from 'react-dom';
 import { ArrowLeft, Clock, Flame, Search, SearchX, X } from 'lucide-react';
-import { formatPaise, isOpenAt, thumbUrlOf, type MenuItem, type Vendor } from '@foodcourt/shared';
+import { formatPaise, isOpenAt, mealRank, thumbUrlOf, type MenuItem, type Vendor } from '@foodcourt/shared';
 import { lockScroll, unlockScroll, useBackDismiss } from '@foodcourt/ui';
 import { cleanLabel, cx, pluralize } from '../../lib/format';
 import { jsonEqual, useLocal } from '../../lib/store';
@@ -13,6 +13,7 @@ import { DishPhoto } from '../home/DishPhoto';
 import { openDish } from '../menu/dishStore';
 import { buzz, flyToCart } from '../menu/flyToCart';
 import { type Tone } from '../menu/tones';
+import { hasFilter, passesIntent, readIntent } from './searchIntent';
 import { didYouMean, searchMenus } from './searchMenu';
 
 interface SearchOverlayProps {
@@ -142,19 +143,38 @@ export function SearchOverlay({ open, onClose, inputRef, vegOnly, onVegToggle }:
     return () => clearTimeout(t);
   }, [open]);
 
+  // "under 50", "lunch", "no egg", "nut free": the words around the dish name.
+  const intent = useMemo(() => readIntent(deferredQuery), [deferredQuery]);
+
   const rows = useMemo(() => {
     const out: Array<{ item: MenuItem; vendor: Vendor; tone: Tone; section: string; score: number; weak: boolean }> = [];
     const sources = vendors
       .filter((v) => menus[v.id] && !(openNow && (!v.acceptingOrders || !isOpenAt(v.hours, new Date()))))
       .map((v) => ({ key: v, menu: menus[v.id]! }));
-    for (const { key: vendor, hit } of searchMenus(sources, deferredQuery, vegOnly)) {
-      out.push({ item: hit.item, vendor, score: hit.score, weak: hit.weak, ...toneOfItem(menus[vendor.id]!.categories, hit.item.id) });
+    const filtered = hasFilter(intent);
+    if (intent.text || !filtered) {
+      for (const { key: vendor, hit } of searchMenus(sources, filtered ? intent.text : deferredQuery, vegOnly)) {
+        if (passesIntent(intent, hit.item)) out.push({ item: hit.item, vendor, score: hit.score, weak: hit.weak, ...toneOfItem(menus[vendor.id]!.categories, hit.item.id) });
+      }
+    } else {
+      // Only a filter was typed: list every dish that passes it.
+      for (const { key: vendor, menu } of sources) {
+        const seen = new Set<string>();
+        for (const c of menu.categories) {
+          if (intent.meal && mealRank(intent.meal, c) < 0) continue;
+          for (const item of c.items) {
+            if (seen.has(item.id) || (vegOnly && !item.veg) || !passesIntent(intent, item)) continue;
+            seen.add(item.id);
+            out.push({ item, vendor, score: popularSales?.[vendor.id]?.[item.id] ? -popularSales[vendor.id]![item.id]! : 0, weak: false, ...toneOfItem(menu.categories, item.id) });
+          }
+        }
+      }
     }
-    if (sort === 'low') out.sort((a, b) => a.item.pricePaise - b.item.pricePaise);
+    if (sort === 'low' || (sort === 'popular' && intent.cheapFirst)) out.sort((a, b) => a.item.pricePaise - b.item.pricePaise);
     else if (sort === 'high') out.sort((a, b) => b.item.pricePaise - a.item.pricePaise);
     else out.sort((a, b) => a.score - b.score);
     return out;
-  }, [vendors, menus, deferredQuery, vegOnly, openNow, sort]);
+  }, [vendors, menus, deferredQuery, intent, vegOnly, openNow, sort, popularSales]);
 
   // What to show before anything is typed: best sellers, shops taking orders first (a paused shop's dishes still show,
   // with Add switched off, so the screen is never empty).
@@ -171,8 +191,8 @@ export function SearchOverlay({ open, onClose, inputRef, vegOnly, onVegToggle }:
 
   // What a misspelt query was most likely meant to be ("biriyni" -> "biriyani"), for the line above the results.
   const mean = useMemo(
-    () => (deferredQuery.trim().length >= 3 ? didYouMean(vendors.flatMap((v) => (menus[v.id] ? [menus[v.id]!] : [])), deferredQuery) : null),
-    [vendors, menus, deferredQuery]
+    () => (deferredQuery.trim().length >= 3 && !hasFilter(intent) ? didYouMean(vendors.flatMap((v) => (menus[v.id] ? [menus[v.id]!] : [])), deferredQuery) : null),
+    [vendors, menus, deferredQuery, intent]
   );
 
   // Every section of every shop as a tile: the way into the menu without typing.
@@ -376,7 +396,7 @@ export function SearchOverlay({ open, onClose, inputRef, vegOnly, onVegToggle }:
                 <SearchX className="h-5 w-5" strokeWidth={1.75} />
               </span>
               <p className="mt-4 text-base font-semibold text-ink">Nothing matches “{trimmed}”</p>
-              <p className="mt-1 text-sm text-ink-3">{vegOnly ? 'Veg only is on. Turn it off to see every dish.' : 'Check the spelling or try a shorter word.'}</p>
+              <p className="mt-1 text-sm text-ink-3">{intent.askCounter ? 'The menu does not list every ingredient. Please ask at the counter.' : vegOnly ? 'Veg only is on. Turn it off to see every dish.' : 'Check the spelling or try a shorter word.'}</p>
               {mean && (
                 <button type="button" onClick={() => setQuery(mean)} className="pressable mt-4 inline-flex h-11 items-center rounded-full bg-accent-tint px-5 text-[14.5px] font-extrabold text-accent-ink ring-1 ring-inset ring-accent-line">
                   Did you mean “{mean}”?
@@ -385,6 +405,12 @@ export function SearchOverlay({ open, onClose, inputRef, vegOnly, onVegToggle }:
             </div>
           ) : (
             <>
+              {(intent.askCounter || intent.without.length > 0) && (
+                <p role="note" className="mt-3 rounded-[14px] bg-prep-tint px-3.5 py-3 text-[14px] leading-snug text-ink">
+                  <b>Please ask at the counter before you order.</b> The menu does not list every ingredient, so Qrave cannot promise what a dish is free from.
+                  {intent.without.length > 0 ? ' We only hid dishes that name it.' : ''}
+                </p>
+              )}
               {(mean || best.weak) && (
                 <p className="sx-rise mt-3 flex flex-wrap items-center gap-x-1.5 text-[13.5px] leading-snug text-ink-2" aria-live="polite">
                   {best.weak ? <>No exact match for “{trimmed}”.{mean ? ' Closest matches for' : ' Showing the closest matches.'}</> : <>Showing results for</>}

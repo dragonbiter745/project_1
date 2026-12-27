@@ -29,7 +29,7 @@ export function ShopHero({ vendor, menu, top }: ShopHeroProps) {
           {vendor && (
             <>
               <h1 className="inline font-bold text-ink">{vendor.name}</h1> · {status}
-              {` · ~${vendor.defaultPrepMin} min`}
+              {open && ` · ~${vendor.defaultPrepMin} min`}
             </>
           )}
           {allVeg && ' · 100% veg'}

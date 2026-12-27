@@ -4,6 +4,7 @@ import { selectMember, useAuth } from '../../lib/authStore';
 import { ensureAnonymousUser } from '../../lib/firebase';
 import { jsonEqual, useLocal } from '../../lib/store';
 import { rememberDetails } from '../auth/account';
+import { useOrderHistory } from '../history/orderHistory';
 import { useCart } from '../cart/cartStore';
 import { useUi } from '../ui/uiStore';
 
@@ -80,9 +81,13 @@ export function useReturnFromPayment() {
     const params = new URLSearchParams(window.location.search);
     const orderId = params.get('order_id');
     if (!orderId || !/^o[0-9a-f]{24}$/.test(orderId)) return;
-    useCart.getState().clear();
-    useCart.getState().setActiveOrder(orderId);
-    useUi.getState().show('tracking');
+    // Anyone can send this link, and the real "food is ready" alert uses it too, so it never touches the cart.
+    // An order this phone did not place opens the diner's own order list instead.
+    const cart = useCart.getState();
+    if (cart.openOrderIds.includes(orderId) || useOrderHistory.getState().orderIds.includes(orderId)) {
+      cart.setActiveOrder(orderId);
+      useUi.getState().show('tracking');
+    } else useUi.getState().showHub();
     params.delete('order_id');
     const rest = params.toString();
     window.history.replaceState(null, '', `${window.location.pathname}${rest ? `?${rest}` : ''}`);

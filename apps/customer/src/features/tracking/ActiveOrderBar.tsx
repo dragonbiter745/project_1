@@ -1,4 +1,5 @@
 import { CheckCircle2, ChefHat } from 'lucide-react';
+import { useNavHidden } from '@foodcourt/ui';
 import { cx } from '../../lib/format';
 import { selectCartCount, useCart } from '../cart/cartStore';
 import { useUi } from '../ui/uiStore';
@@ -9,6 +10,7 @@ export function ActiveOrderBar() {
   const trackingOpen = useUi((s) => s.open.tracking);
   const show = useUi((s) => s.show);
   const cartHasItems = useCart(selectCartCount) > 0;
+  const navHidden = useNavHidden();
 
   const visible = Boolean(orderId) && !trackingOpen;
   const anyReady = subOrders.some((s) => s.status === 'READY');
@@ -17,13 +19,14 @@ export function ActiveOrderBar() {
   const summary = subOrders.map((s) => `${s.token} ${shortStatus(s.status)}`).join(' · ');
 
   return (
-    <div className="safe-bottom pointer-events-none fixed inset-x-0 bottom-0 z-float px-3">
+    // On a phone it sits above the main menu, never over it: the same spot the cart bar uses.
+    <div className={cx('pointer-events-none fixed inset-x-0 z-float px-3 transition-[bottom] duration-300 ease-[cubic-bezier(0.23,1,0.32,1)] md:bottom-4', navHidden ? 'bottom-[calc(74px+env(safe-area-inset-bottom))]' : 'bottom-[calc(88px+env(safe-area-inset-bottom))]')}>
       {/* Sits above the cart bar when both are showing. Only a showing bar is lifted: lifting a hidden one pulls it back on screen. */}
       <div
         className="transition-transform duration-300 ease-out"
-        style={{ transform: cartHasItems && visible ? 'translateY(-64px)' : undefined }}
+        style={{ transform: cartHasItems && visible ? 'translateY(-68px)' : undefined }}
       >
-        <div data-visible={visible} inert={!visible} className="float-bar pointer-events-auto mx-auto max-w-md">
+        <div data-visible={visible} inert={!visible} className="float-bar pointer-events-auto mx-auto max-w-md data-[visible=false]:opacity-0">
           <button
             type="button"
             onClick={() => show('tracking')}
