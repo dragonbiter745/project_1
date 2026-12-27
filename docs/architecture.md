@@ -400,3 +400,11 @@ Protection (E-Commerce) Rules 2020 apply. Decisions:
 - **The 3D court is prepared in 6 ms slices** (`scene/prepare.ts`) before the canvas mounts; textures upload one by one and shaders compile in the background before the first frame.
 - **Touch devices** stay on the low preset (stepping up rebuilt the effects mid-scroll), pause the court while the page scrolls, and use near-solid panels instead of live background blur.
 - **"How it works"**: scroll picks the step, CSS transitions play it. All steps stay mounted, so the layout never moves.
+
+## ADR 033: First fixes from the six-persona pain hunt (2026-12-27)
+- **One open payment per diner.** A new checkout first closes the diner's older unpaid online orders (`lib/openPayments.ts`): if the money already arrived the old order is settled and shown, otherwise it expires and a late payment is refunded by the existing path. No strike is counted and the coupon hold is freed.
+- **Till orders never time out.** Tickets with `source: 'counter'` skip the accept deadline; one left open overnight is flagged to the manager. A retry of the same sale reuses its checkout key.
+- **`vendors.managerHold`.** Set when the court manager closes a shop with no end time. The Firestore rules refuse a kitchen or shop login that tries to reopen it. A timed pause by the manager can still be ended early by the kitchen.
+- **Lost link on the kitchen screen.** `LiveStore.setLinkLost` follows the browser's offline event and Firestore's `fromCache`, because listeners raise no error when the network drops.
+- **Open orders.** The diner app keeps up to five `openOrderIds` and listens to each until it is over, so the ready alert works on any page and after a reload. Cost still follows orders, not tabs.
+- **Not done yet:** pickup code, partial refunds, complaints page, coupon budgets and phone alerts need decisions first.
