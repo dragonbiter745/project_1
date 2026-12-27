@@ -180,12 +180,18 @@ export function Board({ vendorId, acceptSlaSec, prepMin, pins, alarmOn, phone, o
     return true;
   };
 
+  /** Undone: the next tap on that button is a new decision, not a repeat. */
+  const forgetPress = (step: string, id: string) => pressed.current.delete(`${step} ${id}`);
+
+  // The Undo pills float over the bottom of the board: leave room to scroll the last ticket clear of them.
+  const undoRoom = undos.length ? { paddingBottom: undos.length * 64 + 16 } : undefined;
+
   const onAccept = useCallback((sub: SubOrder) => {
     if (!firstPress('accept', sub.id)) return;
     void run(acceptOrder(sub.id)).then((ok) => {
       if (!ok) return;
       buzz(10);
-      offerUndo({ id: sub.id, label: `${sub.token} accepted`, run: () => void run(undoAccept(sub.id)) }, UNDO_ACCEPT_MS - 5_000);
+      offerUndo({ id: sub.id, label: `${sub.token} accepted`, run: () => (forgetPress('accept', sub.id), void run(undoAccept(sub.id))) }, UNDO_ACCEPT_MS - 5_000);
     });
   }, [offerUndo]);
   const onReject = useCallback((sub: SubOrder) => {
@@ -197,7 +203,7 @@ export function Board({ vendorId, acceptSlaSec, prepMin, pins, alarmOn, phone, o
     void run(markReady(sub.id)).then((ok) => {
       if (!ok) return;
       buzz(10);
-      offerUndo({ id: sub.id, label: `${sub.token} marked ready`, run: () => void run(undoReady(sub.id)) }, READY_UNDO_MS);
+      offerUndo({ id: sub.id, label: `${sub.token} marked ready`, run: () => (forgetPress('ready', sub.id), void run(undoReady(sub.id))) }, READY_UNDO_MS);
     });
   }, [offerUndo]);
 
@@ -346,7 +352,7 @@ export function Board({ vendorId, acceptSlaSec, prepMin, pins, alarmOn, phone, o
                   </div>
                   <Count n={col.list.length} tone={col.tone} />
                 </header>
-                <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-3 pb-6">
+                <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-3 pb-6" style={undoRoom}>
                   {renderTickets(col.list, <Empty Icon={col.Icon} text={col.emptyText} hint="Swipe sideways to check the other columns." />)}
                 </div>
               </section>
@@ -415,7 +421,7 @@ export function Board({ vendorId, acceptSlaSec, prepMin, pins, alarmOn, phone, o
                     {col.list.length}
                   </span>
                 </header>
-                <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-3 pb-3">
+                <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-3 pb-3" style={undoRoom}>
                   {renderTickets(col.list, <Empty Icon={col.Icon} text={col.emptyText} hint="New tickets appear here instantly." />)}
                 </div>
               </section>

@@ -10,16 +10,16 @@
 
 ## 1. Vision & Scope
 
-A food court with several shops. Every table has its own QR. A customer scans it, sees **all shops' menus in one app**, builds one cart across shops, pays once via Razorpay, and each shop gets its own kitchen ticket. The customer sees live status per shop and is notified when food is ready.
+A food court with several shops. A customer opens the website, sees **all shops' menus in one app**, builds one cart across shops, pays once via Razorpay, and each shop gets its own kitchen ticket. The customer sees live status per shop and is notified when food is ready.
 
 **Launch shops:** Roll Me, Siddi Vinayaka Garden (menus in Appendix A). Architecture is multi‑vendor from day one — adding a shop = config + menu, no code change.
 
 **Three surfaces**
 | Surface | Users | Access |
 |---|---|---|
-| Customer app (PWA) | Diners | At a table: scan & order as a guest, optional login. On the website: order for pickup as a guest, optional login |
+| Customer app (PWA) | Diners | On the website: order for pickup as a guest, optional login |
 | Vendor dashboard (one per shop, same codebase, scoped by `vendorId`) | Shop owner / staff | Email/phone login, role `vendorAdmin` / `vendorStaff` |
-| Master admin | Founders | Role `master`; sees and controls everything |
+| Master admin | Founders | Role `master` with a level: owner (founder), manager, finance or viewer (ADR 037) |
 
 ### Scope reconciliation with the pitch deck (important)
 The pitch deck lists *loyalty wallet* and *POS replacement* as out of MVP and says the pilot may use "the vendor's existing payment process." This PRD **adds Razorpay payments and points earning**. Either update the deck/vision doc, or label these as Phase 2 externally. Internally: build per this PRD, behind feature flags (`payments.enabled`, `loyalty.enabled`) so the pilot can run in "order only / pay at counter" mode if REVA or the vendors don't approve online payments yet.
@@ -31,43 +31,46 @@ Delivery fleet, native apps, table reservations, inventory/stock management, ful
 
 ## 2. Users & Key Journeys
 
-**Diner (guest):** Scan → land on table‑bound menu → add items from either shop → checkout → pay (UPI/card) → see "Order #042 · Roll Me: Preparing / Siddi Vinayaka: Ready" → collect.
+**Diner (guest):** Open the site → shops and menus → add items from either shop → checkout → pay (UPI/card) → see "Order #042 · Roll Me: Preparing / Siddi Vinayaka: Ready" → collect.
 **Diner (logged in):** Same + points earned per order, history, reorder.
 **Vendor staff:** Hear alert → accept/reject → mark preparing → mark ready → mark collected. Toggle item out‑of‑stock; pause orders when slammed.
-**Founder:** Onboard shop, edit menu, generate table QRs, watch live orders across shops, handle refunds/issues, export reports.
+**Founder:** Onboard shop, edit menu, watch live orders across shops, handle refunds/issues, export reports.
 
 ---
 
 ## 3. Functional Requirements
 
 ### 3.1 Customer app (PWA, mobile‑first, 360px baseline)
-- **FR‑C1 Scan & session.** QR encodes `https://order.<domain>/t/{tableCode}`. First visit creates a **session** bound to table + device (Firebase Anonymous Auth). Re‑scan or refresh within the session TTL (3h idle) reuses it.
-- **FR‑C1b Website pickup (Oct 2026).** Opening the site without a table link shows the shops and menus. Ordering needs a signed-in account and online payment; the server opens a `pickup` session (no table) and the diner collects at the counter with their token. Table QR ordering is unchanged.
+- **FR‑C1 Session.** Table codes were removed in December 2026 (ADR 038). Opening the site shows the shops and menus; the first order opens a `pickup` session for that phone (Firebase Anonymous Auth).
+- **FR‑C1b Pickup.** Guests can order; online payment is required. The diner collects at the counter with a token and a four-digit pickup code.
 - **FR‑C2 Identity.** On session creation the server assigns `displayName` (random "Adjective + Food", e.g. "Zesty Mango") and `dailyNo` = the day's running customer number (resets at 00:00 IST). Shown in header as "Zesty Mango · #042". Names are never unique identifiers; `dailyNo` + date is.
 - **FR‑C3 Browse.** Shop tabs/chips (Roll Me, Siddi Vinayaka…), category sticky nav, search across all shops, veg/non‑veg filter, item cards (name, price, veg dot, optional photo, tags). Out‑of‑stock items greyed and non‑addable in real time. Shops that paused orders show a banner and block add‑to‑cart.
 - **FR‑C4 Cart.** One cart, grouped by shop. Quantity steppers, per‑item note (≤120 chars), persisted locally (survives refresh). Subtotals per shop, one grand total.
-- **FR‑C5 Checkout.** Shows table, per‑shop estimated prep time, tax breakdown, total. Optional "Log in to earn N points" nudge (non‑blocking). Pay button → Razorpay checkout (UPI, cards, netbanking, wallets).
+- **FR‑C5 Checkout.** Shows per‑shop estimated prep time, tax breakdown, total. Optional "Log in to earn N points" nudge (non‑blocking). Pay button → Razorpay checkout (UPI, cards, netbanking, wallets).
 - **FR‑C6 Order tracking.** Live screen per order with per‑shop sub‑order status timeline. Ready alert = vibration + sound + banner (+ web push if permitted). Keep‑awake while an order is active.
 - **FR‑C7 Failures.** Payment failed/expired → cart preserved, retry. Shop rejects/times out → auto refund + clear message + option to reorder elsewhere. Duplicate tap protection (idempotency key per checkout).
 - **FR‑C8 Login & points (phase 1b).** Phone OTP (primary) or Google. Linking upgrades the anonymous user (`linkWithCredential`) so current session and orders are retained, and **already‑paid orders in the current session earn points retroactively**. Points screen: balance, ledger, how it works.
 - **FR‑C9 History/reorder** (logged in only): past orders, one‑tap reorder if items still available.
 - **FR‑C10 Help.** "Report a problem" on any order → creates issue visible to the shop and master.
+- **FR‑C11 Languages and access (Dec 2026).** English, Kannada and Hindi. Works at 200% text size and with a screen reader; 44px touch targets.
+- **FR‑C12 Allergens.** A dish shows the allergens its shop entered; when none are entered the app says to ask at the counter.
+- **FR‑C13 Share a token.** A link gives a friend the shop, counter, token, pickup code and dishes so they can collect; it never carries the diner's name or phone, and the app warns that anyone with the link can collect.
 
 ### 3.2 Vendor dashboard
 - **FR‑V1 Live board (KDS).** Columns: New · Accepted/Preparing · Ready. Real‑time. Each ticket: token (e.g. `RM‑042`), table label, customer display name/no, items + notes, time since placed (colour escalates at 2/5/10 min). **Loud repeating sound for new orders until acknowledged**; works on a tablet left open all day (wake lock, auto‑reconnect, offline banner).
-- **FR‑V2 Actions.** Accept (with optional prep‑time override) · Reject (reason required) · Preparing · Ready · Collected. Reject/auto‑timeout triggers refund. Undo last status within 30s.
-- **FR‑V3 Controls.** Pause/resume orders (with optional auto‑resume time); per‑item availability toggle (one tap, optimistic UI); default prep time.
+- **FR‑V2 Actions.** Accept (with optional prep‑time override) · Reject (reason required) · Preparing · Ready · Collected. Reject/auto‑timeout triggers refund. Undo accept within a minute, ready within 30s; a rejection can be undone before it is sent. Also: add 5 minutes, and Not collected.
+- **FR‑V3 Controls.** Pause/resume online orders, with who and why (optional auto‑resume time; the shop's own till keeps working); weekly days off and holidays; per‑item availability toggle (one tap, optimistic UI); default prep time.
 - **FR‑V4 Menu management.** CRUD categories/items/prices/veg flag/photo; reorder; bulk CSV import/export. Price changes apply to new orders only. Config flag `menu.priceEditRequiresApproval` (default false).
 - **FR‑V5 History & reports.** Today / date range: orders, revenue, avg order‑to‑ready, rejection rate, top items, hourly heatmap. CSV export.
-- **FR‑V6 Staff.** Vendor admin can invite/remove staff (staff cannot edit prices or see revenue reports).
+- **FR‑V6 Staff.** Vendor admin can invite/remove staff (staff cannot edit prices or see revenue reports). Optional staff PINs name who cancelled or refunded; cash back needs a person the owner allows.
 - **FR‑V7 Settlements view.** Read‑only list of payouts/settled amounts per day (see §7.5).
 
 ### 3.3 Master admin
 - **FR‑M1 Vendors:** create/suspend shops, set fees, fulfilment mode, hours, Razorpay Route linked-account, staff roles.
 - **FR‑M2 Menus:** full edit across shops; menu import from CSV/JSON.
-- **FR‑M3 Tables & QR:** create tables/zones; generate per‑table QR (individual PNG/SVG + print‑ready A4 PDF sheet with table label); deactivate/rotate a QR (tableCode rotation invalidates old print).
-- **FR‑M4 Live ops:** all orders across shops, filter by shop/status/table; force status change, cancel, refund (full/partial) with reason; audit‑logged.
-- **FR‑M5 Analytics:** scans, sessions, conversion (scan→cart→paid), AOV, revenue by shop/hour/table, repeat‑customer rate, order‑to‑ready (the pitch's core metric), rejection/cancel/error rates, login conversion, points issued.
+- **FR‑M3 Team:** founders invite court logins and set each one's level. (Tables & QR was removed in December 2026.)
+- **FR‑M4 Live ops:** all orders across shops, filter by shop/status, search by token; force status change, cancel, refund (full/partial) with reason; audit‑logged.
+- **FR‑M5 Analytics:** scans, sessions, conversion (scan→cart→paid), AOV, revenue by shop/hour, repeat‑customer rate, order‑to‑ready (the pitch's core metric), rejection/cancel/error rates, login conversion, points issued.
 - **FR‑M6 Customers & loyalty:** search by phone, view ledger, manual adjust (reason required), configure `pointsPerRupee`, expiry, tiers (later).
 - **FR‑M7 Issues:** inbox of reported problems with status.
 - **FR‑M8 Config & flags:** global settings (tax %, service charge, session TTL, feature flags), maintenance mode banner, CSV exports.
@@ -87,7 +90,7 @@ Rules
 - Pending payment TTL: 20 min (our own `expiresAt` + scheduled cleanup; Razorpay orders do not expire on their own).
 - Token format: `{VENDOR_CODE}-{NNN}` resetting daily per shop (`RM-042`, `SV-017`).
 - All prices are integers in **paise**. Never compute totals on the client for payment; server recomputes from the menu.
-- Fulfilment mode per shop (config): `pickup` (default; customer collects on READY) or `table_service` (staff delivers to table label). Ticket always shows table.
+- Fulfilment mode per shop (config): `pickup` (default; customer collects on READY). `table_service` was removed with table codes.
 
 ---
 
@@ -103,7 +106,7 @@ Rules
 | **Security** | See §9. |
 | **Privacy** | Collect minimum data: guests store no PII. Phone only on login. Retention: sessions 90d, orders 2y, analytics aggregated. Privacy policy + consent at login. |
 | **Accessibility** | WCAG AA contrast, 44px touch targets, no hover‑only UI. |
-| **i18n** | English v1; strings externalised so Kannada/Hindi can be added. |
+| **i18n** | English, Kannada and Hindi in the customer app; CI checks that no line is missing. Staff apps are in English. |
 | **Observability** | Structured logs, Cloud Monitoring alerts (payment webhook failures, function error rate, DLQ depth), Crashlytics/Sentry on frontends. |
 | **Cost** | Blaze plan with budget alerts (₹ thresholds). At 1k scans/day expected Firebase spend is low; Razorpay gateway fees dominate (§12). |
 
@@ -162,7 +165,6 @@ All money in paise. All timestamps server timestamps. `dateKey` = `YYYY-MM-DD` i
 | `vendors/{vendorId}` | name, code(`RM`,`SV`), logoUrl, status(active/suspended), acceptingOrders, pausedUntil, defaultPrepMin, fulfilmentMode, acceptSlaSec, razorpayAccountId?, feePct/perOrderFeePaise, hours | |
 | `menus/{vendorId}` | version, categories[{id,name,sort,items[{id,name,pricePaise,veg,desc?,imageUrl?,tags[],prepMin?,sort}]}] | single doc, < 1 MB |
 | `availability/{vendorId}` | unavailable{itemId:true}, updatedAt | tiny, hot-ish |
-| `tables/{tableId}` | code(public, in QR), label("T‑14"), zone, active | |
 | `sessions/{sessionId}` | uid, tableId, tableLabel, dateKey, dailyNo, displayName, createdAt, lastActiveAt, expiresAt, linkedUserId? | one per guest per visit |
 | `orders/{orderId}` | sessionId, uid, tableId, dateKey, items[], totals{subtotal,tax,total}, payment{cfOrderId,cfPaymentId,method,status,paidAt}, status, checkoutKey, createdAt | parent / payment unit |
 | `subOrders/{subOrderId}` | orderId, vendorId, token, tableLabel, customerDisplay, items[{id,name,qty,pricePaise,note}], subtotalPaise, status, ts{placed,accepted,preparing,ready,collected}, rejectReason?, refund{status,amount,cfRefundId}? | **vendor queries run here** |
@@ -172,6 +174,8 @@ All money in paise. All timestamps server timestamps. `dateKey` = `YYYY-MM-DD` i
 | `issues/{id}` | orderId?, subOrderId?, vendorId?, text, status | |
 | `analyticsDaily/{dateKey_vendorId}` | counts, revenue, ready‑time p50/p90, hourly[] | written by rollup |
 | `config/global` | pointsPerRupee, pointsExpiryDays, gstPct, flags{payments,loyalty,...}, maintenance | |
+| `staffPins/{vendorId}`, `couponPeople/{id}`, `blockedDiners/{id}`, `teamAccess/{uid}` | hashed PINs, one-per-person offer records, blocks, court invites | functions only |
+| `shopPrivate/{vendorId}` | licence, GST, bank details | manager, finance and the shop's owner |
 | `auditLogs/{id}` | actorUid, role, action, target, before, after, at | append‑only |
 
 **Roles (custom claims):** `{role:'master'}`, `{role:'vendorAdmin', vendorId}`, `{role:'vendorStaff', vendorId}`. Guests are anonymous users with no claims.
@@ -179,7 +183,7 @@ All money in paise. All timestamps server timestamps. `dateKey` = `YYYY-MM-DD` i
 **Composite indexes (minimum):** `subOrders(vendorId, status, ts.placed desc)`, `subOrders(vendorId, dateKey, ts.placed desc)`, `orders(sessionId, createdAt desc)`, `orders(uid, createdAt desc)`, `pointsLedger(uid, createdAt desc)`.
 
 ### 7.1 Customer number & name
-`startSession(tableCode)` (callable): validate table active → reuse live session for this uid+table else transaction on `counters/{dateKey}` to get `dailyNo` → pick name from curated list (adjectives × foods, no offensive combos, ~2,500 combos) → create session. Returns `{sessionId, displayName, dailyNo, tableLabel}`.
+`startSession()` (callable): reuse this uid's live pickup session, else transaction on `counters/{dateKey}` to get `dailyNo` → pick name from curated list (adjectives × foods, no offensive combos, ~2,500 combos) → create session. Returns `{sessionId, displayName, dailyNo, tableLabel}`.
 
 ### 7.2 Pricing & tax
 Server computes: Σ(item price × qty) + tax. Menu prices are treated as **GST‑inclusive MRP by default** (open question §16); config flag `taxInclusive`. Optional `platformFee` line (off by default).
@@ -212,14 +216,13 @@ Server computes: Σ(item price × qty) + tax. Menu prices are treated as **GST�
 ## 8. Security
 
 - **Firestore/Storage rules (deny by default).**
-  - Guests: read own `sessions`, own `orders`/`subOrders` (by `uid`), `menus`, `availability`, `vendors` (public fields), `tables` (by code via function only). No client writes except `issues` create.
+  - Guests: read own `sessions`, own `orders`/`subOrders` (by `uid`), `menus`, `availability`, `vendors` (public fields). No client writes except `issues` create.
   - Vendors: read/write only where `request.auth.token.vendorId == resource.data.vendorId`; may update only allowed fields of `subOrders` (`status` transitions validated in function — rule just denies direct writes; vendor actions go through `vendorAction`).
   - Master: broad read; privileged writes via functions.
 - **Server‑side validation** of every state transition (allowed‑transition table) and of prices/availability.
 - **App Check enforced** on Firestore + Functions; **reCAPTCHA** on login OTP.
 - **Secrets** only in Secret Manager; Razorpay secrets never ship to clients (only the public key id and the order id).
 - **Webhook hardening:** signature + timestamp tolerance, replay protection via event dedupe, amount re‑verification.
-- **QR integrity:** QR carries a short public `tableCode`; rotating code invalidates stolen/old prints. Sessions are cheap and bound to uid+table; pay‑first prevents abuse value.
 - **PII:** phone numbers stored only for logged‑in users; admin views mask by default; audit log on views of full phone.
 - **Admin hardening:** master accounts require 2FA (Firebase multi‑factor); IP/time anomaly alerts optional.
 

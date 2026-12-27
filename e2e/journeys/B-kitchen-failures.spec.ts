@@ -72,7 +72,7 @@ test.describe('Journey B: Kitchen Actions & Failure Handling', () => {
     await startServiceBtn.waitFor({ state: 'hidden', timeout: 5000 });
 
     // Look for Reject button on the exact ticket
-    const ticketCard = kitchenPage.locator(`article[aria-label="Order ${expectedToken}"]`);
+    const ticketCard = kitchenPage.locator(`article[aria-label^="Order ${expectedToken},"]`);
     await ticketCard.waitFor({ state: 'visible', timeout: 10000 });
     const rejectBtn = ticketCard.getByRole('button', { name: 'Reject' });
     await expect(rejectBtn).toBeVisible();
@@ -81,7 +81,7 @@ test.describe('Journey B: Kitchen Actions & Failure Handling', () => {
     // Select a rejection reason and confirm in modal
     const reasonModal = kitchenPage.locator('[role="dialog"]:has-text("Reject")');
     await reasonModal.waitFor({ state: 'visible', timeout: 5000 });
-    await reasonModal.locator('label:has-text("Out of ingredients")').click();
+    await reasonModal.locator('label:has-text("Ran out of this dish")').click();
     await reasonModal.getByRole('button', { name: 'Reject and refund' }).click();
     await reasonModal.waitFor({ state: 'hidden', timeout: 5000 });
 

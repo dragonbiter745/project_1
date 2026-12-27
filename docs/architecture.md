@@ -422,3 +422,33 @@ Protection (E-Commerce) Rules 2020 apply. Decisions:
 - **Same money path as every refund:** the callable only writes the debt, `onTicketFailed` and the sweeper send it, one claim per ticket, never more than was captured.
 - **Books.** The claimed amount is stored as `subOrders.shopRefundPaise` and comes off that shop's payout. Commission and the coupon cost of the order stay, so what the court keeps does not change.
 - Every refund and reply is in `auditLogs` with the login that did it.
+
+## ADR 036: Kitchen controls that can be taken back (2026-12-27)
+- **Pausing stops diners only.** `acceptingOrders`, `pausedUntil` and maintenance mode never close the shop's own till. Only `managerHold` does. `pausedBy` and `pauseReason` are written with the pause, and the rules let a login sign only its own name.
+- **Undo.** Accept can be undone for a minute (`UNDO_ACCEPT`), Ready for 30 seconds. A rejection is held on the screen for a few seconds before it is sent, so Undo means no refund was ever started. The Undo pills reserve room at the bottom of the board, so they never cover a ticket's buttons.
+- **Waiting time counts from accept** (`readyBy`), plus the minutes the kitchen adds (`ADD_TIME`). The kitchen and the diner read the same function.
+- **Not collected.** `NOT_COLLECTED` closes a ready ticket with `notCollected: true`. It is a finished sale, not a refund.
+- **Stock and opening hours are checked twice:** when the order is made and again when an unpaid order is reopened. A refusal lists every sold-out dish (`details.unavailable`), so the cart marks them all at once.
+- **"Sold out today"** (`availability.today`) comes back by itself at the nightly close.
+
+## ADR 037: Staff PINs and court access levels (2026-12-27)
+- **PINs say who, they are not a sign-in.** `staffPins/{vendorId}` holds salted scrypt hashes that no client can read. Once a shop has PINs, cancelling an accepted order or refunding needs one, and cash can be given back only by a person marked `canApprove`. The name goes in `auditLogs`. Eight wrong PINs lock that shop's PINs for 15 minutes. A plain rejection of a new online order needs no PIN, so a rush is never slowed down.
+- **Court logins have a `level` claim:** owner (founder), manager, finance or viewer. The same list is in `lib/guard.ts` and the Firestore rules. A login made before levels existed has no claim and counts as a founder, so nobody is locked out by the release. An unknown level counts as viewer.
+- **`shopPrivate/{vendorId}`** holds licence, GST and bank details, outside the public shop document.
+- **Removing a shop hides it** and keeps its records; it can be restored.
+- **Settings are checked in the rules** (tax 0 to 28%, fee ₹0 to ₹20, order limit ₹100 to ₹50,000), and the activity log takes the name from the login.
+
+## ADR 038: Table codes removed (2026-12-27)
+- Every online order is a pickup order. `tables`, table sessions and QR printing are gone from the apps and functions. Old orders keep their table label (`placeName`). An old table link opens the normal shop list.
+
+## ADR 039: Offers, blocks and notices (2026-12-27)
+- **One-per-person offers** are recorded in `couponPeople` against a hash of the verified phone or email, so a new account does not reopen a used offer.
+- **Offers go only to people who said yes.** Urgent notices go to everybody, last six hours, and can be recalled.
+- **Blocking a diner** (`blockedDiners`) is a manager's decision about repeated false complaints or bank disputes. It stops new online orders only.
+- **App Check stays off** until a reCAPTCHA site key exists; until then scripted orders are slowed by the per-user and per-address limits.
+
+## ADR 040: Languages, large text and slow networks (2026-12-27)
+- **Kannada and Hindi are separate files** loaded only when picked. The English sentence is the key, and CI fails if a line is missing in either (`check-translations.mjs`). Dish names and messages from the server stay as written.
+- **Text is in rem** and follows the phone's size setting. At 19 px and above, `html[data-big]` turns on the `big:` variant, which stacks tight rows.
+- **The landing page's 3D view loads on a tap** for data-saver, 2G and 3G visitors. Its five steps are also plain ordered text for screen readers.
+- **Selectors must return a stable value.** `?? {}` inside a store selector returns a new object each time and makes React redraw until the page crashes; use a constant.

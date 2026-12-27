@@ -8,6 +8,9 @@ import { useLocal } from '../lib/store';
 import { ItemSheet, type ItemTarget } from './ItemSheet';
 import { SectionSheet, type SectionTarget } from './SectionSheet';
 
+/** One shared empty list: a new {} on every read would make the page redraw forever. */
+const NONE: Record<string, never> = {};
+
 /**
  * The shop's menu as a diner sees it: sections, then dishes with photo, name and price. Tap a dish
  * to change it; "Order" switches a section to reorder mode with up and down buttons.
@@ -15,8 +18,8 @@ import { SectionSheet, type SectionTarget } from './SectionSheet';
 export function Menu({ vendorId }: { vendorId: string }) {
   const menu = useLocal((s) => s.menus[vendorId] ?? null);
   const vendor = useLocal((s) => s.vendors.find((v) => v.id === vendorId) ?? null, (a, b) => a?.code === b?.code);
-  const soldOut = useLocal((s) => s.availability[vendorId]?.unavailable ?? {});
-  const backTomorrow = useLocal((s) => s.availability[vendorId]?.today ?? {});
+  const soldOut = useLocal((s) => s.availability[vendorId]?.unavailable ?? NONE);
+  const backTomorrow = useLocal((s) => s.availability[vendorId]?.today ?? NONE);
   const [item, setItem] = useState<{ open: boolean; target: ItemTarget }>({ open: false, target: { seq: 0, item: null, categoryId: '' } });
   const [section, setSection] = useState<{ open: boolean; target: SectionTarget }>({ open: false, target: { seq: 0, category: null } });
   // The section whose dishes are being put in order, or 'sections' for the sections themselves.
@@ -224,7 +227,7 @@ export function Menu({ vendorId }: { vendorId: string }) {
                         className="pressable flex shrink-0 flex-col items-center gap-1 md:w-[120px] md:flex-row md:gap-2.5"
                       >
                         <span className={cx('relative h-[30px] w-[50px] shrink-0 rounded-full transition-colors', out ? 'bg-line-strong' : 'bg-ready')}>
-                          <span className={cx('absolute top-[3px] h-6 w-6 rounded-full bg-white shadow transition-transform', out ? 'translate-x-[3px]' : 'translate-x-[23px]')} />
+                          <span className={cx('absolute left-0 top-[3px] h-6 w-6 rounded-full bg-white shadow transition-transform', out ? 'translate-x-[3px]' : 'translate-x-[23px]')} />
                         </span>
                         <span className={cx('text-[0.7812rem] font-bold', out ? 'text-danger' : 'text-ready')}>{out ? (backTomorrow[dish.id] ? 'Sold out today' : 'Sold out') : 'In stock'}</span>
                       </button>

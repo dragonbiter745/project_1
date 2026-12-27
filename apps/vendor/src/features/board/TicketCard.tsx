@@ -183,10 +183,10 @@ export const TicketCard = memo(function TicketCard({ sub, now, acceptSlaSec, pre
       <footer className="px-4 pb-4">
         {isNew && (
           <div className="grid grid-cols-[auto_1fr] gap-2">
-            <button type="button" onClick={() => onReject(sub)} className="pressable h-[52px] rounded-[14px] bg-[#FDE2E2] px-5 text-[1rem] font-extrabold text-[#8A1C16] ring-1 ring-inset ring-[#F4B6B2]">
+            <button type="button" onClick={() => onReject(sub)} className="pressable h-[52px] rounded-[14px] bg-[#FDE2E2] px-4 text-[0.9375rem] font-extrabold text-[#8A1C16] ring-1 ring-inset ring-[#F4B6B2]">
               Reject
             </button>
-            <button type="button" onClick={() => onAccept(sub)} className="pressable h-[52px] rounded-[14px] bg-accent text-[1rem] font-extrabold text-ink">
+            <button type="button" onClick={() => onAccept(sub)} className="pressable h-[52px] rounded-[14px] bg-accent px-2 text-[0.9375rem] font-extrabold leading-tight text-ink">
               Accept · start cooking
             </button>
           </div>
@@ -205,10 +205,10 @@ export const TicketCard = memo(function TicketCard({ sub, now, acceptSlaSec, pre
             )}
             {/* Ran out mid-rush: the kitchen can still give up on a ticket it accepted, and the diner is refunded. */}
             <div className="grid grid-cols-[auto_1fr] gap-2">
-              <button type="button" onClick={() => onReject(sub)} className="pressable h-[52px] rounded-[14px] bg-[#FDE2E2] px-4 text-[0.9375rem] font-extrabold text-[#8A1C16] ring-1 ring-inset ring-[#F4B6B2]">
+              <button type="button" onClick={() => onReject(sub)} className="pressable h-[52px] rounded-[14px] bg-[#FDE2E2] px-3 text-[0.9375rem] font-extrabold text-[#8A1C16] ring-1 ring-inset ring-[#F4B6B2]">
                 Can't make
               </button>
-              <button type="button" onClick={() => onReady(sub)} className="pressable h-[52px] rounded-[14px] bg-[#197F46] text-[1rem] font-extrabold text-white">
+              <button type="button" onClick={() => onReady(sub)} className="pressable h-[52px] rounded-[14px] bg-[#197F46] px-2 text-[0.9375rem] font-extrabold leading-tight text-white">
                 Ready · call {sub.token}
               </button>
             </div>

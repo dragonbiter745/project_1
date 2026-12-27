@@ -108,7 +108,7 @@ test.describe('Journey A: Diner First Order (End-to-End)', () => {
     // Wait for board to load and ticket to appear in New column
     await expect(kitchenPage.locator('body')).toContainText('RM-001');
     // Tickets name the diner, never a table.
-    await expect(kitchenPage.locator('article[aria-label="Order RM-001"]')).not.toContainText(/Table|T-14/);
+    await expect(kitchenPage.locator('article[aria-label^="Order RM-001,"]')).not.toContainText(/Table|T-14/);
     await expect(kitchenPage.locator('body')).toContainText('Chickpet Donne Biriyani');
 
     // Move status: Accept -> Preparing -> Ready -> Hand over (Collected)
@@ -117,17 +117,9 @@ test.describe('Journey A: Diner First Order (End-to-End)', () => {
     await acceptBtn.click();
     await kitchenPage.waitForTimeout(1000);
 
-    const readyBtn = kitchenPage.getByRole('button', { name: /Ready/i }).first();
-    if (await readyBtn.isVisible()) {
-      await readyBtn.click();
-      await kitchenPage.waitForTimeout(1000);
-    }
-
-    const handOverBtn = kitchenPage.getByRole('button', { name: /Hand over/i }).first();
-    if (await handOverBtn.isVisible()) {
-      await handOverBtn.click();
-      await kitchenPage.waitForTimeout(1000);
-    }
+    const ticket = kitchenPage.getByRole('article', { name: /^Order RM-001/ });
+    await ticket.getByRole('button', { name: /^Ready · call/ }).click();
+    await ticket.getByRole('button', { name: 'Collected', exact: true }).click();
 
     await kitchenContext.close();
   });

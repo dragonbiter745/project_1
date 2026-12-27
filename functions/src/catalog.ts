@@ -3,6 +3,7 @@ import { onDocumentWritten } from 'firebase-functions/v2/firestore';
 import { onRequest } from 'firebase-functions/v2/https';
 import { logger } from 'firebase-functions/v2';
 import { DATABASE, REGION } from './config';
+import { formatPaise } from '@foodcourt/shared';
 import { db } from './db';
 import {
   REMOVE,
@@ -110,12 +111,24 @@ async function auditPause(eventId: string, vendorId: string, before: Fields | nu
   await log(eventId, after.acceptingOrders ? { area: 'shops', action: 'RESUME', vendorId, by: 'Shop screens', summary: 'Taking orders again' } : { area: 'shops', action: 'PAUSE', vendorId, by: who, summary: `Paused by ${who}${after.pauseReason ? `: ${String(after.pauseReason)}` : ''}` });
 }
 
+/** Settings as the Settings page words them, so the activity log needs no code names. */
+const SETTING: Record<string, { name: string; money?: true }> = {
+  paymentsEnabled: { name: 'Online payments' }, maintenance: { name: 'Stop all orders' }, kitchenScreenRequired: { name: 'Require kitchen screen' }, loyaltyEnabled: { name: 'Loyalty points' },
+  gstPct: { name: 'GST %' }, taxInclusive: { name: 'Menu prices include GST' }, platformFeePaise: { name: 'Qrave fee', money: true }, maxOrderPaise: { name: 'Largest online order', money: true },
+  pointsPerRupee: { name: 'Points per rupee' }, pointsExpiryDays: { name: 'Days points last' },
+};
+function settingLine(key: string, before: unknown, after: unknown): string {
+  const s = SETTING[key] ?? { name: key.replace(/([A-Z])/g, ' $1').toLowerCase() };
+  const show = (v: unknown) => (v === undefined || v === null ? 'not set' : typeof v === 'boolean' ? (v ? 'on' : 'off') : s.money && typeof v === 'number' ? formatPaise(v, true) : typeof v === 'object' ? JSON.stringify(v) : String(v));
+  return `${s.name}: ${show(before)} → ${show(after)}`;
+}
+
 async function auditSettings(eventId: string, before: Fields = {}, after: Fields = {}): Promise<void> {
   const flat = (d: Fields): Fields => ({ ...d, ...((d.flags as Fields | undefined) ?? {}), flags: undefined, updatedBy: undefined, updatedAt: undefined });
   const [a, b] = [flat(before), flat(after)];
   const changed = [...new Set([...Object.keys(a), ...Object.keys(b)])].filter((k) => JSON.stringify(a[k]) !== JSON.stringify(b[k]));
   if (changed.length === 0) return;
-  await log(eventId, { area: 'settings', action: 'CHANGE', by: String(after.updatedBy ?? 'unknown'), summary: changed.map((k) => `${k}: ${String(a[k] ?? 'not set')} → ${String(b[k] ?? 'not set')}`).join(', ').slice(0, 500) });
+  await log(eventId, { area: 'settings', action: 'CHANGE', by: String(after.updatedBy ?? 'Qrave setup'), summary: changed.map((k) => settingLine(k, a[k], b[k])).join(', ').slice(0, 500) });
 }
 
 export const onMenuChanged = onDocumentWritten(watch('menus/{id}'), async () => {

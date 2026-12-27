@@ -66,7 +66,7 @@ export class ErrorBoundary extends Component<{ children: ReactNode }, BoundarySt
       <div role="alert" style={{ minHeight: '100dvh', display: 'grid', placeItems: 'center', padding: 24, fontFamily: 'system-ui, sans-serif', background: '#faf8f4', color: '#1a1a1a' }}>
         <div style={{ maxWidth: 360, textAlign: 'center' }}>
           <p style={{ fontSize: 20, fontWeight: 600, margin: '0 0 8px' }}>Something went wrong</p>
-          <p style={{ fontSize: 15, lineHeight: 1.5, margin: '0 0 20px', color: '#555' }}>Reload to carry on. Your cart and any order you placed are safe.</p>
+          <p style={{ fontSize: 15, lineHeight: 1.5, margin: '0 0 20px', color: '#555' }}>Reload to carry on. Nothing you saved or ordered is lost.</p>
           <button type="button" onClick={() => window.location.reload()} style={{ font: 'inherit', fontWeight: 600, padding: '12px 24px', borderRadius: 999, border: 0, background: '#1a1a1a', color: '#fff', cursor: 'pointer' }}>
             Reload
           </button>

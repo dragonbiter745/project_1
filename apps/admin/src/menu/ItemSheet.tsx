@@ -172,7 +172,7 @@ function ItemForm({ target, categories, vendorId, onDone }: { target: ItemTarget
           <span className="block text-sm text-ink-3">Shows in the Everyone's Fav tab at the top of the menu.</span>
         </span>
         <span className={cx('relative h-7 w-12 shrink-0 rounded-full transition-colors', favourite ? 'bg-accent' : 'bg-line-strong')}>
-          <span className={cx('absolute top-1 h-5 w-5 rounded-full bg-white shadow transition-transform', favourite ? 'translate-x-6' : 'translate-x-1')} />
+          <span className={cx('absolute left-0 top-1 h-5 w-5 rounded-full bg-white shadow transition-transform', favourite ? 'translate-x-6' : 'translate-x-1')} />
         </span>
       </button>
 

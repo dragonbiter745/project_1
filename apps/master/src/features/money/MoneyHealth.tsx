@@ -127,7 +127,7 @@ export function MoneyHealth() {
         <Section title="Payments sent back in full" note="Money that arrived after its order had closed, or for the wrong amount. Refunded automatically.">
           {data.lateRefunds.map((l) => (
             <Row key={l.orderId} danger={l.status === 'FAILED'}>
-              <p className="flex-1 text-sm text-ink">
+              <p className="min-w-[14rem] flex-1 text-sm text-ink">
                 {formatPaise(l.amountPaise)} · payment {l.paymentId} · {l.reason === 'late' ? 'arrived late' : 'wrong amount'}
               </p>
               <span className={cx('text-xs font-semibold', l.status === 'FAILED' ? 'text-danger' : 'text-ink-3')}>{l.status === 'FAILED' ? 'Refund failed: refund it from the Razorpay dashboard' : 'On its way'}</span>
@@ -144,7 +144,7 @@ export function MoneyHealth() {
         ) : (
           data.unpaid.map((o) => (
             <Row key={o.orderId}>
-              <p className="flex-1 text-sm text-ink">
+              <p className="min-w-[14rem] flex-1 text-sm text-ink">
                 {o.orderId.slice(0, 10)} · {formatPaise(o.totalPaise)} · since {time(o.createdAt)}
               </p>
               <Button variant="outline" size="sm" loading={busy === o.orderId} disabled={!canAct || !o.rzpOrderId} onClick={() => void act(o.orderId, () => checkPayment(o.orderId))}>
@@ -157,7 +157,7 @@ export function MoneyHealth() {
 
       <Section title="Checks against Razorpay">
         <Row danger={Boolean(data.reconciliation && !data.reconciliation.ok)}>
-          <div className="flex-1 text-sm text-ink">
+          <div className="min-w-[14rem] flex-1 text-sm text-ink">
             <p className="font-semibold">Payments vs our books</p>
             <p className="text-ink-3">
               {data.reconciliation
@@ -173,7 +173,7 @@ export function MoneyHealth() {
           </Button>
         </Row>
         <Row danger={Boolean(data.settlement && !data.settlement.ok)}>
-          <div className="flex-1 text-sm text-ink">
+          <div className="min-w-[14rem] flex-1 text-sm text-ink">
             <p className="font-semibold">What reached the bank</p>
             <p className="text-ink-3">
               {data.settlement

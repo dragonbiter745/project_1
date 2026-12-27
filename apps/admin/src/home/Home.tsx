@@ -59,7 +59,7 @@ export function Home({ vendorId, onOpenMoney, onOpenMenu, onOpenSpecial }: { ven
   const special = vendor?.special && isSpecialLive(vendor.special) ? vendor.special : null;
   const specialItem = special ? dishes.find((d) => d.id === special.itemId) : undefined;
   const pauseBtn = (
-    <button type="button" onClick={() => (open ? setPausing(true) : void resume())} disabled={!vendor || toggling || vendor.managerHold} className="pressable h-11 shrink-0 rounded-[12px] bg-surface px-5 text-[0.9062rem] font-bold text-ink ring-1 ring-inset ring-ink disabled:opacity-50">
+    <button type="button" onClick={() => (open ? setPausing(true) : void resume())} disabled={!vendor || toggling || vendor.managerHold} className="pressable min-h-11 shrink-0 whitespace-nowrap rounded-[12px] bg-surface px-4 text-[0.9062rem] font-bold text-ink ring-1 ring-inset ring-ink disabled:opacity-50">
       {open ? 'Pause online orders' : 'Resume online orders'}
     </button>
   );

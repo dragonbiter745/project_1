@@ -22,7 +22,7 @@ export const useAnnouncement = (): { text: string; n: number } =>
 let page = '';
 let news: string | null = null;
 const show = () => {
-  document.title = [news, page, 'Qrave'].filter(Boolean).join(' · ');
+  document.title = [news, page || 'Order', 'Qrave'].filter(Boolean).join(' · ');
 };
 /** The page's own name in the tab: "Taamara · Qrave". */
 export function titlePage(name: string): void {

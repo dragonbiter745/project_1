@@ -53,9 +53,10 @@ test.describe('Journey I: Diner Notifications & In-App Inbox', () => {
     expect(token).toBeTruthy();
 
     // Verify initial active order bar displays in-progress status
-    const activeOrderBar = page.locator('.float-bar').filter({ hasText: /Track|Order in progress|Confirming payment|Ready/i });
+    await page.getByRole('button', { name: 'Back to the menu' }).click();
+    const activeOrderBar = page.locator('.float-bar').filter({ hasText: 'Your order is on its way' });
     await expect(activeOrderBar).toBeVisible();
-    await expect(activeOrderBar).toContainText(/Order in progress|Confirming payment/i);
+    await expect(activeOrderBar).toContainText(token);
 
     // Kitchen moves ticket: NEW -> ACCEPTED -> READY
     const kitchenContext = await browser.newContext();

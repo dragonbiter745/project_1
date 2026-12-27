@@ -357,6 +357,6 @@ describe('activity log', () => {
     const logs = (await db.collection('auditLogs').get()).docs.map((d) => d.data());
     expect(logs).toHaveLength(2);
     expect(logs.find((l) => l.area === 'shops')).toMatchObject({ action: 'PAUSE', summary: 'Paused by the kitchen: Too busy' });
-    expect(logs.find((l) => l.area === 'settings')).toMatchObject({ by: 'boss@example.test', summary: 'gstPct: 5 → 12' });
+    expect(logs.find((l) => l.area === 'settings')).toMatchObject({ by: 'boss@example.test', summary: 'GST %: 5 → 12' });
   });
 });

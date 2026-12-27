@@ -93,9 +93,9 @@ test.describe('Journey E: Venue Admin Console (Master)', () => {
     });
     await dinerPage.waitForTimeout(2000);
 
-    // 2. Click "Sign in" inside the Tracking Sheet ("This order still counts")
-    const orderPrompt = dinerPage.locator('div, section, article').filter({ hasText: 'This order still counts' }).last();
-    await orderPrompt.getByRole('button', { name: 'Sign in' }).click();
+    // 2. The order is still cooking, so the tracker does not ask yet: close it and sign in from the top of the page.
+    await dinerPage.getByRole('button', { name: 'Back to the menu' }).click();
+    await dinerPage.getByRole('button', { name: 'Sign in', exact: true }).first().click();
 
     const chooseModal = dinerPage.getByRole('dialog', { name: /Welcome to Qrave/i });
     await chooseModal.waitFor({ state: 'visible', timeout: 8000 });

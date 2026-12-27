@@ -110,9 +110,9 @@ export function Overview() {
       <section aria-labelledby="shops-now">
         <div className="mb-3 flex items-baseline justify-between">
           <h2 id="shops-now" className="font-display text-[1.625rem] font-extrabold tracking-tight text-ink">Shops</h2>
-          <button type="button" onClick={() => go('shops')} className="text-[0.875rem] font-bold text-accent-ink">Manage shops →</button>
+          <button type="button" onClick={() => go('shops')} className="min-h-11 text-[0.875rem] font-bold text-accent-ink">Manage shops →</button>
         </div>
-        <ul className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+        <ul className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
           {vendors.map((v) => {
             const mine = tickets.filter((t) => t.vendorId === v.id);
             const active = mine.filter((t) => OPEN.has(t.status)).length;
