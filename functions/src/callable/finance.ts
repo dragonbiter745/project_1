@@ -26,6 +26,7 @@ import {
 import { RAZORPAY_SECRETS, REGION } from '../config';
 import { db } from '../db';
 import { limitLocal, limitShared, requireSecondFactor, requireUid, roleOf } from '../lib/guard';
+import { answerComplaint } from '../lib/complaints';
 import { retryRefund } from '../lib/refunds';
 import { getCapturedPayment } from '../lib/razorpay';
 import { settleCapture } from '../lib/payments';
@@ -438,6 +439,13 @@ export const financeAction = onCall({ region: REGION, secrets: RAZORPAY_SECRETS,
     if (!(await ref.get()).exists) throw new HttpsError('not-found', 'No such issue.');
     await ref.update({ status: 'resolved', resolvedAt: now, resolvedBy: by, resolution: input.note });
     await audit({ action: 'RESOLVE_ISSUE', issueId: input.issueId, note: input.note });
+    return { issueId: input.issueId };
+  }
+
+  if (input.action === 'ANSWER_COMPLAINT') {
+    const outcome = await answerComplaint(input.issueId, input.reply, by, now);
+    if (outcome === 'missing') throw new HttpsError('not-found', 'No such complaint.');
+    await audit({ action: 'ANSWER_COMPLAINT', issueId: input.issueId, reply: input.reply });
     return { issueId: input.issueId };
   }
 

@@ -171,6 +171,16 @@ export interface OrderCoupon {
   released?: boolean;
 }
 
+/** What a diner sees about a problem they reported. */
+export interface OrderComplaint {
+  /** Quoted to the diner and shown to the manager, like C-7K2MQP. */
+  number: string;
+  status: 'open' | 'answered';
+  reply?: string | null;
+  at: number;
+  repliedAt?: number | null;
+}
+
 export interface Order {
   id: string;
   sessionId: string;
@@ -214,6 +224,8 @@ export interface Order {
     updatedAt?: number;
   };
   coupon?: OrderCoupon;
+  /** Problems the diner reported, by ticket id (or 'order' for the whole order). Written by the server only. */
+  complaints?: Record<string, OrderComplaint>;
   source?: 'app' | 'counter';
   paymentMethod?: 'cash' | 'upi_direct';
   createdBy?: string;

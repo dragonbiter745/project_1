@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useState, type FormEvent, type ReactNode } from 'react';
 import { CalendarRange, Copy, IndianRupee, Pause, Pencil, Play, Plus, Store, TicketPercent, Users } from 'lucide-react';
-import { CouponInputSchema, couponHeadline, formatPaise, rupeesToPaise, type Coupon, type CouponInput, type CouponScope } from '@foodcourt/shared';
+import { CouponInputSchema, couponHeadline, couponWorstCasePaise, formatPaise, rupeesToPaise, type Coupon, type CouponInput, type CouponScope } from '@foodcourt/shared';
 import { Button, cx, showActionError } from '@foodcourt/ui';
 import { listCoupons, saveCoupon, setCouponActive } from '@foodcourt/firebase-client/coupons';
 import { Drawer } from '../../components/Drawer';
@@ -414,6 +414,7 @@ function CouponEditor({ editing, catalog, onClose, onSaved }: { editing: Coupon 
                 Code {preview.code} · {scopeText(preview.scope, catalog)}
                 {preview.minOrderPaise > 0 ? ` · on ${formatPaise(preview.minOrderPaise)}+` : ''}
               </p>
+              <p className="mt-0.5 text-xs font-semibold text-ink">Costs the court {formatPaise(couponWorstCasePaise({ ...preview, totalLimit: preview.totalLimit }) ?? 0)} at most</p>
             </div>
           </div>
         )}
@@ -443,7 +444,7 @@ function CouponEditor({ editing, catalog, onClose, onSaved }: { editing: Coupon 
                 <Field label="Percent off">
                   <input inputMode="decimal" value={form.percent} onChange={(e) => set('percent', e.target.value.replace(/[^\d.]/g, ''))} className={inputClass} />
                 </Field>
-                <Field label="Up to (₹)" hint="Leave empty for no cap.">
+                <Field label="Up to (₹)" hint="Most it takes off one order.">
                   <input inputMode="decimal" value={form.cap} onChange={(e) => set('cap', e.target.value.replace(/[^\d.]/g, ''))} className={inputClass} placeholder="50" />
                 </Field>
               </>
@@ -526,8 +527,8 @@ function CouponEditor({ editing, catalog, onClose, onSaved }: { editing: Coupon 
             <Field label="Uses per diner" hint={form.audience === 'MEMBERS' ? undefined : 'For guests this counts per browser; set Total uses to cap the cost.'}>
               <input inputMode="numeric" value={form.perCustomerLimit} onChange={(e) => set('perCustomerLimit', e.target.value.replace(/\D/g, ''))} className={inputClass} />
             </Field>
-            <Field label="Total uses" hint="Leave empty for no limit.">
-              <input inputMode="numeric" value={form.totalLimit} onChange={(e) => set('totalLimit', e.target.value.replace(/\D/g, ''))} className={inputClass} placeholder="No limit" />
+            <Field label="Total uses" hint="It stops working after this many.">
+              <input inputMode="numeric" value={form.totalLimit} onChange={(e) => set('totalLimit', e.target.value.replace(/\D/g, ''))} className={inputClass} placeholder="200" />
             </Field>
           </div>
         </section>

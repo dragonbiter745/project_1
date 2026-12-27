@@ -4,6 +4,7 @@ import { formatPaise, placeName, thumbUrlOf, type Order, type SubOrder, type Sub
 import { Button } from '@foodcourt/ui';
 import { useAuth } from '../../lib/authStore';
 import { cx } from '../../lib/format';
+import { ComplaintNote } from '../tracking/ComplaintNote';
 import { perDishFee } from '../../lib/dishFee';
 import { jsonEqual, useLocal } from '../../lib/store';
 import { notify } from '../../lib/toast';
@@ -297,6 +298,7 @@ export function OrderDetailScreen({ id }: { id: string }) {
                     </li>
                   ))}
                 </ul>
+                <ComplaintNote order={order} ticketId={t.id} />
                 {refund && <p className="mt-3 rounded-field bg-danger-tint px-3 py-2 text-sm font-medium text-danger">{refund}</p>}
                 <button
                   type="button"

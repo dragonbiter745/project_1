@@ -26,7 +26,7 @@ const base = {
   showInWallet: true,
   startsAt: 0,
   endsAt: null,
-  totalLimit: null,
+  totalLimit: 100,
   perCustomerLimit: 1,
 };
 
@@ -72,6 +72,14 @@ describe('couponAdmin', () => {
   beforeEach(async () => {
     await resetDb();
     await seed({ paymentsEnabled: true });
+  });
+
+  it('never saves a coupon without a spending limit, and never switches an old unlimited one back on', async () => {
+    await expect(createCoupon({ code: 'NOLIMIT', kind: 'FLAT', flatPaise: 1000, totalLimit: null })).rejects.toMatchObject({ code: 'invalid-argument' });
+    await expect(createCoupon({ code: 'NOCAP', kind: 'PERCENT', percentBps: 5000, maxDiscountPaise: null })).rejects.toMatchObject({ code: 'invalid-argument' });
+    await db.doc('coupons/OLDONE').set({ code: 'OLDONE', kind: 'PERCENT', percentBps: 5000, maxDiscountPaise: null, totalLimit: null, active: false, usedCount: 0 });
+    await expect(call(couponAdmin, { action: 'SET_ACTIVE', code: 'OLDONE', active: true }, 'boss', master)).rejects.toMatchObject({ code: 'failed-precondition' });
+    expect((await db.doc('coupons/OLDONE').get()).data()!.active).toBe(false);
   });
 
   it('is for the court manager only, and codes are unique', async () => {

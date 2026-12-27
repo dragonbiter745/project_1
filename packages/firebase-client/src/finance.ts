@@ -64,6 +64,7 @@ export const retryRefund = (subOrderId: string) => action<{ subOrderId: string; 
 export const checkPayment = (orderId: string) => action<{ orderId: string; outcome: string }>({ action: 'CHECK_PAYMENT', orderId });
 export const runReconcile = (dateKey: string) => action<{ dateKey: string; ok: boolean; discrepancies: number }>({ action: 'RUN_RECONCILE', dateKey });
 export const resolveIssue = (issueId: string, note: string) => action<{ issueId: string }>({ action: 'RESOLVE_ISSUE', issueId, note });
+export const answerComplaint = (issueId: string, reply: string) => action<{ issueId: string }>({ action: 'ANSWER_COMPLAINT', issueId, reply });
 export const getMoneyHealth = () => guarded(async () => (await httpsCallable<unknown, MoneyHealthView>(getFunctionsClient(), 'moneyHealth')({})).data);
 
 /** What the Money health page shows (mirrors functions/src/callable/moneyHealth.ts). */

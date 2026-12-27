@@ -29,15 +29,15 @@ export function ReportProblemSheet({ target, onClose }: { target: ReportTarget |
     if (!target || !reason) return;
     setSending(true);
     try {
-      await reportIssue({
+      const number = await reportIssue({
         orderId: target.orderId,
         subOrderId: target.subOrderId,
         vendorId: target.vendorId,
         reason,
         text,
       });
-      notify('Report sent', {
-        description: `${target.vendorName ?? 'The shop'} and the food court team have been told.`,
+      notify(number ? `Report sent: ${number}` : 'Report sent', {
+        description: 'The food court team will reply on this order.',
       });
       onClose();
     } catch (err: unknown) {

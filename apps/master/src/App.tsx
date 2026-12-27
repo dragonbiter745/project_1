@@ -1,5 +1,5 @@
 import { useEffect, useState, type ComponentType } from 'react';
-import { BarChart3, Boxes, HeartPulse, House, MapPin, LogOut, Megaphone, Radio, Settings2, ShieldAlert, Store, TicketPercent, UserPlus, Users, Wallet } from 'lucide-react';
+import { BarChart3, Boxes, HeartPulse, House, MapPin, LogOut, Megaphone, MessageSquareWarning, Radio, Settings2, ShieldAlert, Store, TicketPercent, UserPlus, Users, Wallet } from 'lucide-react';
 import { CourtFinance } from '@foodcourt/finance-ui';
 import { ActionToast, BrandMark, Button, cx, useNow } from '@foodcourt/ui';
 import MasterLogin from './login/MasterLogin';
@@ -7,6 +7,7 @@ import { Overview } from './features/overview/Overview';
 import { connectMaster, whenVisible } from '@foodcourt/firebase-client/live';
 import { staffSignOut, watchStaff, type StaffUser } from '@foodcourt/firebase-client/staff';
 import { Coupons } from './features/coupons/Coupons';
+import { Complaints, useComplaints } from './features/complaints/Complaints';
 import { Customers } from './features/customers/Customers';
 import { Insights } from './features/insights/Insights';
 import { Inventory } from './features/inventory/Inventory';
@@ -19,7 +20,7 @@ import { Shops } from './features/shops/Shops';
 import { Vendors } from './features/vendors/Vendors';
 import { jsonEqual, useLocal } from './lib/store';
 
-type Page = 'overview' | 'live' | 'money' | 'shops' | 'vendors' | 'insights' | 'customers' | 'coupons' | 'messages' | 'finance' | 'inventory' | 'locations' | 'settings';
+type Page = 'overview' | 'live' | 'complaints' | 'money' | 'shops' | 'vendors' | 'insights' | 'customers' | 'coupons' | 'messages' | 'finance' | 'inventory' | 'locations' | 'settings';
 type Group = 'Company' | 'Operations' | 'Growth';
 
 const PAGES: Array<{ key: Page; group: Group; label: string; title?: string; blurb: string; icon: typeof Radio; component: ComponentType }> = [
@@ -28,6 +29,7 @@ const PAGES: Array<{ key: Page; group: Group; label: string; title?: string; blu
   { key: 'inventory', group: 'Company', label: 'Inventory', blurb: 'Tablets, printers and supplies at every campus.', icon: Boxes, component: Inventory },
   { key: 'locations', group: 'Company', label: 'Locations', blurb: 'Every campus Qrave runs in, and opening new ones.', icon: MapPin, component: Locations },
   { key: 'live', group: 'Operations', label: 'Live orders', blurb: 'Every ticket in every kitchen, as it happens.', icon: Radio, component: LiveOrders },
+  { key: 'complaints', group: 'Operations', label: 'Complaints', blurb: 'What diners reported about their orders, and your replies.', icon: MessageSquareWarning, component: Complaints },
   { key: 'money', group: 'Operations', label: 'Money health', blurb: 'Stuck payments, refunds, chargebacks and the nightly checks against Razorpay.', icon: HeartPulse, component: MoneyHealth },
   { key: 'shops', group: 'Operations', label: 'Shops', blurb: 'How each kitchen is doing today.', icon: Store, component: Shops },
   { key: 'vendors', group: 'Operations', label: 'Shop setup', blurb: 'Add shops, email logins and reset passwords.', icon: UserPlus, component: Vendors },
@@ -87,6 +89,7 @@ function Console({ staff }: { staff: StaffUser }) {
     }),
     jsonEqual
   );
+  const openComplaints = useComplaints('open').rows?.length ?? 0;
   const now = useNow(30_000);
   const current = PAGES.find((p) => p.key === page)!;
   const Page = current.component;
@@ -141,6 +144,7 @@ function Console({ staff }: { staff: StaffUser }) {
                 />
                 <Icon className={cx('h-[18px] w-[18px] transition-colors', active ? 'text-accent-ink' : 'text-ink-3 group-hover:text-ink-2')} strokeWidth={2} />
                 {label}
+                {key === 'complaints' && openComplaints > 0 && <span className="ml-auto grid h-6 min-w-6 place-items-center rounded-full bg-danger-tint px-1.5 text-[12px] font-bold text-danger">{openComplaints}</span>}
                 {key === 'live' && live.active > 0 && <span className="ml-auto grid h-6 min-w-6 place-items-center rounded-full bg-ready-tint px-1.5 text-[12px] font-bold text-ready">{live.active}</span>}
               </button>
             );
@@ -212,8 +216,13 @@ function Console({ staff }: { staff: StaffUser }) {
                 )}
               >
                 {label}
+                {key === 'complaints' && openComplaints > 0 ? ` (${openComplaints})` : ''}
               </button>
             ))}
+            {/* The side panel with Sign out is hidden on a phone. */}
+            <button type="button" onClick={() => void staffSignOut()} className="h-9 shrink-0 rounded-full bg-surface px-3.5 text-sm font-medium text-danger ring-1 ring-inset ring-line">
+              Sign out
+            </button>
           </nav>
         </header>
 

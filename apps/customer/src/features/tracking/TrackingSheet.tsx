@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { Check } from 'lucide-react';
 import { formatPaise, type Order, type SubOrder } from '@foodcourt/shared';
 import { cx, prefersReducedMotion } from '../../lib/format';
+import { ComplaintNote } from './ComplaintNote';
 import { perDishFee } from '../../lib/dishFee';
 import { jsonEqual, useLocal } from '../../lib/store';
 import { SignInNudge } from '../auth/SignInNudge';
@@ -79,6 +80,7 @@ export function TrackingSheet({ session }: { session: TableSession | null }) {
                 key={sub.id}
                 sub={sub}
                 displayName={displayName}
+                order={order}
                 fee={perDishFee(order)}
                 prepMin={prepMinutes[sub.vendorId] ?? 10}
                 now={now}
@@ -175,6 +177,7 @@ function statusMessage(sub: SubOrder, displayName: string): string {
 interface SubOrderCardProps {
   sub: SubOrder;
   displayName: string;
+  order: Order | null | undefined;
   /** What each dish carried in Qrave's fee on this order. */
   fee: number;
   prepMin: number;
@@ -187,7 +190,7 @@ const NODES = ['Paid', 'Accepted', 'Cooking', 'Ready'] as const;
 const clockTime = new Intl.DateTimeFormat('en-IN', { hour: 'numeric', minute: '2-digit', hour12: true, timeZone: 'Asia/Kolkata' });
 
 /** One shop's part of the order, like the canvas (07): big token, where to show it, progress, and the items. */
-function SubOrderCard({ sub, displayName, fee, prepMin, now, onShowToken, onReport }: SubOrderCardProps) {
+function SubOrderCard({ sub, order, displayName, fee, prepMin, now, onShowToken, onReport }: SubOrderCardProps) {
   // Only promise an alert with the app closed when this phone has actually switched alerts on.
   const alertsOn = usePushState() === 'on';
   const ready = sub.status === 'READY';
@@ -295,6 +298,7 @@ function SubOrderCard({ sub, displayName, fee, prepMin, now, onShowToken, onRepo
             </li>
           )}
         </ul>
+        <ComplaintNote order={order} ticketId={sub.id} />
         <div className="mt-4 grid grid-cols-2 gap-2.5">
           <button type="button" onClick={() => {
               useUi.getState().hide('tracking');

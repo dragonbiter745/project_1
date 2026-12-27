@@ -1,6 +1,6 @@
 import { HttpsError, onCall } from 'firebase-functions/v2/https';
 import { z } from 'zod';
-import { CouponActionSchema, PreviewCouponSchema, couponBlocked, toPublicCoupon, type Coupon, type CouponPreview, type GlobalConfig, type PublicCoupon } from '@foodcourt/shared';
+import { CouponActionSchema, PreviewCouponSchema, couponBlocked, couponWorstCasePaise, toPublicCoupon, type Coupon, type CouponPreview, type GlobalConfig, type PublicCoupon } from '@foodcourt/shared';
 import { REGION, APP_CHECK_ENFORCE } from '../config';
 import { db } from '../db';
 import { couponRef, dinerContext, readCoupon } from '../lib/coupons';
@@ -20,7 +20,10 @@ export const couponAdmin = onCall({ region: REGION, maxInstances: 10, timeoutSec
 
   if (input.action === 'SET_ACTIVE') {
     const ref = couponRef(input.code);
-    if (!(await ref.get()).exists) throw new HttpsError('not-found', 'No such coupon.');
+    const found = (await ref.get()).data() as Coupon | undefined;
+    if (!found) throw new HttpsError('not-found', 'No such coupon.');
+    // Coupons made before limits were required cannot go live again until someone gives them a cap and a number of uses.
+    if (input.active && couponWorstCasePaise(found) === null) throw new HttpsError('failed-precondition', 'This coupon has no spending limit. Edit it first: add the most it can take off and the total uses.');
     await ref.update({ active: input.active, updatedAt: now });
     await db.collection('auditLogs').add({ at: now, by, area: 'coupons', action: input.active ? 'RESUME' : 'PAUSE', code: input.code });
     return { code: input.code, active: input.active };

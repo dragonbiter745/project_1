@@ -83,6 +83,12 @@ export interface CouponContext {
   totalBeforePaise: number;
 }
 
+/** The most this coupon can ever cost the court, or null when it has no limit (only possible on coupons made before limits were required). */
+export function couponWorstCasePaise(c: Pick<Coupon, 'kind' | 'flatPaise' | 'maxDiscountPaise' | 'totalLimit'>): number | null {
+  const each = c.kind === 'FLAT' ? c.flatPaise : c.maxDiscountPaise;
+  return each && c.totalLimit ? each * c.totalLimit : null;
+}
+
 export type CouponResult = { ok: true; discountPaise: number; eligiblePaise: number } | { ok: false; reason: string };
 
 type Evaluable = PublicCoupon & Partial<Pick<Coupon, 'active' | 'startsAt' | 'totalLimit' | 'usedCount' | 'perCustomerLimit'>>;

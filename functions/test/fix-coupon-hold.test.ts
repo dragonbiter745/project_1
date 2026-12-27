@@ -68,7 +68,7 @@ describe('coupon holds cover the whole payable life of an order', () => {
   });
 
   it('a coupon order paid after its hold ran out is refunded, and does not free the newer order\'s hold', async () => {
-    await call(couponAdmin, { action: 'SAVE', create: true, coupon: { ...couponBase, code: 'PV06ONCE', kind: 'FLAT', flatPaise: 1000, firstOrderOnly: false, perCustomerLimit: 2, totalLimit: null } }, 'boss', master);
+    await call(couponAdmin, { action: 'SAVE', create: true, coupon: { ...couponBase, code: 'PV06ONCE', kind: 'FLAT', flatPaise: 1000, firstOrderOnly: false, perCustomerLimit: 2, totalLimit: 100 } }, 'boss', master);
     const a = await checkout('fix-var-A', [cart[0]!]);
     const t0 = Date.now();
     vi.useFakeTimers({ toFake: ['Date'] });

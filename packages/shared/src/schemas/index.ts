@@ -79,6 +79,17 @@ export const ReportIssueSchema = z.object({
   text: z.string().trim().max(600).optional(),
 });
 
+export type IssueReason = (typeof ISSUE_REASONS)[number];
+/** What each reason is called on staff screens. */
+export const ISSUE_REASON_LABELS: Record<IssueReason, string> = {
+  missing_item: 'Something is missing',
+  wrong_item: 'Wrong item',
+  quality: 'Food quality',
+  wait: 'Taking too long',
+  payment: 'Payment problem',
+  other: 'Something else',
+};
+
 export type ReportIssueInput = z.infer<typeof ReportIssueSchema>;
 
 const ID = z.string().min(1).max(200);
@@ -165,6 +176,8 @@ export const FinanceActionSchema = z.discriminatedUnion('action', [
   z.object({ action: z.literal('RUN_RECONCILE'), dateKey: z.string().regex(/^\d{4}-\d{2}-\d{2}$/) }),
   // Marks a money issue handled, with what was done.
   z.object({ action: z.literal('RESOLVE_ISSUE'), issueId: z.string().min(1).max(200), note: z.string().trim().min(3, 'Say what was done').max(300) }),
+  // Answers a diner's complaint: the reply shows on their order, and the complaint is closed.
+  z.object({ action: z.literal('ANSWER_COMPLAINT'), issueId: z.string().min(1).max(200), reply: z.string().trim().min(3, 'Write a reply for the diner').max(300) }),
   // Applies to tickets created from now on.
   z.object({
     action: z.literal('SET_COMMISSION'),
@@ -205,10 +218,12 @@ export const CouponInputSchema = z
     showInWallet: z.boolean(),
     startsAt: z.number().int().min(0),
     endsAt: z.number().int().nullable(),
-    totalLimit: z.number().int().min(1).max(1_000_000).nullable(),
+    // The court pays every discount, so a coupon always has a number of uses: with the cap, that is its budget.
+    totalLimit: z.number({ invalid_type_error: 'Enter how many times it can be used in total', required_error: 'Enter how many times it can be used in total' }).int().min(1, 'Enter how many times it can be used in total').max(100_000),
     perCustomerLimit: z.number().int().min(1).max(100),
   })
   .refine((c) => (c.kind === 'PERCENT' ? c.percentBps !== undefined : c.flatPaise !== undefined), 'Enter how much the coupon takes off')
+  .refine((c) => c.kind !== 'PERCENT' || Boolean(c.maxDiscountPaise), 'Enter the most it can take off one order (Up to ₹)')
   .refine((c) => c.endsAt === null || c.endsAt > c.startsAt, 'The end must be after the start');
 
 export type CouponInput = z.infer<typeof CouponInputSchema>;

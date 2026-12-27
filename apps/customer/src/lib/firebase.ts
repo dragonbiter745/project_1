@@ -60,16 +60,16 @@ const ISSUE_CODES: Record<string, string> = {
   'Something else': 'other',
 };
 
-// Reports go through a validated, rate-limited function; clients cannot write issues directly.
+// Reports go through a validated, rate-limited function; clients cannot write issues directly. Returns the complaint number.
 export async function reportIssue(input: IssueInput): Promise<string> {
-  const fn = await getCallable<{ orderId: string; subOrderId?: string; reason: string; text?: string }, { issueId: string }>('reportIssue');
+  const fn = await getCallable<{ orderId: string; subOrderId?: string; reason: string; text?: string }, { issueId: string; number?: string }>('reportIssue');
   const { data } = await fn({
     orderId: input.orderId,
     ...(input.subOrderId ? { subOrderId: input.subOrderId } : {}),
     reason: ISSUE_CODES[input.reason] ?? 'other',
     ...(input.text?.trim() ? { text: input.text.trim().slice(0, 600) } : {}),
   });
-  return data.issueId;
+  return data.number ?? '';
 }
 
 export async function getCallable<Req, Res>(name: string): Promise<HttpsCallable<Req, Res>> {
