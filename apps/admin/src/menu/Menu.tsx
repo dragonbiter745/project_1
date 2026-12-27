@@ -16,7 +16,6 @@ export function Menu({ vendorId }: { vendorId: string }) {
   const menu = useLocal((s) => s.menus[vendorId] ?? null);
   const vendor = useLocal((s) => s.vendors.find((v) => v.id === vendorId) ?? null, (a, b) => a?.code === b?.code);
   const soldOut = useLocal((s) => s.availability[vendorId]?.unavailable ?? {});
-  const fee = useLocal((s) => s.config.platformFeePaise || 0);
   const [item, setItem] = useState<{ open: boolean; target: ItemTarget }>({ open: false, target: { seq: 0, item: null, categoryId: '' } });
   const [section, setSection] = useState<{ open: boolean; target: SectionTarget }>({ open: false, target: { seq: 0, category: null } });
   // The section whose dishes are being put in order, or 'sections' for the sections themselves.
@@ -205,14 +204,13 @@ export function Menu({ vendorId }: { vendorId: string }) {
                             {isFavourite(dish) && <span className="rounded-md bg-accent-tint px-2 py-0.5 text-[11px] font-bold text-accent-ink">Fav</span>}
                           </span>
                           <span className="mt-0.5 block text-[13px] tabular-nums text-ink-3">
-                            <span className="md:hidden">{formatPaise(dish.pricePaise)}{fee > 0 && ` · app ${formatPaise(dish.pricePaise + fee)}`}</span>
+                            <span className="md:hidden">{formatPaise(dish.pricePaise)}</span>
                             {needle && <span className="md:ml-0 ml-2">{sectionName}</span>}
                           </span>
                         </span>
                       </span>
                       <span className="hidden md:block">
                         <span className="block text-[17px] font-bold tabular-nums text-ink">{formatPaise(dish.pricePaise)}</span>
-                        {fee > 0 && <span className="block text-[12px] tabular-nums text-ink-3">app {formatPaise(dish.pricePaise + fee)}</span>}
                       </span>
                     </button>
                     {!itemOrdering && (

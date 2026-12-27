@@ -4,7 +4,7 @@ import { formatPaise, placeName, thumbUrlOf, type Order, type SubOrder, type Sub
 import { Button } from '@foodcourt/ui';
 import { useAuth } from '../../lib/authStore';
 import { cx } from '../../lib/format';
-import { perDishFee } from '../../lib/appPrice';
+import { perDishFee } from '../../lib/dishFee';
 import { jsonEqual, useLocal } from '../../lib/store';
 import { notify } from '../../lib/toast';
 import { ReportProblemSheet, type ReportTarget } from '../tracking/ReportProblemSheet';
@@ -293,7 +293,7 @@ export function OrderDetailScreen({ id }: { id: string }) {
                         {item.qty} × {item.name}
                         {item.note && <span className="block text-xs text-ink-3">Note: {item.note}</span>}
                       </span>
-                      <span className="shrink-0 tabular-nums">{formatPaise((item.pricePaise + perDishFee(order)) * item.qty)}</span>
+                      <span className="shrink-0 tabular-nums">{formatPaise(item.pricePaise * item.qty)}</span>
                     </li>
                   ))}
                 </ul>
@@ -375,7 +375,9 @@ export function ReceiptScreen({ id }: { id: string }) {
     const lines = [
       `Qrave · Receipt ${shortOrderNo(order.id)}`,
       `${dayFormat.format(order.createdAt)}, ${timeFormat.format(order.createdAt)} · ${placeName(order)}`,
-      ...order.items.map((i) => `${i.qty} × ${i.name}  ${formatPaise((i.pricePaise + perDishFee(order)) * i.qty)}`),
+      ...order.items.map((i) => `${i.qty} × ${i.name}  ${formatPaise(i.pricePaise * i.qty)}`),
+      ...(order.totals.platformFeePaise > 0 ? [`Qrave fee  ${formatPaise(order.totals.platformFeePaise)}`] : []),
+      ...(order.coupon ? [`Coupon ${order.coupon.code}  − ${formatPaise(order.coupon.discountPaise)}`] : []),
       `Total ${formatPaise(order.totals.totalPaise)} (GST included)`,
     ];
     try {
@@ -392,7 +394,7 @@ export function ReceiptScreen({ id }: { id: string }) {
           <span>
             {item.qty} × {item.name}
           </span>
-          <span className="tabular-nums">{formatPaise((item.pricePaise + perDishFee(order)) * item.qty)}</span>
+          <span className="tabular-nums">{formatPaise(item.pricePaise * item.qty)}</span>
         </li>
       ))}
     </ul>

@@ -6,7 +6,6 @@ import { calculatePointsEarned, computeOrderTotals, formatPaise, thumbUrlOf, wit
 import { couponLines, previewSaving, useCoupon } from '../coupons/couponStore';
 import { Button, QtyStepper, Sheet } from '@foodcourt/ui';
 import { cx } from '../../lib/format';
-import { useAppPrice } from '../../lib/appPrice';
 import { jsonEqual, useLocal } from '../../lib/store';
 import { useOnline } from '../../lib/useOnline';
 import { selectMember, useAuth } from '../../lib/authStore';
@@ -54,7 +53,6 @@ export function CartSheet({ session }: { session: TableSession | null }) {
   const payable = withDiscount(totals, discountPaise);
   const points = calculatePointsEarned(totals.subtotalPaise, config.pointsPerRupee);
   const popular = useLocal((s) => s.popular, jsonEqual);
-  const price = useAppPrice();
   const go = useNav((s) => s.go);
   const photoOf = (vendorId: string, itemId: string) => {
     const url = menus[vendorId]?.categories.flatMap((c) => c.items).find((i) => i.id === itemId)?.imageUrl;
@@ -248,7 +246,7 @@ export function CartSheet({ session }: { session: TableSession | null }) {
                       <p className="line-clamp-2 min-h-[2.6em] px-3 pt-2.5 text-[14px] font-bold leading-tight text-ink">{item.name}</p>
                     </button>
                     <div className="flex items-center justify-between px-3 pb-3 pt-2">
-                      <b className="font-display text-[17px] tabular-nums text-ink">{formatPaise(price(item.pricePaise))}</b>
+                      <b className="font-display text-[17px] tabular-nums text-ink">{formatPaise(item.pricePaise)}</b>
                       <button
                         type="button"
                         aria-label={`Add ${item.name}`}
@@ -356,7 +354,6 @@ interface CartLineProps {
 }
 
 function CartLine({ item, photo, blocked, onAdd, onRemove, onNote }: CartLineProps) {
-  const price = useAppPrice();
   const [editingNote, setEditingNote] = useState(Boolean(item.note));
   return (
     <li className="py-3.5">
@@ -367,7 +364,7 @@ function CartLine({ item, photo, blocked, onAdd, onRemove, onNote }: CartLinePro
           {blocked ? (
             <p className="mt-0.5 text-sm font-medium text-danger">{blocked === 'paused' ? 'Shop paused. Remove to continue.' : blocked === 'gone' ? "This shop isn't taking orders on Qrave. Remove to continue." : 'Sold out. Remove to continue.'}</p>
           ) : (
-            <p className="mt-0.5 text-[13px] tabular-nums text-ink-3">{formatPaise(price(item.pricePaise))} each</p>
+            <p className="mt-0.5 text-[13px] tabular-nums text-ink-3">{formatPaise(item.pricePaise)} each</p>
           )}
           {!blocked &&
             (editingNote ? (
@@ -388,7 +385,7 @@ function CartLine({ item, photo, blocked, onAdd, onRemove, onNote }: CartLinePro
         ) : (
           <div className="flex shrink-0 flex-col items-end gap-1.5">
             <QtyStepper tone="outline" trashAtOne className="w-[112px]" qty={item.qty} itemName={item.name} onIncrement={onAdd} onDecrement={onRemove} />
-            <b className="font-display text-[17px] tabular-nums text-ink">{formatPaise(price(item.pricePaise) * item.qty)}</b>
+            <b className="font-display text-[17px] tabular-nums text-ink">{formatPaise(item.pricePaise * item.qty)}</b>
           </div>
         )}
       </div>

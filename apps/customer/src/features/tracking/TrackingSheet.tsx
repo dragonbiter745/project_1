@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { Check } from 'lucide-react';
 import { formatPaise, type Order, type SubOrder } from '@foodcourt/shared';
 import { cx, prefersReducedMotion } from '../../lib/format';
-import { perDishFee } from '../../lib/appPrice';
+import { perDishFee } from '../../lib/dishFee';
 import { jsonEqual, useLocal } from '../../lib/store';
 import { SignInNudge } from '../auth/SignInNudge';
 import { PushPrompt } from '../notifications/PushPrompt';
@@ -276,7 +276,7 @@ function SubOrderCard({ sub, displayName, fee, prepMin, now, onShowToken, onRepo
 
       <div className="rounded-[22px] bg-surface p-5 text-left">
         <h3 className="text-[17px] font-extrabold text-ink">
-          {count} {count === 1 ? 'item' : 'items'} · {formatPaise(paid)}
+          {count} {count === 1 ? 'item' : 'items'} · {formatPaise(sub.subtotalPaise)}
         </h3>
         <ul className="mt-2.5 space-y-1.5 text-[15px] text-ink">
           {sub.items.map((item, i) => (
@@ -285,9 +285,15 @@ function SubOrderCard({ sub, displayName, fee, prepMin, now, onShowToken, onRepo
                 {item.qty} × {item.name}
                 {item.note && <span className="text-ink-3"> · {item.note}</span>}
               </span>
-              <span className="shrink-0 tabular-nums">{formatPaise((item.pricePaise + fee) * item.qty)}</span>
+              <span className="shrink-0 tabular-nums">{formatPaise(item.pricePaise * item.qty)}</span>
             </li>
           ))}
+          {fee > 0 && (
+            <li className="flex justify-between gap-3 text-ink-3">
+              <span>Qrave fee · {formatPaise(fee)} × {count}</span>
+              <span className="shrink-0 tabular-nums">{formatPaise(fee * count)}</span>
+            </li>
+          )}
         </ul>
         <div className="mt-4 grid grid-cols-2 gap-2.5">
           <button type="button" onClick={() => {

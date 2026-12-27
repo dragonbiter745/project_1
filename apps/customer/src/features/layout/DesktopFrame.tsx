@@ -148,7 +148,7 @@ function Order() {
                   {photo(i.vendorId, i.itemId) ? <img src={photo(i.vendorId, i.itemId)!} alt="" className="h-12 w-12 shrink-0 rounded-[10px] object-cover" /> : <span aria-hidden className="h-12 w-12 shrink-0 rounded-[10px] bg-surface-2" />}
                   <div className="min-w-0 flex-1">
                     <p className="truncate text-[14.5px] font-extrabold text-ink">{i.name}</p>
-                    <p className="truncate text-[12px] text-ink-3">{i.note ?? formatPaise(i.pricePaise + (config.platformFeePaise || 0))}</p>
+                    <p className="truncate text-[12px] text-ink-3">{i.note ?? formatPaise(i.pricePaise)}</p>
                   </div>
                   <div className="flex h-10 items-center rounded-[10px] border-[1.5px] border-ink">
                     <button type="button" aria-label={`One less ${i.name}`} onClick={() => decrement(i.itemId)} className="pressable grid h-10 w-8 place-items-center">

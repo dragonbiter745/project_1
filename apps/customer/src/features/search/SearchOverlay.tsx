@@ -1,5 +1,4 @@
 import { useDeferredValue, useEffect, useMemo, useRef, useState, type RefObject } from 'react';
-import { useAppPrice } from '../../lib/appPrice';
 import { createPortal } from 'react-dom';
 import { ArrowLeft, Clock, Flame, Search, SearchX, X } from 'lucide-react';
 import { formatPaise, isOpenAt, thumbUrlOf, type MenuItem, type Vendor } from '@foodcourt/shared';
@@ -57,7 +56,6 @@ export function SearchOverlay({ open, onClose, inputRef, vegOnly, onVegToggle }:
   const [query, setQuery] = useState('');
   const [visible, setVisible] = useState(false);
   const [exiting, setExiting] = useState(false);
-  const price = useAppPrice();
   const [sort, setSort] = useState<'popular' | 'low' | 'high'>('popular');
   const [openNow, setOpenNow] = useState(false);
   const [section, setSection] = useState<string | null>(null);
@@ -363,7 +361,7 @@ export function SearchOverlay({ open, onClose, inputRef, vegOnly, onVegToggle }:
                         <div className="min-w-0 flex-1">
                           <p className="truncate text-[11.5px] font-bold text-accent-ink">{r.section}</p>
                           <p className="truncate text-[14.5px] font-extrabold leading-snug text-ink">{r.item.name}</p>
-                          <p className="font-display text-[14px] font-extrabold tabular-nums text-ink">{formatPaise(price(r.item.pricePaise))}</p>
+                          <p className="font-display text-[14px] font-extrabold tabular-nums text-ink">{formatPaise(r.item.pricePaise)}</p>
                         </div>
                         {addButton(r)}
                       </li>
@@ -411,7 +409,7 @@ export function SearchOverlay({ open, onClose, inputRef, vegOnly, onVegToggle }:
                 <div className="flex items-center justify-between gap-3 border-t border-line px-4 py-3">
                   <span className="text-[13px] text-ink-3">{best.section} · ready in ~{best.item.prepMin ?? best.vendor.defaultPrepMin ?? 10} min</span>
                   <span className="flex items-center gap-3">
-                    <b className="font-display text-[19px] tabular-nums text-ink">{formatPaise(price(best.item.pricePaise))}</b>
+                    <b className="font-display text-[19px] tabular-nums text-ink">{formatPaise(best.item.pricePaise)}</b>
                     {addButton(best)}
                   </span>
                 </div>
@@ -431,7 +429,7 @@ export function SearchOverlay({ open, onClose, inputRef, vegOnly, onVegToggle }:
                         <div className="min-w-0 flex-1">
                           <p className="truncate text-[12px] font-bold text-accent-ink">{r.section}</p>
                           <p className="text-[15px] font-extrabold leading-snug text-ink">{r.item.name}</p>
-                          <p className="font-display text-[15px] font-extrabold tabular-nums text-ink">{formatPaise(price(r.item.pricePaise))}</p>
+                          <p className="font-display text-[15px] font-extrabold tabular-nums text-ink">{formatPaise(r.item.pricePaise)}</p>
                         </div>
                         {addButton(r)}
                       </li>

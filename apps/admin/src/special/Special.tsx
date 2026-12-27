@@ -11,7 +11,6 @@ const UNTIL: Array<[Until, string]> = [['noon', '12 noon'], ['three', '3:00 PM']
 export function Special({ vendorId }: { vendorId: string }) {
   const vendor = useLocal((s) => s.vendors.find((v) => v.id === vendorId) ?? null);
   const menu = useLocal((s) => s.menus[vendorId] ?? null);
-  const fee = useLocal((s) => s.config.platformFeePaise || 0);
   const [query, setQuery] = useState('');
   const [picked, setPicked] = useState<string | null>(null);
   const [note, setNote] = useState('');
@@ -38,7 +37,7 @@ export function Special({ vendorId }: { vendorId: string }) {
   const q = query.trim().toLowerCase();
   const shown = dishes.filter((d) => !q || d.item.name.toLowerCase().includes(q));
   const choice: MenuItem | undefined = dishes.find((d) => d.item.id === picked)?.item;
-  const price = (p: number) => formatPaise(p + fee);
+  const price = (p: number) => formatPaise(p);
 
   const save = async () => {
     if (!picked) return;

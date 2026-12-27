@@ -25,11 +25,11 @@ export function ItemSheet({ open, onClose, target, categories, vendorId }: { ope
 
 const rupeeText = (paise: number) => String(paise / 100);
 
-/** What diners will see: the counter price plus Qrave's fee for one dish. */
+/** Diners see this exact price on the menu; Qrave's fee is a separate line in the cart. */
 function appHint(price: string, fee: number): string {
   const paise = parseRupees(price);
   const base = '₹1 to ₹5,000. New orders only.';
-  return paise === null || fee === 0 ? base : `Diners see ${formatPaise(paise + fee)} with the Qrave fee. ${base}`;
+  return paise === null || fee === 0 ? base : `Diners see ${formatPaise(paise)} on the menu. The Qrave fee is added in the cart. ${base}`;
 }
 
 function ItemForm({ target, categories, vendorId, onDone }: { target: ItemTarget; categories: MenuCategory[]; vendorId: string; onDone: () => void }) {
