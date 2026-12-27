@@ -60,6 +60,20 @@ describe('firestore.rules', () => {
     await assertFails(getDoc(doc(diner('mallory'), 'subOrders/o1__v-rm')));
   });
 
+  it('lets only the court manager reopen a shop the manager closed', async () => {
+    const owner = env.authenticatedContext('owner', { role: 'vendorAdmin', vendorId: 'v-rm' }).firestore();
+    const finance = env.authenticatedContext('fin', { role: 'vendorFinance', vendorId: 'v-rm' }).firestore();
+    await assertSucceeds(updateDoc(doc(master(), 'vendors/v-rm'), { acceptingOrders: false, pausedUntil: null, managerHold: true, updatedAt: 5 }));
+    for (const db of [staff(), owner, finance]) {
+      await assertFails(updateDoc(doc(db, 'vendors/v-rm'), { acceptingOrders: true, pausedUntil: null, updatedAt: 6 }));
+      await assertFails(updateDoc(doc(db, 'vendors/v-rm'), { managerHold: false }));
+      await assertFails(updateDoc(doc(db, 'vendors/v-rm'), { acceptingOrders: true, managerHold: false }));
+    }
+    await assertSucceeds(updateDoc(doc(master(), 'vendors/v-rm'), { acceptingOrders: true, pausedUntil: null, managerHold: false, updatedAt: 7 }));
+    await assertSucceeds(updateDoc(doc(staff(), 'vendors/v-rm'), { acceptingOrders: false, pausedUntil: null, updatedAt: 8 }));
+    await assertSucceeds(updateDoc(doc(staff(), 'vendors/v-rm'), { acceptingOrders: true, pausedUntil: null, updatedAt: 9 }));
+  });
+
   it('scopes kitchens to their own shop', async () => {
     await assertSucceeds(getDocs(query(collection(staff(), 'subOrders'), where('vendorId', '==', 'v-rm'), where('dateKey', '==', '2026-10-20'))));
     await assertFails(getDocs(query(collection(staff('v-sv'), 'subOrders'), where('vendorId', '==', 'v-rm'))));

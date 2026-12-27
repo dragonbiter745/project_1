@@ -54,7 +54,7 @@ export function Home({ vendorId, onOpenMoney, onOpenMenu, onOpenSpecial }: { ven
   const special = vendor?.special && isSpecialLive(vendor.special) ? vendor.special : null;
   const specialItem = special ? dishes.find((d) => d.id === special.itemId) : undefined;
   const pauseBtn = (
-    <button type="button" onClick={() => void togglePause()} disabled={!vendor || toggling} className="pressable h-11 shrink-0 rounded-[12px] bg-surface px-5 text-[14.5px] font-bold text-ink ring-1 ring-inset ring-ink disabled:opacity-50">
+    <button type="button" onClick={() => void togglePause()} disabled={!vendor || toggling || vendor.managerHold} className="pressable h-11 shrink-0 rounded-[12px] bg-surface px-5 text-[14.5px] font-bold text-ink ring-1 ring-inset ring-ink disabled:opacity-50">
       {open ? 'Pause orders' : 'Resume orders'}
     </button>
   );
@@ -83,7 +83,7 @@ export function Home({ vendorId, onOpenMoney, onOpenMenu, onOpenSpecial }: { ven
         <div className="flex items-center gap-3">
           <span className={cx('inline-flex items-center gap-2 rounded-full px-4 py-2.5 text-[14px] font-bold', open ? 'bg-ready-tint text-ready' : 'bg-prep-tint text-prep')} role="status">
             <span className={cx('h-2 w-2 rounded-full', open ? 'bg-ready' : 'bg-prep')} aria-hidden />
-            {vendor ? (open ? `Taking orders · ${hoursText}` : 'Orders paused') : 'Loading shop…'}
+            {vendor ? (open ? `Taking orders · ${hoursText}` : vendor.managerHold ? 'Closed by the court manager' : 'Orders paused') : 'Loading shop…'}
           </span>
           {pauseBtn}
         </div>
@@ -102,7 +102,7 @@ export function Home({ vendorId, onOpenMoney, onOpenMenu, onOpenSpecial }: { ven
         <span className={cx('h-2.5 w-2.5 rounded-full', open ? 'bg-ready' : 'bg-prep')} aria-hidden />
         <div>
           <p className={cx('text-[17px] font-bold leading-tight', open ? 'text-ready' : 'text-prep')}>{vendor ? (open ? 'Taking orders' : 'Orders paused') : 'Loading shop…'}</p>
-          <p className="text-[13px] text-ink-2">{vendor ? (open ? `Open ${hoursText}` : 'The kitchen paused new orders') : ' '}</p>
+          <p className="text-[13px] text-ink-2">{vendor ? (open ? `Open ${hoursText}` : vendor.managerHold ? 'Closed by the court manager' : 'New orders are paused') : ' '}</p>
         </div>
         <span className="ml-auto">{pauseBtn}</span>
       </section>

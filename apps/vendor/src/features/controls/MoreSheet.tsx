@@ -34,7 +34,7 @@ export function MoreSheet(props: MoreSheetProps) {
           hint={soldOutCount > 0 ? `${soldOutCount} ${soldOutCount === 1 ? 'dish' : 'dishes'} sold out` : 'Mark dishes sold out'}
           onClick={props.onStock}
         />
-        {paused ? (
+        {vendor.managerHold ? null : paused ? (
           <Row icon={PlayCircle} tone="bg-ready-tint text-ready" label="Resume orders" hint="Start taking new orders again" onClick={props.onResume} />
         ) : (
           <Row icon={PauseCircle} tone="bg-prep-tint text-prep" label="Pause orders" hint="Stop new orders for a while" onClick={props.onPause} />

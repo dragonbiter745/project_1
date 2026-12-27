@@ -221,7 +221,7 @@ export function Menu({ vendorId }: { vendorId: string }) {
                         role="switch"
                         aria-checked={!out}
                         aria-label={`${dish.name}: ${out ? 'sold out' : 'in stock'}`}
-                        onClick={() => void run(setItemAvailable(vendorId, dish.id, out, soldOut))}
+                        onClick={() => void run(setItemAvailable(vendorId, dish.id, out))}
                         className="pressable flex shrink-0 flex-col items-center gap-1 md:w-[120px] md:flex-row md:gap-2.5"
                       >
                         <span className={cx('relative h-[30px] w-[50px] shrink-0 rounded-full transition-colors', out ? 'bg-line-strong' : 'bg-ready')}>

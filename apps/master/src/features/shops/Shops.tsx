@@ -1,6 +1,6 @@
 import { useState, type ReactNode } from 'react';
 import { ChefHat, Clock3, IndianRupee, PackageCheck, PackageX, PauseCircle, PlayCircle, Timer } from 'lucide-react';
-import { pauseOrders, resumeOrders } from '@foodcourt/firebase-client/ops';
+import { closeByManager, pauseOrders, reopenByManager } from '@foodcourt/firebase-client/ops';
 import { formatPaise, todayStats, type Vendor } from '@foodcourt/shared';
 import { Button, Monogram, PauseSheet, cx, run, useNow } from '@foodcourt/ui';
 import { jsonEqual, useLocal } from '../../lib/store';
@@ -27,7 +27,8 @@ export function Shops() {
         open={pausing !== null}
         onClose={() => setPausing(null)}
         onPause={(until) => {
-          if (pausing) void run(pauseOrders(pausing.id, until));
+          // No end time means closed by the manager: the kitchen cannot switch itself back on.
+          if (pausing) void run(until === null ? closeByManager(pausing.id) : pauseOrders(pausing.id, until));
           setPausing(null);
         }}
       />
@@ -65,7 +66,7 @@ function ShopCard({ vendor, onPause }: { vendor: Vendor; onPause: () => void }) 
           )}
         >
           <span aria-hidden className={cx('h-2 w-2 rounded-full', paused ? 'bg-danger' : 'live-dot bg-ready')} />
-          {paused ? (vendor.pausedUntil ? `Paused until ${formatTime(vendor.pausedUntil)}` : 'Paused') : 'Taking orders'}
+          {vendor.managerHold ? 'Closed by you' : paused ? (vendor.pausedUntil ? `Paused until ${formatTime(vendor.pausedUntil)}` : 'Paused') : 'Taking orders'}
         </span>
       </header>
 
@@ -101,9 +102,16 @@ function ShopCard({ vendor, onPause }: { vendor: Vendor; onPause: () => void }) 
           </div>
         </div>
         {paused ? (
-          <Button variant="positive" onClick={() => void run(resumeOrders(vendor.id))} icon={<PlayCircle className="h-4 w-4" strokeWidth={2} />}>
-            Resume orders
-          </Button>
+          <div className="flex flex-wrap gap-2">
+            {!vendor.managerHold && (
+              <Button variant="outline" onClick={() => void run(closeByManager(vendor.id))} icon={<PauseCircle className="h-4 w-4" strokeWidth={2} />}>
+                Keep closed until I reopen
+              </Button>
+            )}
+            <Button variant="positive" onClick={() => void run(reopenByManager(vendor.id))} icon={<PlayCircle className="h-4 w-4" strokeWidth={2} />}>
+              {vendor.managerHold ? 'Reopen shop' : 'Resume orders'}
+            </Button>
+          </div>
         ) : (
           <Button variant="outline" onClick={onPause} icon={<PauseCircle className="h-4 w-4" strokeWidth={2} />}>
             Pause orders

@@ -53,6 +53,8 @@ export interface Vendor {
   status: 'active' | 'suspended';
   acceptingOrders: boolean;
   pausedUntil?: string | null;
+  /** Closed by the court manager: only the manager can reopen it (enforced by the Firestore rules). */
+  managerHold?: boolean;
   defaultPrepMin: number;
   fulfilmentMode: 'pickup' | 'table_service';
   acceptSlaSec: number;

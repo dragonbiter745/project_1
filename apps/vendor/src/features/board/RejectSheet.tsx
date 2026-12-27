@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import type { SubOrder } from '@foodcourt/shared';
+import { formatPaise, type SubOrder } from '@foodcourt/shared';
 import { Sheet, cx } from '@foodcourt/ui';
 
 const REASONS = ['Out of ingredients', 'Kitchen too busy right now', 'Closing for the day', 'Item not available'] as const;
@@ -13,6 +13,8 @@ export function RejectSheet({
   onClose: () => void;
   onConfirm: (sub: SubOrder, reason: string) => void;
 }) {
+  // Till orders took no online money: nothing is refunded by itself, so staff must hand it back.
+  const till = sub?.paymentMode === 'COUNTER';
   const [reason, setReason] = useState<string | null>(null);
 
   useEffect(() => {
@@ -37,7 +39,7 @@ export function RejectSheet({
               onClick={() => sub && reason && onConfirm(sub, reason)}
               className={cx('pressable h-14 rounded-[16px] text-[16px] font-extrabold ring-1 ring-inset', reason ? 'bg-[#FDE2E2] text-[#8A1C16] ring-[#F4B6B2]' : 'bg-surface text-ink-3 ring-line-strong')}
             >
-              Reject and refund
+              {till ? 'Reject order' : 'Reject and refund'}
             </button>
           </div>
           <p className="text-center text-[12.5px] text-ink-3">Only one dish ran out? Mark it out of stock from Stock so new diners can't order it.</p>
@@ -46,7 +48,7 @@ export function RejectSheet({
     >
       <p className="mb-5 flex items-start gap-2.5 text-[15px] leading-snug text-ink">
         <span aria-hidden className="mt-0.5 text-ready">↩</span>
-        <span>The diner is refunded automatically and sees your reason.</span>
+        <span>{sub && till ? <b>Give {formatPaise(sub.subtotalPaise)} back to the customer yourself{sub.paymentMethod === 'upi_direct' ? ' by UPI' : ' in cash'}. Qrave can't refund this order.</b> : 'The diner is refunded automatically and sees your reason.'}</span>
       </p>
       <fieldset>
         <legend className="mb-3 text-[15px] font-extrabold text-ink">Why? Pick one</legend>

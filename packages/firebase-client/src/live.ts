@@ -70,11 +70,36 @@ function daily(start: (dateKey: string) => Unsubscribe[]): Unsubscribe {
   };
 }
 
+/**
+ * Tells the store when this screen has lost the server: at once when the browser reports it, and when Firestore
+ * starts answering from its cache (Wi-Fi up, internet down). Shares the shop listener's document, so no extra reads.
+ */
+function watchLink(store: LiveStore, vendorId: string): Unsubscribe {
+  let everLive = false;
+  let fromCache = false;
+  const sync = () => store.setLinkLost(!navigator.onLine || (everLive && fromCache));
+  const stop = onSnapshot(doc(getDb(), 'vendors', vendorId), { includeMetadataChanges: true }, (snap) => {
+    fromCache = snap.metadata.fromCache;
+    if (!fromCache) everLive = true;
+    sync();
+  }, () => undefined);
+  window.addEventListener('online', sync);
+  window.addEventListener('offline', sync);
+  sync();
+  return () => {
+    stop();
+    window.removeEventListener('online', sync);
+    window.removeEventListener('offline', sync);
+    store.setLinkLost(false);
+  };
+}
+
 /** A kitchen tablet: its own shop record, menu, stock and today's tickets. */
 export function connectVendor(vendorId: string, store: LiveStore = liveStore): Unsubscribe {
   const db = getDb();
   const subs: Unsubscribe[] = [
     watchConfig(store),
+    watchLink(store, vendorId),
     onSnapshot(doc(db, 'vendors', vendorId), (snap) => {
       if (!snap.exists()) return;
       store.patch((d) => void (d.vendors = [withId<Vendor>(snap)]));

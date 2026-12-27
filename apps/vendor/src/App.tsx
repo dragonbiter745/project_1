@@ -21,7 +21,7 @@ import { TopBar } from './features/controls/TopBar';
 import { ShopPicker } from './features/shop/ShopPicker';
 import { StartOverlay } from './features/shop/StartOverlay';
 import { useIsPhone } from './lib/device';
-import { unlockAudio } from './lib/sound';
+import { playOfflineWarning, unlockAudio } from './lib/sound';
 import { jsonEqual, useLocal, useSyncStatus } from './lib/store';
 
 const SHOP_KEY = 'fc_vendor_shop';
@@ -118,6 +118,15 @@ function Kitchen({ staff }: { staff: StaffUser }) {
 
   useWakeLock(started && Boolean(vendor));
 
+  // No internet means paid orders are not reaching this screen: keep sounding until it is back.
+  const offline = sync === 'disconnected';
+  useEffect(() => {
+    if (!started || !offline) return;
+    playOfflineWarning();
+    const timer = window.setInterval(playOfflineWarning, 10_000);
+    return () => window.clearInterval(timer);
+  }, [started, offline]);
+
   // While the board is open and in front, tell the server this kitchen can see new orders. If the tablet
   // sleeps, loses Wi-Fi or the tab is closed, the beats stop and checkout stops taking money for this shop.
   useEffect(() => {
@@ -138,7 +147,7 @@ function Kitchen({ staff }: { staff: StaffUser }) {
 
   // Timed pauses end on their own (PRD FR-V3 auto-resume).
   useEffect(() => {
-    if (vendor && !vendor.acceptingOrders && vendor.pausedUntil && now >= Date.parse(vendor.pausedUntil)) {
+    if (vendor && !vendor.managerHold && !vendor.acceptingOrders && vendor.pausedUntil && now >= Date.parse(vendor.pausedUntil)) {
       void run(resumeOrders(vendor.id));
     }
   }, [vendor, now]);

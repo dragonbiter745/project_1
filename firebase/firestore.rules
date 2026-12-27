@@ -77,13 +77,16 @@ service cloud.firestore {
       allow delete: if false;
       allow update: if isMaster()
         // The shop admin login may pause and resume its own shop from Home, and nothing else on this document.
+        // A shop the court manager closed (managerHold) can only be reopened by the manager.
         || (isShopFinance(vendorId) && onlyChanges(['acceptingOrders', 'pausedUntil', 'updatedAt'])
             && request.resource.data.acceptingOrders is bool
+            && (request.resource.data.acceptingOrders == false || resource.data.get('managerHold', false) != true)
             && (!('pausedUntil' in request.resource.data) || request.resource.data.pausedUntil == null
                 || (request.resource.data.pausedUntil is string && request.resource.data.pausedUntil.size() <= 40))
             && (!('updatedAt' in request.resource.data) || request.resource.data.updatedAt is int))
         || (isVendor(vendorId) && onlyChanges(['acceptingOrders', 'pausedUntil', 'defaultPrepMin', 'updatedAt'])
             && request.resource.data.acceptingOrders is bool
+            && (request.resource.data.acceptingOrders == false || resource.data.get('managerHold', false) != true)
             // Rendered by the master and kitchen screens: an ISO time or null, and a numeric stamp.
             && (!('pausedUntil' in request.resource.data) || request.resource.data.pausedUntil == null
                 || (request.resource.data.pausedUntil is string && request.resource.data.pausedUntil.size() <= 40))

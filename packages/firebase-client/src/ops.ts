@@ -1,4 +1,4 @@
-import { doc, serverTimestamp, setDoc, updateDoc } from 'firebase/firestore';
+import { deleteField, doc, serverTimestamp, setDoc, updateDoc } from 'firebase/firestore';
 import type { VendorActionName } from '@foodcourt/shared';
 import { getDb } from './db';
 import { getFunctionsClient, httpsCallable } from './functions';
@@ -38,11 +38,9 @@ async function write(fn: () => Promise<void>): Promise<void> {
   }
 }
 
-export function setItemAvailable(vendorId: string, itemId: string, available: boolean, current: Record<string, boolean>): Promise<void> {
-  const unavailable = { ...current };
-  if (available) delete unavailable[itemId];
-  else unavailable[itemId] = true;
-  return write(() => setDoc(doc(getDb(), 'availability', vendorId), { vendorId, unavailable, updatedAt: Date.now() }));
+/** Writes only this dish, so two devices marking stock at once never undo each other. */
+export function setItemAvailable(vendorId: string, itemId: string, available: boolean): Promise<void> {
+  return write(() => setDoc(doc(getDb(), 'availability', vendorId), { vendorId, unavailable: { [itemId]: available ? deleteField() : true }, updatedAt: Date.now() }, { merge: true }));
 }
 
 export const pauseOrders = (vendorId: string, until: number | null) =>
@@ -50,6 +48,13 @@ export const pauseOrders = (vendorId: string, until: number | null) =>
 
 export const resumeOrders = (vendorId: string) =>
   write(() => updateDoc(doc(getDb(), 'vendors', vendorId), { acceptingOrders: true, pausedUntil: null, updatedAt: Date.now() }));
+
+/** The court manager closes a shop until the manager reopens it: the rules refuse a kitchen or shop login that tries. */
+export const closeByManager = (vendorId: string) =>
+  write(() => updateDoc(doc(getDb(), 'vendors', vendorId), { acceptingOrders: false, pausedUntil: null, managerHold: true, updatedAt: Date.now() }));
+
+export const reopenByManager = (vendorId: string) =>
+  write(() => updateDoc(doc(getDb(), 'vendors', vendorId), { acceptingOrders: true, pausedUntil: null, managerHold: false, updatedAt: Date.now() }));
 
 /**
  * "This kitchen's screen is open and online." Written once a minute while the board runs; checkout refuses
@@ -76,6 +81,8 @@ export interface CreateCounterOrderInput {
     note?: string;
   }>;
   paymentMethod: 'cash' | 'upi_direct';
+  /** One key per sale: a retry after a lost answer gets the same order back instead of a second one. */
+  checkoutKey: string;
   customerName?: string;
   customerPhone?: string;
 }
@@ -84,12 +91,11 @@ export async function createCounterOrder(input: CreateCounterOrderInput): Promis
   try {
     const fn = httpsCallable<unknown, { orderId: string }>(getFunctionsClient(), 'createCheckout');
     const now = Date.now();
-    const checkoutKey = `counter_${now}_${Math.random().toString(36).slice(2, 10)}`;
     const name = input.customerName?.trim();
     const phone = input.customerPhone?.trim();
     const res = await fn({
       sessionId: `counter_${input.vendorId}_${now}`,
-      checkoutKey,
+      checkoutKey: input.checkoutKey,
       items: input.items,
       source: 'counter',
       paymentMethod: input.paymentMethod,

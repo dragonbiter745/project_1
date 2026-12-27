@@ -11,6 +11,7 @@ export class LiveStore {
   private listeners = new Set<(s: FoodCourtDataState) => void>();
   private statusListeners = new Set<(s: LiveStatus) => void>();
   private status: LiveStatus = 'connecting';
+  private linkLost = false;
   private loaded = new Set<string>();
   private pending = false;
 
@@ -43,17 +44,32 @@ export class LiveStore {
     return this.loaded.has(key);
   }
 
-  getStatus = () => this.status;
+  getStatus = (): LiveStatus => (this.linkLost ? 'offline' : this.status);
+
+  /**
+   * Firestore listeners raise no error when the network drops, they just go quiet. While the link is known to
+   * be lost the status stays offline, even if a local write makes a listener fire.
+   */
+  setLinkLost(lost: boolean) {
+    const before = this.getStatus();
+    this.linkLost = lost;
+    this.announce(before);
+  }
+
+  private announce(before: LiveStatus) {
+    const now = this.getStatus();
+    if (now !== before) for (const l of this.statusListeners) l(now);
+  }
 
   setStatus(s: LiveStatus) {
-    if (s === this.status) return;
+    const before = this.getStatus();
     this.status = s;
-    for (const l of this.statusListeners) l(s);
+    this.announce(before);
   }
 
   subscribeStatus = (listener: (s: LiveStatus) => void) => {
     this.statusListeners.add(listener);
-    listener(this.status);
+    listener(this.getStatus());
     return () => {
       this.statusListeners.delete(listener);
     };

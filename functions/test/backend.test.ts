@@ -289,6 +289,22 @@ describe('vendorAction and refunds', () => {
     expect((await db.doc(`subOrders/${ticketId}`).get()).data()!.status).toBe('TIMED_OUT');
   });
 
+  it('never times out an order the shop rang up itself, and never pauses the shop for one', async () => {
+    await db.doc(`subOrders/${ticketId}`).update({ source: 'counter', paymentMethod: 'cash', 'ts.placed': Date.now() - 10 * 60_000 });
+    expect(await timeOutUnaccepted()).toBe(0);
+    expect((await db.doc(`subOrders/${ticketId}`).get()).data()!.status).toBe('NEW');
+    expect((await db.doc('vendors/v-rm').get()).data()!.acceptingOrders).toBe(true);
+  });
+
+  it('gives the same till order back when the same sale is sent twice', async () => {
+    const uid = uniqueUid('staff');
+    const sale = { checkoutKey: 'counter_retry_test_1', sessionId: 'counter_v-rm_1', source: 'counter', paymentMethod: 'cash', items: [{ itemId: 'rm-1', vendorId: 'v-rm', name: 'Paneer Roll', pricePaise: 12000, veg: true, qty: 1 }] };
+    const first = await call(createCheckout, sale, uid, rm);
+    const second = await call(createCheckout, { ...sale, sessionId: 'counter_v-rm_2' }, uid, rm);
+    expect(second.orderId).toBe(first.orderId);
+    expect((await db.collection('subOrders').where('orderId', '==', first.orderId).get()).size).toBe(1);
+  });
+
   it('refunds online-paid tickets proportionally and skips counter orders', async () => {
     // A counter order took no online money: rejecting it records that nothing is owed, in the same write.
     await call(vendorAction, { subOrderId: ticketId, action: 'REJECT', reason: 'Sold out' }, uniqueUid('staff'), rm);

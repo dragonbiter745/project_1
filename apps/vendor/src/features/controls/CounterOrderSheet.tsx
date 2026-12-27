@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { Banknote, Check, Minus, Phone, Plus, Printer, QrCode, Search, ShoppingBag, User } from 'lucide-react';
 import { formatPaise, type MenuItem, type SubOrder, type Vendor } from '@foodcourt/shared';
 import { Button, Sheet, VegDot, cx, run } from '@foodcourt/ui';
@@ -12,6 +12,8 @@ interface CartLine {
 }
 
 const NONE: Record<string, boolean> = {};
+/** Pressing Mark paid again within this long, with nothing changed, is a retry of the same sale. */
+const RETRY_MS = 5 * 60_000;
 
 export function CounterOrderSheet({
   vendor,
@@ -41,6 +43,9 @@ export function CounterOrderSheet({
   const [selectedCat, setSelectedCat] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
+
+  // The sale whose answer never came back (bad Wi-Fi). Cleared once the server confirms it.
+  const attempt = useRef<{ sale: string; key: string; at: number } | null>(null);
 
   const cartLines = Object.values(cart).filter((l) => l.qty > 0);
   const totalPaise = cartLines.reduce((sum, l) => sum + l.item.pricePaise * l.qty, 0);
@@ -127,6 +132,10 @@ export function CounterOrderSheet({
     if (cartLines.length === 0 || submitting) return;
     setSubmitting(true);
     setError(null);
+    const sale = JSON.stringify([vendor.id, paymentMethod, customerName.trim(), customerPhone.trim(), cartLines.map((l) => [l.item.id, l.item.pricePaise, l.qty, l.note?.trim() ?? ''])]);
+    const last = attempt.current;
+    const key = last && last.sale === sale && Date.now() - last.at < RETRY_MS ? last.key : `counter_${Date.now()}_${Math.random().toString(36).slice(2, 10)}`;
+    attempt.current = { sale, key, at: Date.now() };
     try {
       let createdOrderId: string | null = null;
       const ok = await run(
@@ -142,6 +151,7 @@ export function CounterOrderSheet({
             ...(l.note?.trim() ? { note: l.note.trim() } : {}),
           })),
           paymentMethod,
+          checkoutKey: key,
           customerName: customerName.trim() || undefined,
           customerPhone: customerPhone.trim() || undefined,
         }).then((r) => {
@@ -153,6 +163,7 @@ export function CounterOrderSheet({
         setSubmitting(false);
         return;
       }
+      attempt.current = null;
       if (andPrint && onPrint && createdOrderId) {
         setPendingPrintOrderId(createdOrderId);
         return;

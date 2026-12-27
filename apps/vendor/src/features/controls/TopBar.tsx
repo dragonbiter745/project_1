@@ -87,7 +87,7 @@ export function TopBar(props: TopBarProps) {
               )}
             </Button>
           </div>
-          {paused ? (
+          {vendor.managerHold ? null : paused ? (
             <Button variant="positive" onClick={props.onResume} icon={<PlayCircle className="h-4 w-4" strokeWidth={2} />}>
               Resume orders
             </Button>
@@ -105,15 +105,16 @@ export function TopBar(props: TopBarProps) {
         <div role="alert" className="flex shrink-0 items-center gap-3 bg-[#B3261E] px-5 py-3 text-white">
           <Loader2 className="spinner h-5 w-5 shrink-0" strokeWidth={2.5} aria-hidden />
           <div>
-            <p className="text-[15px] font-extrabold">No internet · reconnecting</p>
-            <p className="text-[13px] opacity-90">Paid orders are saved. They'll appear the moment Wi-Fi is back.</p>
+            <p className="text-[17px] font-extrabold">No internet. New orders are not showing here.</p>
+            <p className="text-[14px]">Check the Wi-Fi now. Paid orders appear as soon as it is back; any not accepted in time are refunded.</p>
           </div>
         </div>
       )}
       {paused && (
         <p role="status" className="shrink-0 border-b border-danger/15 bg-danger-tint px-6 py-2.5 text-sm font-medium text-danger">
-          Not taking new orders
-          {vendor.pausedUntil ? ` until ${formatTime(vendor.pausedUntil)}` : ' until you resume'}. Diners can still browse.
+          {vendor.managerHold
+            ? 'Closed by the court manager. Only the manager can reopen this shop.'
+            : `Not taking new orders${vendor.pausedUntil ? ` until ${formatTime(vendor.pausedUntil)}` : ' until you resume'}. Diners can still browse.`}
         </p>
       )}
       {!alarmOn && (
@@ -130,7 +131,7 @@ function SyncLabel({ sync, paused }: { sync: SyncStatus; paused: boolean }) {
     return (
       <p className="mt-0.5 flex items-center gap-1.5 text-xs font-medium text-danger">
         <WifiOff className="h-3.5 w-3.5" strokeWidth={2.25} aria-hidden />
-        Offline. Orders from other screens may be delayed.
+        Offline
       </p>
     );
   }

@@ -35,6 +35,8 @@ export async function timeOutUnaccepted(now = Date.now()): Promise<number> {
   const timedOutShops = new Set<string>();
   for (const doc of stale.docs) {
     const placed = doc.data() as SubOrder;
+    // Rung up by the shop itself: the customer is at the till and the shop holds the money, so it never times out.
+    if (placed.source === 'counter') continue;
     if (now - placed.ts.placed < (sla.get(placed.vendorId) ?? DEFAULT_ACCEPT_SLA_SEC * 1000)) continue;
     try {
       const timedOut = await db.runTransaction(async (tx) => {
@@ -268,12 +270,14 @@ export async function sweep(): Promise<void> {
  */
 export async function closeYesterday(now = Date.now()): Promise<{ closed: number; flagged: number }> {
   const today = getIstDateKey(new Date(now));
-  const open = await db.collection('subOrders').where('status', 'in', ['READY', 'ACCEPTED', 'PREPARING']).where('dateKey', '<', today).limit(500).get();
+  const open = await db.collection('subOrders').where('status', 'in', ['READY', 'ACCEPTED', 'PREPARING', 'NEW']).where('dateKey', '<', today).limit(500).get();
   let closed = 0;
   let flagged = 0;
   const parents = new Set<string>();
   for (const doc of open.docs) {
     const t = doc.data() as SubOrder;
+    // A diner's unaccepted ticket is the minute sweep's job; only the shop's own till tickets can wait here.
+    if (t.status === 'NEW' && t.source !== 'counter') continue;
     try {
       if (t.status === 'READY') {
         const done = await db.runTransaction(async (tx) => {
@@ -289,7 +293,10 @@ export async function closeYesterday(now = Date.now()): Promise<{ closed: number
       } else {
         const issue = db.collection('issues').doc(`stuck_${doc.id}`);
         if (!(await issue.get()).exists) {
-          await issue.set({ orderId: t.orderId, subOrderId: doc.id, vendorId: t.vendorId, reason: 'ticket_stuck', text: `${t.token} at ${t.vendorName} was accepted on ${t.dateKey} but never marked ready. Ask the shop: if the diner was served, mark it collected; if not, cancel it to refund them.`, uid: t.uid ?? null, status: 'open', createdAt: now });
+          await issue.set({ orderId: t.orderId, subOrderId: doc.id, vendorId: t.vendorId, reason: 'ticket_stuck', text:
+              t.source === 'counter'
+                ? `Till order ${t.token} at ${t.vendorName} from ${t.dateKey} was never finished on the kitchen screen. Ask the shop: if the customer was served, mark it collected; if not, cancel it and check the money was handed back.`
+                : `${t.token} at ${t.vendorName} was accepted on ${t.dateKey} but never marked ready. Ask the shop: if the diner was served, mark it collected; if not, cancel it to refund them.`, uid: t.uid ?? null, status: 'open', createdAt: now });
           flagged++;
         }
       }
