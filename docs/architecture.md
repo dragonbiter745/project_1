@@ -407,4 +407,11 @@ Protection (E-Commerce) Rules 2020 apply. Decisions:
 - **`vendors.managerHold`.** Set when the court manager closes a shop with no end time. The Firestore rules refuse a kitchen or shop login that tries to reopen it. A timed pause by the manager can still be ended early by the kitchen.
 - **Lost link on the kitchen screen.** `LiveStore.setLinkLost` follows the browser's offline event and Firestore's `fromCache`, because listeners raise no error when the network drops.
 - **Open orders.** The diner app keeps up to five `openOrderIds` and listens to each until it is over, so the ready alert works on any page and after a reload. Cost still follows orders, not tabs.
-- **Not done yet:** pickup code, partial refunds, complaints page, coupon budgets and phone alerts need decisions first.
+- **Not done yet:** pickup code, partial refunds and phone alerts need decisions first.
+
+## ADR 034: Plain menu prices, complaints and coupon limits (2026-12-27)
+- **The per-dish fee is never folded into a price** (owner's decision). Every screen shows the shop's price; the fee is one line in the cart, above the total and before Pay, and on receipts. The amount charged is unchanged (`computeOrderTotals`).
+- **Complaints.** `reportIssue` writes one `issues/complaint_<ticket>` per ticket with a short number (`lib/complaints.ts`); reporting again adds to it. The manager answers with `financeAction` `ANSWER_COMPLAINT`. Diners still cannot read `issues`: the server copies number, status and reply onto `orders.complaints`. Deleting an account clears what the diner wrote.
+- **Every coupon has a cost limit.** Total uses are required, and a percentage needs a most-per-order amount; the form shows the worst case. An older coupon without limits cannot be switched back on until it is edited.
+- **Search reads filters** (`searchIntent.ts`): price, meal, "no egg", allergy words. The menu holds no ingredient data, so allergy and "without" searches always tell the diner to ask at the counter.
+- **An order link never changes the cart**, and only opens an order placed on that phone.
