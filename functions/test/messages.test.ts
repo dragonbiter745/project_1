@@ -7,7 +7,7 @@ import { vendorAction } from '../src/callable/vendorAction';
 import { campaignAction, deliverCampaign, pushAction } from '../src/callable/messages';
 import { notifyTicket } from '../src/triggers/notify';
 import { setPushSender } from '../src/lib/push';
-import { call, resetDb, seed, sessionFor, uniqueUid } from './helpers';
+import { call, placeOrder, resetDb, seed, sessionFor, uniqueUid } from './helpers';
 
 const master = { role: 'master', email: 'boss@example.test' };
 const DAY = 86_400_000;
@@ -71,21 +71,21 @@ describe('campaigns', () => {
     await expect(call(campaignAction, { action: 'ESTIMATE', audience: { kind: 'MEMBERS' } }, uniqueUid())).rejects.toMatchObject({ code: 'permission-denied' });
   });
 
-  it('puts it in every targeted inbox, and pushes only to diners who agreed to offers', async () => {
+  it('goes only to diners who said yes to offers, in the inbox as well as on the phone', async () => {
     const agreed = await diner({ offers: true, token: 'tok-agreed-aaaaaaaaaaaaaaaa' });
-    const silent = await diner({ offers: false, token: 'tok-silent-aaaaaaaaaaaaaaaa' });
+    await diner({ offers: false, token: 'tok-silent-aaaaaaaaaaaaaaaa' });
     const noPhone = await diner({ offers: true });
     await diner({ member: false, offers: true, token: 'tok-guest-aaaaaaaaaaaaaaaaa' });
 
-    expect(await call(campaignAction, { action: 'ESTIMATE', audience: { kind: 'MEMBERS' } }, 'boss', master)).toEqual({ recipients: 3, pushTargets: 1 });
+    expect(await call(campaignAction, { action: 'ESTIMATE', audience: { kind: 'MEMBERS' } }, 'boss', master)).toEqual({ recipients: 2, pushTargets: 1, skipped: 1 });
 
     const res = await send('send-key-0001', {});
-    expect(res.stats).toEqual({ recipients: 3, inbox: 3, pushTargets: 1, pushSent: 1, pushFailed: 0 });
+    expect(res.stats).toEqual({ recipients: 2, skipped: 1, inbox: 2, pushTargets: 1, pushSent: 1, pushFailed: 0 });
     expect(sent).toHaveLength(1);
     expect((sent[0] as { data: Record<string, string> }).data).toMatchObject({ title: 'Diwali week', link: expect.stringContaining('?inbox=') });
 
     const inbox = await db.collection('inbox').where('campaignId', '==', res.campaignId).get();
-    expect(inbox.docs.map((d) => d.data().uid).sort()).toEqual([agreed, silent, noPhone].sort());
+    expect(inbox.docs.map((d) => d.data().uid).sort()).toEqual([agreed, noPhone].sort());
     expect((await db.doc(`campaigns/${res.campaignId}`).get()).data()).toMatchObject({ status: 'SENT', createdBy: 'boss@example.test' });
 
     // A double tap sends once.
@@ -94,10 +94,10 @@ describe('campaigns', () => {
   });
 
   it('targets regulars, new, lapsed and people who ordered from a shop', async () => {
-    const regular = await diner({ visits: 5, lastSeenAgoDays: 2 });
-    const fresh = await diner({ firstSeenAgoDays: 2, lastSeenAgoDays: 0 });
-    await diner({ lastSeenAgoDays: 45 });
-    await diner({ byVendor: { 'v-rm': { orders: 3, spendPaise: 36000 } } });
+    const regular = await diner({ offers: true, visits: 5, lastSeenAgoDays: 2 });
+    const fresh = await diner({ offers: true, firstSeenAgoDays: 2, lastSeenAgoDays: 0 });
+    await diner({ offers: true, lastSeenAgoDays: 45 });
+    await diner({ offers: true, byVendor: { 'v-rm': { orders: 3, spendPaise: 36000 } } });
     const estimate = async (audience: unknown) => (await call(campaignAction, { action: 'ESTIMATE', audience }, 'boss', master)).recipients;
     expect(await estimate({ kind: 'REGULARS' })).toBe(1);
     expect(await estimate({ kind: 'NEW' })).toBe(1);
@@ -107,7 +107,7 @@ describe('campaigns', () => {
   });
 
   it('can carry a coupon, and refuses one that does not exist', async () => {
-    await diner({});
+    await diner({ offers: true });
     await db.doc('coupons/TREAT20').set({ code: 'TREAT20', active: true });
     await expect(send('send-key-0002', { couponCode: 'NOPE' })).rejects.toMatchObject({ code: 'not-found' });
     const ok = await send('send-key-0003', { couponCode: 'treat20' });
@@ -116,7 +116,7 @@ describe('campaigns', () => {
   });
 
   it('schedules for later, sends once when due, and can be cancelled before that', async () => {
-    await diner({});
+    await diner({ offers: true });
     const later = Date.now() + 2 * 3_600_000;
     const res = await send('send-key-0004', { sendAt: later });
     expect(res).toMatchObject({ scheduled: true });
@@ -135,12 +135,33 @@ describe('campaigns', () => {
     expect(res.stats).toMatchObject({ recipients: 2, inbox: 0 });
     expect((await db.doc(`announcements/${res.campaignId}`).get()).data()).toMatchObject({ title: 'Gas check at 4', audience: ['ALL'] });
   });
+
+  it('shows an urgent notice to everyone, offers or not, and can take it back', async () => {
+    await diner({ offers: false, token: 'tok-nooffers-aaaaaaaaaaaa' });
+    await expect(send('urgent-key-000', { audience: { kind: 'EVERYONE' }, couponCode: 'TREAT20' })).rejects.toMatchObject({ code: 'invalid-argument' });
+    const res = await send('urgent-key-001', { title: 'Do not eat the curd rice', body: 'Bring it back to the counter.', audience: { kind: 'EVERYONE' } });
+    expect(sent).toHaveLength(1);
+    expect((await db.doc('config/notice').get()).data()).toMatchObject({ id: res.campaignId, title: 'Do not eat the curd rice' });
+    expect((await db.doc(`announcements/${res.campaignId}`).get()).data()).toMatchObject({ audience: ['ALL'], urgent: true });
+    await call(campaignAction, { action: 'RECALL', campaignId: res.campaignId }, 'boss', master);
+    expect((await db.doc('config/notice').get()).exists).toBe(false);
+    expect((await db.doc(`announcements/${res.campaignId}`).get()).exists).toBe(false);
+    expect((await db.doc(`campaigns/${res.campaignId}`).get()).data()!.status).toBe('RECALLED');
+  });
+
+  it('takes a sent offer out of every inbox, and leaves other messages alone', async () => {
+    await diner({ offers: true });
+    const a = await send('recall-key-01', {});
+    const b = await send('recall-key-02', { title: 'Another one' });
+    await call(campaignAction, { action: 'RECALL', campaignId: a.campaignId }, 'boss', master);
+    expect((await db.collection('inbox').get()).docs.map((d) => d.data().campaignId)).toEqual([b.campaignId]);
+  });
 });
 
 describe('order update notifications', () => {
   beforeEach(async () => {
     await resetDb();
-    await seed({ paymentsEnabled: false });
+    await seed({ paymentsEnabled: true });
   });
 
   it("tells the diner's phone when food is ready, and removes dead tokens", async () => {
@@ -149,7 +170,7 @@ describe('order update notifications', () => {
     await call(pushAction, { action: 'REGISTER', token: 'tok-phone-aaaaaaaaaaaaaaaaa' }, uid);
     await call(pushAction, { action: 'REGISTER', token: 'dead-token-xxxxxxxxxxxx' }, uid);
     const items = [{ itemId: 'rm-1', vendorId: 'v-rm', name: 'Paneer Roll', pricePaise: 1, veg: true, qty: 1 }];
-    const { orderId } = await call(createCheckout, { sessionId, checkoutKey: 'notify-key-01', items }, uid);
+    const { orderId } = await placeOrder(createCheckout, { sessionId, checkoutKey: 'notify-key-01', items }, uid);
     const ticketId = `${orderId}__v-rm`;
     const ticket = async () => (await db.doc(`subOrders/${ticketId}`).get()).data() as never;
     const staff = { role: 'vendorStaff', vendorId: 'v-rm' };

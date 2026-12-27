@@ -2,10 +2,11 @@ import * as crypto from 'crypto';
 import { getAuth, type Auth } from 'firebase-admin/auth';
 import { FieldValue } from 'firebase-admin/firestore';
 import { HttpsError, onCall } from 'firebase-functions/v2/https';
-import { FAVOURITE_TAG, ShopAdminActionSchema, getIstDateKey, type MenuCategory, type MenuItem, type ShopAdminInput, type VendorMenu } from '@foodcourt/shared';
+import { FAVOURITE_TAG, ShopAdminActionSchema, getIstDateKey, type MenuCategory, type MenuItem, type ShopAdminInput, type Vendor, type VendorMenu } from '@foodcourt/shared';
 import { REGION, projectId } from '../config';
 import { app, db } from '../db';
-import { limitShared, requireUid, roleOf } from '../lib/guard';
+import { RUNNERS, levelOf, limitShared, requireUid, roleOf } from '../lib/guard';
+import { listStaff, removeStaff, saveStaff } from '../lib/pins';
 
 // Tests swap this for a fake: the Auth emulator is not part of the test run.
 let authClient: () => Pick<Auth, 'getUserByEmail' | 'getUser' | 'updateUser' | 'revokeRefreshTokens'> = () => getAuth(app);
@@ -83,6 +84,8 @@ function applyMenu(menu: VendorMenu, input: ShopAdminInput, vendorId: string): {
         ...(input.imageUrl ? { imageUrl: input.imageUrl } : {}),
         ...(input.prepMin ? { prepMin: input.prepMin } : {}),
         ...(tags.length ? { tags } : {}),
+        // Left out by an older page: what the shop said before stays. null clears it back to "not said".
+        ...(input.allergens === undefined ? (existing?.allergens ? { allergens: existing.allergens } : {}) : input.allergens ? { allergens: [...new Set(input.allergens)] } : {}),
       };
       for (const c of categories) c.items = c.items.filter((i) => i.id !== itemId);
       target.items.push(item);
@@ -133,6 +136,17 @@ function applyMenu(menu: VendorMenu, input: ShopAdminInput, vendorId: string): {
   }
 }
 
+/** This shop's kitchen logins that still exist. */
+async function kitchenLogins(vendorId: string) {
+  const auth = authClient();
+  const logins = await db.collection('vendorAccess').where('vendorId', '==', vendorId).limit(50).get();
+  const users = await Promise.all(logins.docs.map((d) => auth.getUser(d.id).catch(() => null)));
+  return users.filter((u): u is NonNullable<typeof u> => {
+    const c = (u?.customClaims ?? {}) as { role?: string; vendorId?: string };
+    return Boolean(u) && c.vendorId === vendorId && (c.role === 'vendorAdmin' || c.role === 'vendorStaff');
+  });
+}
+
 /**
  * The shop owner's controls: menu (dishes, prices, photos, sections), shop settings and the
  * kitchen login's password. One shop only, taken from the sign-in's claims; the court manager may
@@ -143,7 +157,7 @@ export const shopAdmin = onCall({ region: REGION, maxInstances: 10, timeoutSecon
   const uid = requireUid(req);
   const { role, vendorId: own } = roleOf(req);
   const asked = typeof (req.data as { vendorId?: unknown })?.vendorId === 'string' ? (req.data as { vendorId: string }).vendorId : null;
-  const vendorId = role === 'vendorFinance' ? own : role === 'master' ? asked : null;
+  const vendorId = role === 'vendorFinance' ? own : levelOf(req) !== null && RUNNERS.includes(levelOf(req)!) ? asked : null;
   if (!vendorId) throw new HttpsError('permission-denied', "Only the shop's admin login can do this.");
   await limitShared(`shop-admin:${uid}`, 120, 300);
   const parsed = ShopAdminActionSchema.safeParse(req.data);
@@ -153,13 +167,49 @@ export const shopAdmin = onCall({ region: REGION, maxInstances: 10, timeoutSecon
   const audit = (details: Record<string, unknown>) => db.collection('auditLogs').add({ at: Date.now(), by, area: 'shop-admin', vendorId, ...details });
 
   const vendorRef = db.doc(`vendors/${vendorId}`);
-  if (!(await vendorRef.get()).exists) throw new HttpsError('not-found', 'No such shop.');
+  const shopSnap = await vendorRef.get();
+  if (!shopSnap.exists) throw new HttpsError('not-found', 'No such shop.');
+  const current = shopSnap.data() as Vendor;
+
+  if (input.action === 'SIGN_OUT_KITCHENS') {
+    await limitShared(`kitchen-password:${vendorId}`, 10, 3600);
+    const kitchens = await kitchenLogins(vendorId);
+    const auth = authClient();
+    for (const user of kitchens) await auth.revokeRefreshTokens(user.uid);
+    const count = kitchens.length;
+    await audit({ action: 'SIGN_OUT_KITCHENS', summary: `Signed ${count} kitchen login${count === 1 ? '' : 's'} out on every device` });
+    return { ok: true, count };
+  }
+  if (input.action === 'LIST_STAFF') {
+    const [staff, kitchens] = await Promise.all([listStaff(vendorId), kitchenLogins(vendorId)]);
+    return { ok: true, staff, kitchens: kitchens.flatMap((u) => (u.email ? [u.email] : [])).sort() };
+  }
+  if (input.action === 'SAVE_STAFF') {
+    const staff = await saveStaff(vendorId, { id: input.staffId, name: input.name, canApprove: input.canApprove, ...(input.pin ? { pin: input.pin } : {}) });
+    await audit({ action: 'SAVE_STAFF', summary: `Saved ${input.name}${input.canApprove ? ' (can approve cash back)' : ''}${input.pin ? ', new PIN' : ''}` });
+    return { ok: true, staff };
+  }
+  if (input.action === 'REMOVE_STAFF') {
+    const name = (await listStaff(vendorId)).find((m) => m.id === input.staffId)?.name ?? input.staffId;
+    const staff = await removeStaff(vendorId, input.staffId);
+    await audit({ action: 'REMOVE_STAFF', summary: `Removed ${name}` });
+    return { ok: true, staff };
+  }
 
   if (input.action === 'UPDATE_SETTINGS') {
     if (input.open === input.close) throw new HttpsError('invalid-argument', 'Opening and closing time cannot be the same.');
     if (!ownUpload(input.logoUrl, vendorId)) throw new HttpsError('invalid-argument', 'Upload the logo from this page again.');
     await vendorRef.update({
-      hours: { open: input.open, close: input.close },
+      // Weekly days off and holidays stay as they are when an older page saves without them.
+      hours: {
+        open: input.open,
+        close: input.close,
+        ...((input.week ?? current.hours?.week) ? { week: input.week ?? current.hours?.week } : {}),
+        ...((input.holidays ?? current.hours?.holidays) ? { holidays: [...new Set(input.holidays ?? current.hours?.holidays ?? [])].filter((d) => d >= getIstDateKey()).sort() } : {}),
+      },
+      ...(input.counterNote !== undefined ? { counterNote: input.counterNote || null } : {}),
+      ...(input.fssai !== undefined ? { fssai: input.fssai || null } : {}),
+      ...(input.gstin !== undefined ? { gstin: input.gstin || null } : {}),
       defaultPrepMin: input.defaultPrepMin,
       fulfilmentMode: input.fulfilmentMode,
       logoUrl: input.logoUrl ? input.logoUrl : FieldValue.delete(),

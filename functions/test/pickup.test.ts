@@ -41,8 +41,8 @@ describe('pickup orders from the website', () => {
     expect(other.dailyNo).toBe(3);
   });
 
-  it('still refuses a bad table token', async () => {
-    await expect(call(startSession, { qrToken: 'nope' }, uniqueUid(), member())).rejects.toMatchObject({ code: 'invalid-argument' });
+  it('refuses the old table codes', async () => {
+    await expect(call(startSession, { qrToken: 'Q7xk2PqM9vR4tLw8nB3ydA' }, uniqueUid(), member())).rejects.toMatchObject({ code: 'invalid-argument' });
     await expect(call(startSession, { mode: 'table' }, uniqueUid(), member())).rejects.toMatchObject({ code: 'invalid-argument' });
   });
 

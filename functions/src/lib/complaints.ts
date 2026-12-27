@@ -31,18 +31,29 @@ export interface ComplaintInput {
   uid: string;
 }
 
+/** How often this diner complained and was refunded lately, for whoever judges the next one. Never shown to the diner. */
+async function complaintHistory(uid: string, thisId: string, now: number): Promise<{ priorComplaints: number; priorRefunds: number }> {
+  const since = now - 90 * 86_400_000;
+  const [issues, tickets] = await Promise.all([db.collection('issues').where('uid', '==', uid).limit(100).get(), db.collection('subOrders').where('uid', '==', uid).where('refund.paidBy', '==', 'shop').limit(100).get()]);
+  return {
+    priorComplaints: issues.docs.filter((d) => d.id !== thisId && d.id.startsWith('complaint_') && ((d.data().createdAt as number) ?? 0) > since).length,
+    priorRefunds: tickets.docs.filter((d) => ((d.data().ts?.placed as number) ?? 0) > since).length,
+  };
+}
+
 /** Opens the complaint, or adds to the open one. An answered complaint opens again with its history kept. */
 export async function fileComplaint(input: ComplaintInput, now = Date.now()): Promise<{ issueId: string; number: string }> {
   const id = complaintId(input.orderId, input.subOrderId);
   const number = complaintNumber(id);
   const ref = db.collection('issues').doc(id);
   const orderRef = db.collection('orders').doc(input.orderId);
+  const history = await complaintHistory(input.uid, id, now).catch(() => null);
   await db.runTransaction(async (tx) => {
     const prior = (await tx.get(ref)).data() as { entries?: unknown[] } | undefined;
     const entry = { from: 'diner', reason: input.reason, text: input.text, at: now };
     tx.set(
       ref,
-      { ...input, number, status: 'open', createdAt: now, entries: [...(prior?.entries ?? []), entry].slice(-20) },
+      { ...input, ...(history ?? {}), number, status: 'open', createdAt: now, entries: [...(prior?.entries ?? []), entry].slice(-20) },
       { merge: true }
     );
     const shown: OrderComplaint = { number, status: 'open', reply: null, at: now, repliedAt: null };

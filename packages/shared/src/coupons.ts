@@ -75,6 +75,8 @@ export interface CouponLine {
 export interface CouponContext {
   now: number;
   member: boolean;
+  /** Signed in, but the email was never confirmed (so not yet a member). */
+  emailUnconfirmed?: boolean;
   /** Orders this diner has placed before (from their customer summary). */
   previousOrders: number;
   /** Times this diner has already used this coupon. */
@@ -92,6 +94,9 @@ export function couponWorstCasePaise(c: Pick<Coupon, 'kind' | 'flatPaise' | 'max
 export type CouponResult = { ok: true; discountPaise: number; eligiblePaise: number } | { ok: false; reason: string };
 
 type Evaluable = PublicCoupon & Partial<Pick<Coupon, 'active' | 'startsAt' | 'totalLimit' | 'usedCount' | 'perCustomerLimit'>>;
+
+/** Offers limited per person need an account: a guest is a new person in every private window. */
+export const needsAccount = (c: Pick<Coupon, 'audience' | 'firstOrderOnly'> & Partial<Pick<Coupon, 'perCustomerLimit'>>): boolean => c.audience === 'MEMBERS' || c.firstOrderOnly || c.perCustomerLimit === 1;
 
 const rupees = (paise: number) => `₹${(paise / 100).toLocaleString('en-IN', { maximumFractionDigits: 2 })}`;
 
@@ -111,8 +116,8 @@ export function couponBlocked(c: Evaluable, ctx: Omit<CouponContext, 'totalBefor
   if (c.startsAt && ctx.now < c.startsAt) return 'This coupon has not started yet.';
   if (c.endsAt && ctx.now > c.endsAt) return 'This coupon has expired.';
   if (c.totalLimit != null && (c.usedCount ?? 0) >= c.totalLimit) return 'This coupon has been fully used.';
-  if (c.audience === 'MEMBERS' && !ctx.member) return 'Sign in to use this coupon.';
-  if (c.firstOrderOnly && ctx.previousOrders > 0) return 'This coupon is for your first order.';
+  if (needsAccount(c) && !ctx.member) return ctx.emailUnconfirmed ? 'Confirm your email to use this coupon: open the link we emailed you, then try again.' : 'Sign in to use this coupon. It works once per person.';
+  if (c.firstOrderOnly && ctx.previousOrders > 0) return 'This coupon is only for a first order, and you have ordered before.';
   if (c.perCustomerLimit != null && ctx.usedByDiner >= c.perCustomerLimit) {
     return c.perCustomerLimit === 1 ? "You've already used this coupon." : `You've used this coupon ${c.perCustomerLimit} times already.`;
   }
@@ -150,6 +155,6 @@ export function couponHeadline(c: Pick<PublicCoupon, 'kind' | 'percentBps' | 'fl
 /** What the cart gets back when a diner enters a code: the terms to preview the saving locally. */
 export interface CouponPreview {
   coupon: PublicCoupon;
-  context: Pick<CouponContext, 'member' | 'previousOrders' | 'usedByDiner'>;
+  context: Pick<CouponContext, 'member' | 'emailUnconfirmed' | 'previousOrders' | 'usedByDiner'>;
   perCustomerLimit: number;
 }

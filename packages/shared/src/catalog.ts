@@ -1,4 +1,4 @@
-import type { GlobalConfig, Vendor, VendorMenu } from './types/index';
+import type { CourtNotice, GlobalConfig, Vendor, VendorMenu } from './types/index';
 
 /**
  * What the diner's app downloads (see functions/src/catalog.ts): a heavy part that changes only when
@@ -18,13 +18,14 @@ export interface CatalogData {
 export interface CatalogStatus {
   v: string;
   builtAt: number;
-  vendors: Record<string, { acceptingOrders?: boolean; pausedUntil?: number | null }>;
+  vendors: Record<string, { acceptingOrders?: boolean; pausedUntil?: string | null }>;
   availability: Record<string, { vendorId: string; unavailable: Record<string, boolean>; updatedAt?: number }>;
   config: GlobalConfig | null;
+  /** An urgent message for everyone, until it runs out. */
+  notice?: CourtNotice | null;
   /**
-   * How much each dish is ordered, per shop: dishes ordered so far plus a small starting score for the
-   * usual favourites, so a new shop's list is not in random order (see functions/src/triggers/popularity.ts).
-   * The diner's menu lists the highest first.
+   * Which dishes are ordered most, per shop, as an order of rank only (the highest number is the most ordered).
+   * How many were sold is the shop's business and never leaves the server.
    */
   popular?: Record<string, Record<string, number>>;
 }

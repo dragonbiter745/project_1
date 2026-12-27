@@ -7,6 +7,22 @@ service cloud.firestore {
     function isMaster() {
       return signedIn() && request.auth.token.role == 'master';
     }
+    // What a court login may do (functions/src/lib/guard.ts has the same list). A login made before levels existed
+    // carries none and counts as a founder's.
+    function level() {
+      return request.auth.token.get('level', 'owner');
+    }
+    // Runs the court: shops, settings, customers.
+    function runsCourt() {
+      return isMaster() && level() in ['owner', 'manager'];
+    }
+    // Sees payments and payouts.
+    function seesMoney() {
+      return isMaster() && level() in ['owner', 'finance', 'viewer'];
+    }
+    function isFounder() {
+      return isMaster() && level() == 'owner';
+    }
     // A shop's finance login: read-only money figures for that one shop (payouts go through financeAction).
     function isShopFinance(vendorId) {
       return signedIn() && request.auth.token.role == 'vendorFinance' && request.auth.token.vendorId == vendorId;
@@ -35,13 +51,14 @@ service cloud.firestore {
 
     match /venues/{venueId} {
       allow read: if isMaster() || isStaff();
-      allow write: if isMaster();
+      allow write: if runsCourt();
     }
 
     // Qrave's equipment and supplies at each campus (company console Inventory). Court manager only.
     match /inventory/{itemId} {
-      allow read, delete: if isMaster();
-      allow create, update: if isMaster()
+      allow read: if isMaster();
+      allow delete: if runsCourt();
+      allow create, update: if runsCourt()
         && request.resource.data.keys().hasOnly(['id', 'name', 'detail', 'kind', 'venueId', 'inUse', 'spare', 'reorderAt', 'unitCostPaise', 'updatedAt'])
         && request.resource.data.id == itemId
         && request.resource.data.name is string && request.resource.data.name.size() > 0 && request.resource.data.name.size() <= 80
@@ -57,7 +74,7 @@ service cloud.firestore {
     // Every stock change, kept as history: added, never edited or removed.
     match /inventoryLog/{entryId} {
       allow read: if isMaster();
-      allow create: if isMaster()
+      allow create: if runsCourt()
         && request.resource.data.keys().hasOnly(['id', 'itemId', 'itemName', 'spareDelta', 'inUseDelta', 'note', 'at', 'by'])
         && request.resource.data.id == entryId
         && request.resource.data.itemId is string
@@ -68,23 +85,32 @@ service cloud.firestore {
       allow update, delete: if false;
     }
 
+    // Who paused a shop is shown to everyone who runs it, so a login can only sign its own name to it.
+    function honestPause(who) {
+      let d = request.resource.data;
+      return (d.get('pausedBy', null) == null || d.pausedBy == who || d.pausedBy == resource.data.get('pausedBy', null))
+        && (d.get('pauseReason', null) == null || (d.pauseReason is string && d.pauseReason.size() <= 80));
+    }
+
     // Shop status: kitchens may only pause/resume and set their prep time.
     match /vendors/{vendorId} {
       allow read: if canSeeShop(vendorId);
       // A shop with orders, payouts and reports behind it must never vanish from a console click:
       // removal goes through shopAdmin DELETE_SHOP, which archives a shop that has history.
-      allow create: if isMaster();
+      allow create: if runsCourt();
       allow delete: if false;
-      allow update: if isMaster()
+      allow update: if runsCourt()
         // The shop admin login may pause and resume its own shop from Home, and nothing else on this document.
         // A shop the court manager closed (managerHold) can only be reopened by the manager.
-        || (isShopFinance(vendorId) && onlyChanges(['acceptingOrders', 'pausedUntil', 'updatedAt'])
+        || (isShopFinance(vendorId) && onlyChanges(['acceptingOrders', 'pausedUntil', 'pausedBy', 'pauseReason', 'updatedAt'])
+            && honestPause('owner')
             && request.resource.data.acceptingOrders is bool
             && (request.resource.data.acceptingOrders == false || resource.data.get('managerHold', false) != true)
             && (!('pausedUntil' in request.resource.data) || request.resource.data.pausedUntil == null
                 || (request.resource.data.pausedUntil is string && request.resource.data.pausedUntil.size() <= 40))
             && (!('updatedAt' in request.resource.data) || request.resource.data.updatedAt is int))
-        || (isVendor(vendorId) && onlyChanges(['acceptingOrders', 'pausedUntil', 'defaultPrepMin', 'updatedAt'])
+        || (isVendor(vendorId) && onlyChanges(['acceptingOrders', 'pausedUntil', 'pausedBy', 'pauseReason', 'defaultPrepMin', 'updatedAt'])
+            && honestPause('kitchen')
             && request.resource.data.acceptingOrders is bool
             && (request.resource.data.acceptingOrders == false || resource.data.get('managerHold', false) != true)
             // Rendered by the master and kitchen screens: an ISO time or null, and a numeric stamp.
@@ -103,35 +129,38 @@ service cloud.firestore {
         && request.resource.data.keys().hasOnly(['vendorId', 'at'])
         && request.resource.data.vendorId == vendorId
         && request.resource.data.at == request.time;
-      allow delete: if isMaster();
+      allow delete: if runsCourt();
     }
 
     // Menus and prices are changed by the court manager only; prices are re-checked server-side anyway.
     match /menus/{vendorId} {
       allow read: if canSeeShop(vendorId);
-      allow write: if isMaster();
+      allow write: if runsCourt();
     }
 
     // Sold-out toggles: the shop's own staff, only the stock map.
     match /availability/{vendorId} {
       allow read: if canSeeShop(vendorId);
-      allow create, update: if isMaster()
+      allow create, update: if runsCourt()
         || ((isVendor(vendorId) || isShopFinance(vendorId))
             && request.resource.data.vendorId == vendorId
             && request.resource.data.unavailable is map
             && request.resource.data.unavailable.size() <= 500
-            && request.resource.data.keys().hasOnly(['vendorId', 'unavailable', 'updatedAt']));
-      allow delete: if isMaster();
+            && request.resource.data.keys().hasOnly(['vendorId', 'unavailable', 'today', 'updatedAt'])
+            && request.resource.data.get('today', {}) is map
+            && request.resource.data.get('today', {}).size() <= 500);
+      allow delete: if runsCourt();
     }
 
     match /sessions/{sessionId} {
-      allow read: if isOwner(resource.data.uid) || isMaster();
+      allow read: if isOwner(resource.data.uid) || runsCourt();
       allow write: if false;
     }
 
     match /orders/{orderId} {
+      // Orders carry phone numbers, so a view-only login does not read them (it has the tickets).
       allow read: if isOwner(resource.data.uid)
-        || isMaster()
+        || (isMaster() && level() != 'viewer')
         || (isStaff() && resource.data.source == 'counter' && isVendor(resource.data.vendorId));
       // Counter orders are created by createCheckout (source: 'counter'), which re-prices them and checks the
       // staff member's shop. A client-side create would let a kitchen login write any status or total.
@@ -145,32 +174,38 @@ service cloud.firestore {
 
     // Money sent to shops. Written only by the financeAction function, never deleted.
     match /payouts/{payoutId} {
-      allow read: if isMaster() || isShopFinance(resource.data.vendorId);
+      allow read: if seesMoney() || isShopFinance(resource.data.vendorId);
       allow write: if false;
     }
 
-    // Founder books (capital, expenses, drawings, profit shares): the court manager only.
+    // Legal and bank details of a shop. Written by vendorAccess; never readable by its kitchen login or by diners.
+    match /shopPrivate/{vendorId} {
+      allow read: if (isMaster() && level() != 'viewer') || isShopFinance(vendorId);
+      allow write: if false;
+    }
+
+    // Founder books (capital, expenses, drawings, profit shares): founders only.
     match /founders/{docId} {
-      allow read: if isMaster();
+      allow read: if isFounder();
       allow write: if false;
     }
     match /founderLedger/{entryId} {
-      allow read: if isMaster();
+      allow read: if isFounder();
       allow write: if false;
     }
 
     match /users/{uid} {
-      allow read: if isOwner(uid) || isMaster();
+      allow read: if isOwner(uid) || runsCourt();
       allow write: if false;
     }
 
     // Customer analytics, kept by the server: a diner may see their own summary, the court manager all.
     match /customers/{uid} {
-      allow read: if isOwner(uid) || isMaster();
+      allow read: if isOwner(uid) || runsCourt();
       allow write: if false;
     }
     match /visits/{id} {
-      allow read: if isMaster();
+      allow read: if runsCourt();
       allow write: if false;
     }
 
@@ -198,21 +233,21 @@ service cloud.firestore {
       allow write: if false;
     }
     match /inbox/{id} {
-      allow read: if isOwner(resource.data.uid) || isMaster();
+      allow read: if isOwner(resource.data.uid) || runsCourt();
       allow update: if isOwner(resource.data.uid) && onlyChanges(['readAt']) && request.resource.data.readAt is int;
       allow create, delete: if false;
     }
     match /announcements/{id} {
-      // A kitchen reads only messages for every shop or for its own (matches the app's query).
+      // A shop login (kitchen or owner) reads only messages for every shop or for its own (matches the app's query).
       allow read: if isMaster()
-        || (signedIn() && (request.auth.token.role == 'vendorAdmin' || request.auth.token.role == 'vendorStaff')
+        || (isStaff()
             && request.auth.token.vendorId is string
             && resource.data.audience.hasAny(['ALL', request.auth.token.vendorId]));
       allow write: if false;
     }
 
     match /pointsLedger/{id} {
-      allow read: if isOwner(resource.data.uid) || isMaster();
+      allow read: if isOwner(resource.data.uid) || runsCourt();
       allow write: if false;
     }
 
@@ -220,13 +255,22 @@ service cloud.firestore {
     match /issues/{id} {
       // A shop (owner and kitchen) sees the problems diners reported on its own tickets (queried by its vendorId).
       allow read: if isMaster() || (resource.data.vendorId is string && (isShopFinance(resource.data.vendorId) || isVendor(resource.data.vendorId)));
-      allow update: if isMaster();
+      allow update: if false;
       allow create, delete: if false;
     }
 
     match /config/{configId} {
       allow read: if isMaster() || isStaff();
-      allow write: if isMaster();
+      // The activity log takes the name from here, so it has to be the caller's own. Prices, tax and switches are
+      // checked: a slip of the finger must not make every order wrong.
+      allow create, update: if runsCourt() && configId == 'global'
+        && request.resource.data.updatedBy == request.auth.token.get('email', '')
+        && request.resource.data.flags is map
+        && request.resource.data.gstPct is number && request.resource.data.gstPct >= 0 && request.resource.data.gstPct <= 28
+        && request.resource.data.taxInclusive is bool
+        && request.resource.data.platformFeePaise is int && request.resource.data.platformFeePaise >= 0 && request.resource.data.platformFeePaise <= 2000
+        && (!('maxOrderPaise' in request.resource.data) || (request.resource.data.maxOrderPaise is int && request.resource.data.maxOrderPaise >= 10000 && request.resource.data.maxOrderPaise <= 5000000));
+      allow delete: if false;
     }
 
     match /auditLogs/{logId} {
@@ -236,7 +280,7 @@ service cloud.firestore {
 
     // Proof of consent (DPDP s.6): written only by accountAction, readable by the court manager for audits.
     match /consentLog/{id} {
-      allow read: if isMaster();
+      allow read: if runsCourt();
       allow write: if false;
     }
 
@@ -261,16 +305,16 @@ service cloud.firestore {
       allow read, write: if false;
     }
     match /reconciliationReports/{id} {
-      allow read: if isMaster();
+      allow read: if (isMaster() && level() != 'viewer');
       allow write: if false;
     }
     // What reached the bank each day, and chargebacks: written by functions, read by the court manager.
     match /settlementReports/{id} {
-      allow read: if isMaster();
+      allow read: if (isMaster() && level() != 'viewer');
       allow write: if false;
     }
     match /disputes/{id} {
-      allow read: if isMaster();
+      allow read: if (isMaster() && level() != 'viewer');
       allow write: if false;
     }
     // Sweeper health for the Money health page.
@@ -294,6 +338,19 @@ service cloud.firestore {
       allow read, write: if false;
     }
     match /vendorAccess/{id} {
+      allow read, write: if false;
+    }
+    // Staff PINs (hashed), blocked diners, one-per-person offer records and the court's own logins: functions only.
+    match /staffPins/{id} {
+      allow read, write: if false;
+    }
+    match /blockedDiners/{id} {
+      allow read, write: if false;
+    }
+    match /couponPeople/{id} {
+      allow read, write: if false;
+    }
+    match /teamAccess/{id} {
       allow read, write: if false;
     }
     match /mailOutbox/{id} {

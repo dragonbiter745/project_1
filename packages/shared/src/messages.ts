@@ -9,13 +9,17 @@ export type CampaignAudience =
   | { kind: 'SHOP'; vendorId: string }
   | { kind: 'CATEGORY'; vendorId: string; categoryId: string }
   | { kind: 'PEOPLE'; uids: string[] }
-  | { kind: 'KITCHENS'; vendorIds: string[] };
+  | { kind: 'KITCHENS'; vendorIds: string[] }
+  /** Food safety and closures only: every open screen, every phone with alerts, every kitchen. Needs no consent to offers. */
+  | { kind: 'EVERYONE' };
 
-export type CampaignStatus = 'SCHEDULED' | 'SENDING' | 'SENT' | 'CANCELLED' | 'FAILED';
+export type CampaignStatus = 'SCHEDULED' | 'SENDING' | 'SENT' | 'CANCELLED' | 'FAILED' | 'RECALLED';
 
 export interface CampaignStats {
-  /** Signed-in diners (or kitchens) it was meant for. */
+  /** Diners who said yes to offers (or kitchens) it went to. */
   recipients: number;
+  /** Diners in the group who never said yes to offers: they get nothing. */
+  skipped?: number;
   /** Inbox messages written. */
   inbox: number;
   /** Diners who agreed to offers and have a phone set up for notifications. */
@@ -57,6 +61,7 @@ export interface Announcement {
   body: string;
   /** 'ALL' or the vendor ids it is for. */
   audience: string[];
+  urgent?: boolean;
   createdAt: number;
   expiresAt: number;
 }
@@ -80,6 +85,8 @@ export function audienceLabel(a: CampaignAudience, names: { shop?: (id: string) 
       return `Ordered ${names.category?.(a.vendorId, a.categoryId) ?? 'a category'}`;
     case 'PEOPLE':
       return `${a.uids.length} chosen ${a.uids.length === 1 ? 'diner' : 'diners'}`;
+    case 'EVERYONE':
+      return 'Everyone (urgent)';
     case 'KITCHENS':
       return a.vendorIds.includes('ALL') ? 'Every kitchen' : `${a.vendorIds.length} ${a.vendorIds.length === 1 ? 'kitchen' : 'kitchens'}`;
   }

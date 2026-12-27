@@ -21,6 +21,10 @@ export interface CustomerRecord {
   /** Orders paid online or placed to pay at the counter (before refunds). */
   orders: number;
   spendPaise: number;
+  /** Of those orders, the ones every shop refused: they do not use up a first-order offer. */
+  failedOrders?: number;
+  /** Stopped from ordering by the court manager. */
+  blocked?: { at: number; by: string; reason: string } | null;
   lastOrderAt?: number;
   byVendor?: Record<string, { orders: number; spendPaise: number }>;
   /** Dishes ordered per menu category, keyed `${vendorId}__${categoryId}`. */

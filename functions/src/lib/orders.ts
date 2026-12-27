@@ -214,9 +214,23 @@ export async function materializePaidOrder(orderId: string, payment: { amountPai
     });
     writeTickets(tx, orderId, order, reads, now, 'ONLINE', tokens);
     writeCustomerOrder(tx, order, now);
+    // They paid: earlier unfinished tries were a bad bank day, not abuse.
+    if (order.uid) tx.delete(db.collection('checkoutStrikes').doc(order.uid));
     writeCouponUse(tx, order, now, orderId, holdOwner);
     return 'created';
   }));
+}
+
+/** An order every shop refused is not a "first order": counted once per order, so a first-order offer still works. */
+async function uncountFailedOrder(orderId: string): Promise<void> {
+  const ref = db.collection('orders').doc(orderId);
+  await db.runTransaction(async (tx) => {
+    const o = (await tx.get(ref)).data() as (Order & { failedCounted?: boolean }) | undefined;
+    if (!o?.uid || o.failedCounted || o.source === 'counter') return;
+    const customer = await tx.get(db.collection('customers').doc(o.uid));
+    tx.update(ref, { failedCounted: true });
+    if (customer.exists) tx.update(customer.ref, { failedOrders: FieldValue.increment(1) });
+  });
 }
 
 /** Recomputes an order's status from its tickets after any ticket changes. */
@@ -236,7 +250,10 @@ export async function syncParentStatus(orderId: string): Promise<void> {
     })
   );
   // Nothing was eaten: hand the diner's coupon use back.
-  if (allFailed) await releaseCouponUse(orderId);
+  if (allFailed) {
+    await releaseCouponUse(orderId);
+    await uncountFailedOrder(orderId);
+  }
 }
 
 /** A ticket's share of what the diner actually paid (GST and fees included), in paise. */
@@ -247,6 +264,7 @@ export function refundShare(order: Pick<Order, 'totals'>, ticketSubtotalPaise: n
 }
 
 export const timelineKey: Record<string, string> = {
+  NEW: 'placed',
   ACCEPTED: 'accepted',
   PREPARING: 'preparing',
   READY: 'ready',

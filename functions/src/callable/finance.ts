@@ -15,6 +15,7 @@ import {
   type FounderEntry,
   type FounderIncome,
   type Granularity,
+  type MasterLevel,
   type Partner,
   type Payout,
   type PeriodTotals,
@@ -25,7 +26,7 @@ import {
 } from '@foodcourt/shared';
 import { RAZORPAY_SECRETS, REGION } from '../config';
 import { db } from '../db';
-import { limitLocal, limitShared, requireSecondFactor, requireUid, roleOf } from '../lib/guard';
+import { MONEY, levelOf, limitLocal, limitShared, requireLevel, requireSecondFactor, requireUid, roleOf } from '../lib/guard';
 import { retryRefund } from '../lib/refunds';
 import { getCapturedPayment } from '../lib/razorpay';
 import { settleCapture } from '../lib/payments';
@@ -65,12 +66,20 @@ function buildEntry(e: EntryInput, now: number, by: string): Omit<FounderEntry, 
   };
 }
 
-/** Court income and payouts: the court manager only. */
-function requireCourt(req: CallableRequest): string {
-  const uid = requireUid(req);
-  if (roleOf(req).role !== 'master') throw new HttpsError('permission-denied', 'Only the court manager can open this.');
+/** Court income and payouts: the money logins only. */
+function requireCourt(req: CallableRequest, allowed: MasterLevel[] = MONEY): string {
+  const uid = requireLevel(req, allowed, 'Only the court manager can open this.');
   requireSecondFactor(req);
   return uid;
+}
+
+/** What the court still owes one shop, over all time, after everything already sent. */
+export async function balanceOwed(vendorId: string): Promise<number> {
+  const [ever, paid] = await Promise.all([
+    periodTotals(vendorId, ALL_TIME),
+    db.collection('payouts').where('vendorId', '==', vendorId).where('status', '==', 'RECORDED').select('amountPaise').get(),
+  ]);
+  return ever.payablePaise - paid.docs.reduce((n, d) => n + ((d.data().amountPaise as number) ?? 0), 0);
 }
 
 /** A span of IST days (inclusive), or of placed-at times in ms [start, end). */
@@ -303,7 +312,7 @@ export const shopReport = onCall({ region: REGION, maxInstances: 20, timeoutSeco
   const uid = requireUid(req);
   const { role, vendorId: own } = roleOf(req);
   const asked = typeof (req.data as { vendorId?: unknown })?.vendorId === 'string' ? (req.data as { vendorId: string }).vendorId : null;
-  const vendorId = role === 'vendorFinance' ? own : role === 'master' ? asked : null;
+  const vendorId = role === 'vendorFinance' ? own : levelOf(req) && levelOf(req) !== 'manager' ? asked : null;
   if (!vendorId) throw new HttpsError('permission-denied', "Only the shop's finance login can open this.");
   limitLocal(`shop-report:${uid}`, 30, 60);
   const parsed = FinanceReportSchema.safeParse(req.data);
@@ -312,7 +321,7 @@ export const shopReport = onCall({ region: REGION, maxInstances: 20, timeoutSeco
 });
 
 export const financeReport = onCall({ region: REGION, maxInstances: 10, timeoutSeconds: 60 }, async (req) => {
-  const uid = requireCourt(req);
+  const uid = requireCourt(req, ['owner', 'finance', 'viewer']);
   limitLocal(`finance-report:${uid}`, 30, 60);
   const parsed = FinanceReportSchema.safeParse(req.data);
   if (!parsed.success) throw new HttpsError('invalid-argument', parsed.error.issues[0]?.message ?? 'Invalid date range.');
@@ -325,6 +334,8 @@ export const financeAction = onCall({ region: REGION, secrets: RAZORPAY_SECRETS,
   const parsed = FinanceActionSchema.safeParse(req.data);
   if (!parsed.success) throw new HttpsError('invalid-argument', parsed.error.issues[0]?.message ?? 'Invalid request.');
   const input = parsed.data;
+  // The founders' own books: capital, drawings, shares.
+  if (input.action === 'SET_PARTNERS' || input.action === 'RECORD_ENTRY' || input.action === 'VOID_ENTRY') requireLevel(req, ['owner']);
   const by = typeof req.auth?.token.email === 'string' ? req.auth.token.email : uid;
   const now = Date.now();
   const audit = (details: Record<string, unknown>) => db.collection('auditLogs').add({ at: now, by, area: 'finance', ...details });
@@ -336,11 +347,7 @@ export const financeAction = onCall({ region: REGION, secrets: RAZORPAY_SECRETS,
     // Same person + same form submission → same payout id, so a double tap records it once.
     const id = 'p' + crypto.createHash('sha256').update(`${uid}:${input.requestKey}`).digest('hex').slice(0, 20);
     // Paying a shop more than the court owes it is allowed (an advance, a correction) but never by accident.
-    const [ever, paidSnap] = await Promise.all([
-      periodTotals(input.vendorId, ALL_TIME),
-      db.collection('payouts').where('vendorId', '==', input.vendorId).where('status', '==', 'RECORDED').select('amountPaise').get(),
-    ]);
-    const owed = ever.payablePaise - paidSnap.docs.reduce((n, d) => n + ((d.data().amountPaise as number) ?? 0), 0);
+    const owed = await balanceOwed(input.vendorId);
     if (input.amountPaise > owed && !input.overBalanceReason) {
       throw new HttpsError('failed-precondition', `That is more than the ${(Math.max(0, owed) / 100).toFixed(2)} rupees the court owes this shop. Say why to record it anyway.`);
     }
@@ -463,8 +470,13 @@ export const financeAction = onCall({ region: REGION, secrets: RAZORPAY_SECRETS,
 
   const ref = db.collection('vendors').doc(input.vendorId);
   if (!(await ref.get()).exists) throw new HttpsError('not-found', 'No such shop.');
+  const was = (await ref.get()).data() as Vendor;
   await ref.update({ feePct: input.feePct, perOrderFeePaise: input.perOrderFeePaise, updatedAt: now });
-  await audit({ action: 'SET_COMMISSION', vendorId: input.vendorId, feePct: input.feePct, perOrderFeePaise: input.perOrderFeePaise });
+  await audit({ action: 'SET_COMMISSION', vendorId: input.vendorId, feePct: input.feePct, perOrderFeePaise: input.perOrderFeePaise, was: { feePct: was.feePct ?? 0, perOrderFeePaise: was.perOrderFeePaise ?? 0 } });
+  // The shop is told: its share changes from the next order.
+  if (was.feePct !== input.feePct || was.perOrderFeePaise !== input.perOrderFeePaise) {
+    await db.collection('announcements').add({ title: 'Your Qrave commission changed', body: `From now on it is ${input.feePct}% plus ₹${input.perOrderFeePaise / 100} an order (it was ${was.feePct ?? 0}% plus ₹${(was.perOrderFeePaise ?? 0) / 100}). Orders already placed keep the old rate.`, audience: [input.vendorId], createdAt: now, expiresAt: now + 7 * 86_400_000 });
+  }
   return { vendorId: input.vendorId };
 });
 
@@ -490,7 +502,7 @@ export async function buildFounderIncome(months = 12, today = getIstDateKey()): 
 }
 
 export const founderReport = onCall({ region: REGION, maxInstances: 5, timeoutSeconds: 60 }, async (req) => {
-  const uid = requireCourt(req);
+  const uid = requireCourt(req, ['owner']);
   limitLocal(`founder-report:${uid}`, 20, 60);
   return buildFounderIncome();
 });

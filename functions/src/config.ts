@@ -21,6 +21,7 @@ export const MAIL_FROM = defineString('MAIL_FROM', { default: 'Qrave <accounts@g
 /** Where the emailed set-password link lands: kitchen logins open the kitchen display, finance logins shop admin. */
 export const VENDOR_URL = defineString('VENDOR_URL', { default: 'https://reva-nest-vendor.web.app' });
 export const SHOP_ADMIN_URL = defineString('SHOP_ADMIN_URL', { default: 'https://reva-nest-admin.web.app' });
+export const MASTER_URL = defineString('MASTER_URL', { default: 'https://master.getqrave.in' });
 /** Public home of the logo used inside emails (mail clients cannot load app assets). */
 export const BRAND_URL = defineString('BRAND_URL', { default: 'https://getqrave.in' });
 

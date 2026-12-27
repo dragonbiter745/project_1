@@ -4,7 +4,7 @@ import { startSession } from '../src/callable/startSession';
 import { createCheckout } from '../src/callable/createCheckout';
 import { mergeGuest } from '../src/callable/account';
 import { buildCustomerInsights, customerInsights } from '../src/callable/customers';
-import { QR, call, resetDb, seed, sessionFor, uniqueUid } from './helpers';
+import { call, placeOrder, resetDb, seed, sessionFor, uniqueUid } from './helpers';
 
 const cart = [
   { itemId: 'rm-1', vendorId: 'v-rm', name: 'Paneer Roll', pricePaise: 1, veg: true, qty: 2 },
@@ -17,13 +17,13 @@ afterEach(() => vi.useRealTimers());
 describe('customer analytics', () => {
   beforeEach(async () => {
     await resetDb();
-    await seed({ paymentsEnabled: false });
+    await seed({ paymentsEnabled: true });
   });
 
   it('counts one visit per diner per day, however often they scan', async () => {
     const uid = uniqueUid();
-    await call(startSession, { qrToken: QR }, uid);
-    await call(startSession, { qrToken: QR }, uid);
+    await call(startSession, { mode: 'pickup' }, uid);
+    await call(startSession, { mode: 'pickup' }, uid);
     const c = (await db.doc(`customers/${uid}`).get()).data()!;
     expect(c).toMatchObject({ uid, visits: 1, orders: 0, spendPaise: 0, member: false });
     expect(c.firstSeenAt).toBe(c.lastSeenAt);
@@ -34,10 +34,10 @@ describe('customer analytics', () => {
 
   it('counts a return visit on another day as a second, non-first visit', async () => {
     const uid = uniqueUid();
-    await call(startSession, { qrToken: QR }, uid);
+    await call(startSession, { mode: 'pickup' }, uid);
     vi.useFakeTimers({ toFake: ['Date'] });
     vi.setSystemTime(Date.now() + DAY);
-    await call(startSession, { qrToken: QR }, uid);
+    await call(startSession, { mode: 'pickup' }, uid);
     expect((await db.doc(`customers/${uid}`).get()).data()!.visits).toBe(2);
     const visits = await db.collection('visits').where('uid', '==', uid).get();
     expect(visits.docs.map((d) => d.data().first).sort()).toEqual([false, true]);
@@ -46,9 +46,9 @@ describe('customer analytics', () => {
   it('adds each confirmed order to the diner: spend, shops and menu categories', async () => {
     const uid = uniqueUid();
     const sessionId = await sessionFor(startSession, uid);
-    const { orderId } = await call(createCheckout, { sessionId, checkoutKey: 'cust-key-0001', items: cart }, uid);
+    const { orderId } = await placeOrder(createCheckout, { sessionId, checkoutKey: 'cust-key-0001', items: cart }, uid);
     // A retried checkout returns the same order and must not count it twice.
-    await call(createCheckout, { sessionId, checkoutKey: 'cust-key-0001', items: cart }, uid);
+    await placeOrder(createCheckout, { sessionId, checkoutKey: 'cust-key-0001', items: cart }, uid);
     const c = (await db.doc(`customers/${uid}`).get()).data()!;
     expect(c).toMatchObject({
       orders: 1,
@@ -66,7 +66,7 @@ describe('customer analytics', () => {
     const guest = uniqueUid('guest');
     const member = uniqueUid('member');
     const sessionId = await sessionFor(startSession, guest);
-    await call(createCheckout, { sessionId, checkoutKey: 'cust-key-0002', items: cart.slice(0, 1) }, guest);
+    await placeOrder(createCheckout, { sessionId, checkoutKey: 'cust-key-0002', items: cart.slice(0, 1) }, guest);
     await db.doc(`customers/${member}`).set({ uid: member, member: true, visits: 4, orders: 3, spendPaise: 30000, firstSeenAt: 1000, lastSeenAt: 2000, byVendor: { 'v-rm': { orders: 3, spendPaise: 30000 } } });
     await mergeGuest(guest, member);
     expect((await db.doc(`customers/${guest}`).get()).exists).toBe(false);
@@ -84,8 +84,8 @@ describe('customer analytics', () => {
     const b = uniqueUid();
     const sa = await sessionFor(startSession, a);
     await sessionFor(startSession, b);
-    await call(createCheckout, { sessionId: sa, checkoutKey: 'cust-key-0003', items: cart.slice(1) }, a);
-    await call(createCheckout, { sessionId: sa, checkoutKey: 'cust-key-0004', items: cart.slice(1) }, a);
+    await placeOrder(createCheckout, { sessionId: sa, checkoutKey: 'cust-key-0003', items: cart.slice(1) }, a);
+    await placeOrder(createCheckout, { sessionId: sa, checkoutKey: 'cust-key-0004', allowRepeat: true, items: cart.slice(1) }, a);
 
     const r = await buildCustomerInsights(7);
     expect(r).toMatchObject({ totalCustomers: 2, newInRange: 2, activeInRange: 2, lapsed: 0, ordered: 1, repeat: 1, totalOrders: 2, totalSpendPaise: 14000, granularity: 'day' });

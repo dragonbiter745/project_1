@@ -4,7 +4,8 @@ import { db } from '../db';
 
 // A diner who keeps opening payments and walking away creates a Razorpay order and an unpaid order each
 // time. Each one that expires unpaid is a strike against that account (never the IP: a campus shares a few
-// addresses). Two are free; from the third, new checkouts wait 5, 10, 20 ... minutes, at most 2 hours.
+// addresses). Four are free, because a bank having a bad day looks just like this; from the fifth, new checkouts
+// wait 2, 4, 8 ... minutes, at most 15. A payment that goes through wipes the record.
 // Strikes start again from zero once the last one is more than 6 hours old, and the record deletes itself.
 
 export interface Strikes {
@@ -14,9 +15,9 @@ export interface Strikes {
   expireAt: Timestamp;
 }
 
-const FREE = 2;
-const BASE_MS = 5 * 60_000;
-const MAX_MS = 2 * 3_600_000;
+const FREE = 4;
+const BASE_MS = 2 * 60_000;
+const MAX_MS = 15 * 60_000;
 const RESET_AFTER_MS = 6 * 3_600_000;
 
 export const strikesRef = (uid: string) => db.collection('checkoutStrikes').doc(uid);

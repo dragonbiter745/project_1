@@ -61,8 +61,8 @@ describe('evaluateCoupon', () => {
 
   it('explains why it does not apply', () => {
     expect(evaluateCoupon({ ...pct, minOrderPaise: 30000 }, lines, ctx)).toEqual({ ok: false, reason: 'Add ₹50 more of eligible dishes to use this coupon.' });
-    expect(evaluateCoupon({ ...pct, audience: 'MEMBERS' }, lines, { ...ctx, member: false })).toMatchObject({ reason: 'Sign in to use this coupon.' });
-    expect(evaluateCoupon({ ...pct, firstOrderOnly: true }, lines, { ...ctx, previousOrders: 2 })).toMatchObject({ reason: 'This coupon is for your first order.' });
+    expect(evaluateCoupon({ ...pct, audience: 'MEMBERS' }, lines, { ...ctx, member: false })).toMatchObject({ reason: expect.stringMatching(/^Sign in to use this coupon/) });
+    expect(evaluateCoupon({ ...pct, firstOrderOnly: true }, lines, { ...ctx, previousOrders: 2 })).toMatchObject({ reason: expect.stringMatching(/only for a first order/) });
     expect(evaluateCoupon({ ...pct, perCustomerLimit: 1 } as never, lines, { ...ctx, usedByDiner: 1 })).toMatchObject({ reason: "You've already used this coupon." });
     expect(evaluateCoupon({ ...pct, endsAt: 500 }, lines, ctx)).toMatchObject({ reason: 'This coupon has expired.' });
   });
@@ -125,7 +125,7 @@ describe('coupons at checkout', () => {
     };
     return webhookCall(razorpayWebhook as any, body, { 'x-razorpay-signature': sign(JSON.stringify(body)) });
   };
-  const checkout = (key: string, couponCode?: string, who = uid, extra: Record<string, unknown> = {}) =>
+  const checkout = (key: string, couponCode?: string, who = uid, extra: Record<string, unknown> = google) =>
     call(createCheckout, { sessionId, checkoutKey: key, items: rollAndDosa, customerPhone: '9123456780', ...(couponCode ? { couponCode } : {}) }, who, extra);
 
   it('charges the diner less while each shop keeps its full price and commission', async () => {
@@ -135,7 +135,7 @@ describe('coupons at checkout', () => {
     expect(gatewayCalls[0]!.body.amount).toBe(FULL - 5000);
     const order = (await db.doc(`orders/${res.orderId}`).get()).data()!;
     expect(order.totals).toMatchObject({ subtotalPaise: FULL, discountPaise: 5000, totalPaise: FULL - 5000 });
-    expect(order.coupon).toEqual({ code: 'ROLL50', title: 'Launch week', discountPaise: 5000 });
+    expect(order.coupon).toEqual({ code: 'ROLL50', title: 'Launch week', discountPaise: 5000, person: expect.stringMatching(/^[0-9a-f]{40}$/) });
 
     expect((await pay(res.orderId, FULL - 5000)).status).toBe(200);
     const rm = (await db.doc(`subOrders/${res.orderId}__v-rm`).get()).data()!;
@@ -159,13 +159,13 @@ describe('coupons at checkout', () => {
     await pay(first.orderId, FULL - 1000);
     // Pressing Pay again straight after paying shows the paid order; asking for a second one finds the coupon used.
     expect(await checkout('coupon-key-04', 'ONCE')).toMatchObject({ orderId: first.orderId, alreadyPaid: true });
-    await expect(call(createCheckout, { sessionId, checkoutKey: 'coupon-key-05b', items: rollAndDosa, customerPhone: '9123456780', couponCode: 'ONCE', allowRepeat: true }, uid)).rejects.toMatchObject({ message: "You've already used this coupon." });
+    await expect(call(createCheckout, { sessionId, checkoutKey: 'coupon-key-05b', items: rollAndDosa, customerPhone: '9123456780', couponCode: 'ONCE', allowRepeat: true }, uid, google)).rejects.toMatchObject({ message: "You've already used this coupon." });
   });
 
   it('moves the coupon to a changed cart by closing the first payment, so two payable orders never share it', async () => {
     await createCoupon({ code: 'MOVES', kind: 'FLAT', flatPaise: 1000 });
     const first = await checkout('coupon-move-01', 'MOVES');
-    const second = await call<any>(createCheckout, { sessionId, items: [rollAndDosa[0]!], customerPhone: '9123456780', couponCode: 'MOVES', checkoutKey: 'coupon-move-02' }, uid);
+    const second = await call<any>(createCheckout, { sessionId, items: [rollAndDosa[0]!], customerPhone: '9123456780', couponCode: 'MOVES', checkoutKey: 'coupon-move-02' }, uid, google);
     expect(second.orderId).not.toBe(first.orderId);
     expect((await db.doc(`orders/${first.orderId}`).get()).data()!.status).toBe('EXPIRED');
     expect((await db.collection('orders').where('uid', '==', uid).where('status', '==', 'PENDING_PAYMENT').get()).size).toBe(1);
@@ -185,7 +185,7 @@ describe('coupons at checkout', () => {
     await createCoupon({ code: 'MEMBERS', kind: 'FLAT', flatPaise: 1000, audience: 'MEMBERS' });
     await createCoupon({ code: 'LATER', kind: 'FLAT', flatPaise: 1000, startsAt: Date.now() + 86_400_000 });
     await createCoupon({ code: 'BIGBASKET', kind: 'FLAT', flatPaise: 1000, minOrderPaise: 100000 });
-    await expect(checkout('coupon-key-07', 'MEMBERS')).rejects.toMatchObject({ message: 'Sign in to use this coupon.' });
+    await expect(checkout('coupon-key-07', 'MEMBERS', uid, {})).rejects.toMatchObject({ message: expect.stringMatching(/^Sign in to use this coupon/) });
     await expect(checkout('coupon-key-08', 'LATER')).rejects.toMatchObject({ message: 'This coupon has not started yet.' });
     await expect(checkout('coupon-key-09', 'BIGBASKET')).rejects.toMatchObject({ code: 'failed-precondition' });
     await expect(checkout('coupon-key-10', 'NOSUCH')).rejects.toMatchObject({ code: 'not-found' });
@@ -221,25 +221,25 @@ describe('dinerCoupons', () => {
   });
 
   it('previews a valid code with its terms, and explains an unusable one', async () => {
-    await createCoupon({ code: 'TWENTY', kind: 'PERCENT', percentBps: 2000, maxDiscountPaise: 5000, showInWallet: false });
+    await createCoupon({ code: 'TWENTY', perCustomerLimit: 2, kind: 'PERCENT', percentBps: 2000, maxDiscountPaise: 5000, showInWallet: false });
     await createCoupon({ code: 'SIGNIN', kind: 'FLAT', flatPaise: 1000, audience: 'MEMBERS' });
     const uid = uniqueUid();
     const preview = await call(dinerCoupons, { action: 'PREVIEW', code: ' twenty ' }, uid);
     expect(preview.coupon).toMatchObject({ code: 'TWENTY', kind: 'PERCENT', percentBps: 2000, maxDiscountPaise: 5000 });
     expect(preview.coupon.usedCount).toBeUndefined();
     expect(preview.context).toEqual({ member: false, previousOrders: 0, usedByDiner: 0 });
-    await expect(call(dinerCoupons, { action: 'PREVIEW', code: 'SIGNIN' }, uid)).rejects.toMatchObject({ message: 'Sign in to use this coupon.' });
+    await expect(call(dinerCoupons, { action: 'PREVIEW', code: 'SIGNIN' }, uid)).rejects.toMatchObject({ message: expect.stringMatching(/^Sign in to use this coupon/) });
     await expect(call(dinerCoupons, { action: 'PREVIEW', code: 'NOPE1' }, uid)).rejects.toMatchObject({ code: 'not-found' });
   });
 
   it('lists wallet coupons only, live ones first, without secret codes', async () => {
-    await createCoupon({ code: 'WALLET1', kind: 'FLAT', flatPaise: 1000 });
+    await createCoupon({ code: 'WALLET1', perCustomerLimit: 2, kind: 'FLAT', flatPaise: 1000 });
     await createCoupon({ code: 'SECRET', kind: 'FLAT', flatPaise: 1000, showInWallet: false });
     await createCoupon({ code: 'MEMBERS2', kind: 'FLAT', flatPaise: 1000, audience: 'MEMBERS' });
     await createCoupon({ code: 'OLD', kind: 'FLAT', flatPaise: 1000, startsAt: 1, endsAt: 2 });
     const { coupons } = await call(dinerCoupons, { action: 'WALLET' }, uniqueUid());
     expect(coupons.map((c: any) => c.coupon.code)).toEqual(['WALLET1', 'MEMBERS2']);
-    expect(coupons[1]).toMatchObject({ usable: false, reason: 'Sign in to use this coupon.' });
+    expect(coupons[1]).toMatchObject({ usable: false, reason: expect.stringMatching(/^Sign in to use this coupon/) });
   });
 
   it('rate-limits guessing codes', async () => {

@@ -2,15 +2,15 @@ import * as crypto from 'crypto';
 import { HttpsError, onCall, type CallableRequest } from 'firebase-functions/v2/https';
 import { logger } from 'firebase-functions/v2';
 import { Timestamp } from 'firebase-admin/firestore';
-import { CreateCheckoutSchema, computeOrderTotals, getIstDateKey, isOpenAt, withDiscount, type GlobalConfig, type Order, type Vendor, type VendorAvailability, type VendorMenu, PICKUP_TABLE_ID } from '@foodcourt/shared';
+import { CreateCheckoutSchema, computeOrderTotals, getIstDateKey, isOpenAt, nextOpening, withDiscount, type GlobalConfig, type Order, type Vendor, type VendorAvailability, type VendorMenu, PICKUP_TABLE_ID } from '@foodcourt/shared';
 import { PAYMENT_WINDOW_MS, RAZORPAY_KEY_ID, RAZORPAY_SECRETS, REGION, APP_CHECK_ENFORCE } from '../config';
 import { db } from '../db';
 import { createOrder, MIN_AMOUNT_PAISE, RazorpayError } from '../lib/razorpay';
-import { clientIp, limitLocal, limitShared, requireUid, roleOf } from '../lib/guard';
-import { discountForCheckout, holdCoupon, releaseHold } from '../lib/coupons';
+import { RUNNERS, clientIp, levelOf, limitLocal, limitShared, requireUid, roleOf } from '../lib/guard';
+import { assertNotBlocked } from '../lib/blocks';
+import { discountForCheckout, holdCoupon, personOf, releaseHold } from '../lib/coupons';
 import { closeOlderPayments } from '../lib/openPayments';
-import { writeCustomerOrder } from '../lib/customers';
-import { isVerifiedMember } from './account';
+import { emailUnconfirmed, isVerifiedMember } from './account';
 import { readForTickets, retryContention, writeTickets } from '../lib/orders';
 import { assertNotCoolingDown } from '../lib/strikes';
 
@@ -30,6 +30,9 @@ const FALLBACK_CONFIG: GlobalConfig = {
  */
 /** A kitchen whose screen has sent no heartbeat for this long is treated as away. Beats come once a minute. */
 const KITCHEN_SILENT_MS = 4 * 60_000;
+
+const MAX_ORDER_PAISE = 500_000;
+const MAX_PORTIONS = 60;
 
 /** Every refusal is logged with its reason (no personal data), so a failed Pay press can be explained from the logs. */
 const logRefusals = <T>(fn: (req: CallableRequest) => Promise<T>) => async (req: CallableRequest): Promise<T> => {
@@ -56,6 +59,85 @@ function respond(orderId: string, o: Order) {
     totalPaise: o.totals.totalPaise,
     expiresAt: o.expiresAt ?? null,
   };
+}
+
+/**
+ * An order opened minutes ago and not paid yet: its dishes and shops are checked again before the payment window
+ * opens. If one sold out or a shop closed, the order is closed instead of taking money that would only go back.
+ */
+async function resume(orderId: string, o: Order, uid: string) {
+  if (o.status === 'PENDING_PAYMENT' && o.source !== 'counter') {
+    const now = Date.now();
+    try {
+      const config = (await db.collection('config').doc('global').get()).data() as GlobalConfig | undefined;
+      verifyLines(o.items, await readShops(o.items), { isCounter: false, screenRequired: Boolean(config?.flags.kitchenScreenRequired), now });
+    } catch (err) {
+      const paid = await closeOlderPayments(uid, 'none', now);
+      if (paid === orderId) return respond(orderId, (await db.collection('orders').doc(orderId).get()).data() as Order);
+      throw err;
+    }
+  }
+  return respond(orderId, o);
+}
+
+type Line = { itemId: string; vendorId: string; name: string; qty: number; note?: string | null };
+type Shops = Map<string, FirebaseFirestore.DocumentSnapshot[]>;
+
+/** Every shop's menu, stock, profile and screen heartbeat, in parallel. */
+async function readShops(items: Array<Pick<Line, 'vendorId'>>): Promise<Shops> {
+  const ids = [...new Set(items.map((i) => i.vendorId))];
+  const docs = await Promise.all(ids.map((v) => Promise.all([db.collection('menus').doc(v).get(), db.collection('availability').doc(v).get(), db.collection('vendors').doc(v).get(), db.collection('presence').doc(v).get()])));
+  return new Map(ids.map((v, i) => [v, docs[i]!]));
+}
+
+/**
+ * The cart priced and checked against the shops as they are now. A refusal carries every dish that cannot be had
+ * (`details.unavailable`), so the cart marks them all at once instead of failing on them one by one.
+ */
+function verifyLines(items: Line[], shops: Shops, o: { isCounter: boolean; screenRequired: boolean; now: number }) {
+  const refuse = (vendorId: string, message: string) => new HttpsError('failed-precondition', message, { shop: vendorId });
+  const gone: Array<{ vendorId: string; itemId: string; name: string }> = [];
+  const verified = items.map((line) => {
+    const [menuDoc, stockDoc, vendorDoc, presence] = shops.get(line.vendorId)!;
+    const menu = menuDoc!.data() as VendorMenu | undefined;
+    const stock = stockDoc!.data() as VendorAvailability | undefined;
+    const vendor = vendorDoc!.data() as Vendor | undefined;
+    if (!menu || !vendor || vendor.status !== 'active') throw refuse(line.vendorId, 'One of the shops in your cart is closed right now.');
+    const paused = !vendor.acceptingOrders || (vendor.pausedUntil && Date.parse(vendor.pausedUntil) > o.now);
+    if (o.isCounter && vendor.managerHold) throw refuse(line.vendorId, 'The court manager has closed this shop. Ask the manager to reopen it.');
+    if (paused && !o.isCounter) throw refuse(line.vendorId, `${vendor.name} is not taking orders right now.`);
+    // Outside its hours nobody is in the kitchen: taking the money would only mean a timeout and a refund.
+    if (!o.isCounter && !isOpenAt(vendor.hours, new Date(o.now))) {
+      const opens = nextOpening(vendor.hours, new Date(o.now));
+      throw refuse(line.vendorId, `${vendor.name} is closed right now.${opens ? ` It opens ${opens}.` : ''}`);
+    }
+    // The kitchen's screen has gone quiet (tablet asleep, Wi-Fi down, logged out): nobody would see the ticket,
+    // so the diner would pay, wait three minutes and be refunded. Shops that never ran a screen are not checked,
+    // and nothing is checked until the manager switches it on (kitchens that do not keep the screen open yet).
+    const beat = presence!.data()?.at as { toMillis?: () => number } | undefined;
+    if (!o.isCounter && o.screenRequired && beat?.toMillis && o.now - beat.toMillis() > KITCHEN_SILENT_MS) throw refuse(line.vendorId, `${vendor.name} is not taking orders right now. Please try again in a few minutes.`);
+    const category = menu.categories.find((c) => c.items.some((i) => i.id === line.itemId));
+    const item = category?.items.find((i) => i.id === line.itemId);
+    if (!category || !item || stock?.unavailable?.[item.id]) {
+      gone.push({ vendorId: line.vendorId, itemId: line.itemId, name: item?.name ?? line.name });
+      return null;
+    }
+    return {
+      itemId: item.id,
+      vendorId: line.vendorId,
+      categoryId: category.id,
+      name: item.name,
+      pricePaise: item.pricePaise,
+      veg: item.veg,
+      qty: line.qty,
+      ...(line.note ? { note: line.note } : {}),
+    };
+  });
+  if (gone.length) {
+    const names = [...new Set(gone.map((g) => g.name))];
+    throw new HttpsError('failed-precondition', `${names.length === 1 ? `"${names[0]}" is` : `${names.slice(0, 3).join(', ')}${names.length > 3 ? ' and more' : ''} are`} sold out. Take ${names.length === 1 ? 'it' : 'them'} out of the cart to go on.`, { unavailable: gone.map(({ vendorId, itemId }) => ({ vendorId, itemId })) });
+  }
+  return verified.filter((v): v is NonNullable<typeof v> => v !== null);
 }
 
 /** The first of two simultaneous checkouts is creating the Razorpay order: wait (briefly) for its id. */
@@ -120,7 +202,7 @@ export const createCheckout = onCall(
     if (isCounter) {
       const { role, vendorId: staffVendorId } = roleOf(req);
       const targetVendorId = items[0]?.vendorId;
-      const isShopStaff = role === 'master' || ((role === 'vendorAdmin' || role === 'vendorStaff') && staffVendorId === targetVendorId);
+      const isShopStaff = (levelOf(req) !== null && RUNNERS.includes(levelOf(req)!)) || ((role === 'vendorAdmin' || role === 'vendorStaff') && staffVendorId === targetVendorId);
       if (!isShopStaff) {
         throw new HttpsError('permission-denied', 'Only authenticated staff of that shop can create orders with source "counter".');
       }
@@ -138,19 +220,22 @@ export const createCheckout = onCall(
     ]);
 
     // A retry of an order that already exists is answered first: it creates nothing, so it must not spend the allowance below.
-    if (existingSnap.exists) return respond(orderId, existingSnap.data() as Order);
+    if (existingSnap.exists) return resume(orderId, existingSnap.data() as Order, uid);
 
-    // A diner places one or two orders; six new ones in ten minutes is generous, and each can create a gateway order.
+    // Changing the cart and pressing Pay again opens a new order each time, so this leaves room for that.
     if (!isCounter) {
       // A guest uid is free to make, so new orders are also capped per address (generous: a campus shares a few).
       limitLocal(`ip:${clientIp(req)}:new-checkout`, 120, 60);
-      await limitShared(`checkout:${uid}`, 6, 600);
+      await limitShared(`checkout:${uid}`, 20, 600);
     }
 
     const now = Date.now();
     const member = isVerifiedMember(req);
+    const person = personOf(req);
+    if (!isCounter) await assertNotBlocked(uid, customerPhone, person);
     const config = (configSnap.exists ? configSnap.data() : FALLBACK_CONFIG) as GlobalConfig;
-    if (config.flags.maintenance) throw new HttpsError('unavailable', 'Ordering is paused for a few minutes. Please try again shortly.');
+    // Pausing diners' orders (one shop or the whole court) never closes a shop's own till.
+    if (config.flags.maintenance && !isCounter) throw new HttpsError('unavailable', 'Ordering is paused for a few minutes. Please try again shortly.');
 
     let tableId: string;
     let tableLabel: string;
@@ -160,66 +245,36 @@ export const createCheckout = onCall(
     if (isCounter) {
       tableId = 'counter';
       tableLabel = 'Counter';
-      displayName = customerName ? customerName : customerPhone ? customerPhone : 'Counter';
+      // Never the phone number: the name is on the open board and on the bill.
+      displayName = customerName || 'Counter';
       effectiveSessionId = sessionId || `counter_${items[0]!.vendorId}_${now}`;
     } else {
       if (!sessionId) throw new HttpsError('invalid-argument', 'Session ID is required.');
       const session = sessionSnap?.data();
-      const pickup = session?.tableId === PICKUP_TABLE_ID;
-      if (!session || session.uid !== uid || (session.expiresAt as number) < now) {
-        throw new HttpsError('failed-precondition', pickup ? 'Your order session ended. Refresh the page and try again.' : 'Your table session ended. Scan the QR on your table again.');
-      }
-      // A table session is only as good as the QR it came from: a table switched off, or whose QR was
-      // replaced (a printed code that leaked), stops taking orders from sessions opened with the old code.
-      if (!pickup) {
-        const table = (await db.collection('tables').doc(session.tableId as string).get()).data() as { active?: boolean; qrToken?: string } | undefined;
-        const qrMatches = session.qrToken == null || table?.qrToken === session.qrToken;
-        if (!table?.active || !qrMatches) throw new HttpsError('failed-precondition', 'Your table session ended. Scan the QR on your table again.');
+      if (!session || session.uid !== uid || session.tableId !== PICKUP_TABLE_ID || (session.expiresAt as number) < now) {
+        throw new HttpsError('failed-precondition', 'Your order session ended. Refresh the page and try again.');
       }
       tableId = session.tableId as string;
       tableLabel = session.tableLabel as string;
       displayName = session.displayName as string;
       effectiveSessionId = sessionId;
-      // Pickup orders come from people who are not at a table yet, signed in or not: paid up front only.
-      if (pickup && !config.flags.paymentsEnabled) throw new HttpsError('failed-precondition', 'Online orders are paused right now. Please order at the shop counter.');
+      // Online orders are paid up front only: nobody is standing at the counter yet.
+      if (!config.flags.paymentsEnabled) throw new HttpsError('failed-precondition', 'Online orders are paused right now. Please order at the shop counter.');
     }
 
-    // Read every shop's menu, stock and status in parallel.
     const vendorIds = [...new Set(items.map((i) => i.vendorId))];
-    const docs = await Promise.all(vendorIds.flatMap((v) => [db.collection('menus').doc(v).get(), db.collection('availability').doc(v).get(), db.collection('vendors').doc(v).get(), db.collection('presence').doc(v).get()]));
-    const verified = items.map((line) => {
-      const k = vendorIds.indexOf(line.vendorId) * 4;
-      const menu = docs[k]!.data() as VendorMenu | undefined;
-      const stock = docs[k + 1]!.data() as VendorAvailability | undefined;
-      const vendor = docs[k + 2]!.data() as Vendor | undefined;
-      if (!menu || !vendor || vendor.status !== 'active') throw new HttpsError('failed-precondition', 'One of the shops in your cart is closed right now.');
-      const paused = !vendor.acceptingOrders || (vendor.pausedUntil && Date.parse(vendor.pausedUntil) > now);
-      if (paused) throw new HttpsError('failed-precondition', `${vendor.name} is not taking orders right now.`);
-      // Outside its hours nobody is in the kitchen: taking the money would only mean a timeout and a refund.
-      if (!isOpenAt(vendor.hours, new Date(now))) throw new HttpsError('failed-precondition', `${vendor.name} is closed right now. It opens at ${vendor.hours.open}.`);
-      // The kitchen's screen has gone quiet (tablet asleep, Wi-Fi down, logged out): nobody would see the ticket,
-      // so the diner would pay, wait three minutes and be refunded. Shops that never ran a screen are not checked,
-      // and nothing is checked until the manager switches it on (kitchens that do not keep the screen open yet).
-      const beat = docs[k + 3]!.data()?.at as { toMillis?: () => number } | undefined;
-      if (config.flags.kitchenScreenRequired && beat?.toMillis && now - beat.toMillis() > KITCHEN_SILENT_MS) throw new HttpsError('failed-precondition', `${vendor.name} is not taking orders right now. Please try again in a few minutes.`);
-      const category = menu.categories.find((c) => c.items.some((i) => i.id === line.itemId));
-      const item = category?.items.find((i) => i.id === line.itemId);
-      if (!category || !item) throw new HttpsError('not-found', `"${line.name}" is no longer on the menu.`);
-      if (stock?.unavailable?.[item.id]) throw new HttpsError('failed-precondition', `"${item.name}" just sold out. Please update your cart.`);
-      return {
-        itemId: item.id,
-        vendorId: line.vendorId,
-        categoryId: category.id,
-        name: item.name,
-        pricePaise: item.pricePaise,
-        veg: item.veg,
-        qty: line.qty,
-        ...(line.note ? { note: line.note } : {}),
-      };
-    });
+    const shops = await readShops(items);
+    const verified = verifyLines(items, shops, { isCounter, screenRequired: Boolean(config.flags.kitchenScreenRequired), now });
 
     const fullTotals = computeOrderTotals({ items: verified, config, channel: isCounter ? 'counter' : 'app' });
     if (fullTotals.totalPaise < 100) throw new HttpsError('invalid-argument', 'That order is too small.');
+    // One order cannot swamp a small counter. Big orders are welcome in person, where the shop can say yes first.
+    if (!isCounter) {
+      const max = config.maxOrderPaise ?? MAX_ORDER_PAISE;
+      const portions = verified.reduce((n, i) => n + i.qty, 0);
+      if (fullTotals.totalPaise > max) throw new HttpsError('failed-precondition', `One online order can come to at most ₹${Math.floor(max / 100).toLocaleString('en-IN')}. For more, talk to the shop at the counter.`);
+      if (portions > MAX_PORTIONS) throw new HttpsError('failed-precondition', `One online order can have at most ${MAX_PORTIONS} portions. For more, talk to the shop at the counter.`);
+    }
 
     if (isCounter) {
       const method = paymentMethod ?? 'cash';
@@ -235,8 +290,8 @@ export const createCheckout = onCall(
         checkoutKey,
         createdAt: now,
         commissionTerms: Object.fromEntries(
-          vendorIds.map((v, i) => {
-            const shop = docs[i * 4 + 2]!.data() as Vendor;
+          vendorIds.map((v) => {
+            const shop = shops.get(v)![2]!.data() as Vendor;
             return [v, { feePct: shop.feePct ?? 0, perOrderFeePaise: shop.perOrderFeePaise ?? 0 }];
           })
         ),
@@ -305,11 +360,15 @@ export const createCheckout = onCall(
         ...respond(prior.id, (await db.collection('orders').doc(prior.id).get()).data() as Order),
         alreadyPaid: true,
       };
-    if (prior) return awaitFirstCheckout(db.collection('orders').doc(prior.id), prior.id);
+    if (prior) {
+      const open = (await db.collection('orders').doc(prior.id).get()).data() as Order | undefined;
+      if (open?.payment.rzpOrderId) return resume(prior.id, open, uid);
+      return awaitFirstCheckout(db.collection('orders').doc(prior.id), prior.id);
+    }
 
     try {
       // Only a brand-new online payment waits out a cooldown; the open order for this cart was answered above.
-      if (config.flags.paymentsEnabled) await assertNotCoolingDown(uid, now);
+      await assertNotCoolingDown(uid, now);
       // One open payment per diner: the previous cart's payment is closed before this one opens. If its money had
       // already arrived, show that order instead of charging again (unless the diner asked for a second one).
       const paidBefore = await closeOlderPayments(uid, orderId, now);
@@ -322,11 +381,12 @@ export const createCheckout = onCall(
         code: string;
         title: string;
         discountPaise: number;
+        person?: string;
       } | null = null;
       if (couponCode) {
-        if (!config.flags.paymentsEnabled) throw new HttpsError('failed-precondition', 'Coupons work with online payment, which is off right now. Remove the coupon to order.');
-        const found = await discountForCheckout(couponCode, uid, member, verified, fullTotals.totalPaise, now);
+        const found = await discountForCheckout(couponCode, uid, member, verified, fullTotals.totalPaise, now, person, emailUnconfirmed(req));
         coupon = {
+          ...(person ? { person } : {}),
           code: found.coupon.code,
           title: found.coupon.title,
           discountPaise: found.discountPaise,
@@ -349,45 +409,15 @@ export const createCheckout = onCall(
         // Each shop's commission as it stood when the diner ordered: a rate changed while the payment is
         // open applies to the next order, never to this one.
         commissionTerms: Object.fromEntries(
-          vendorIds.map((v, i) => {
-            const shop = docs[i * 4 + 2]!.data() as Vendor;
+          vendorIds.map((v) => {
+            const shop = shops.get(v)![2]!.data() as Vendor;
             return [v, { feePct: shop.feePct ?? 0, perOrderFeePaise: shop.perOrderFeePaise ?? 0 }];
           })
         ),
         ...(coupon ? { coupon, couponCostPaise: coupon.discountPaise } : {}),
       };
 
-      // Pay at the counter: the order is confirmed and goes to the kitchens straight away.
-      if (!config.flags.paymentsEnabled) {
-        // Nothing is paid here to slow a prankster down, so each session and each table gets a small allowance
-        // (a table of six ordering twice each fits well inside it). Retries of the same order never reach this line.
-        await limitShared(`counter:session:${sessionId}`, 3, 900);
-        await limitShared(`counter:table:${tableId}`, 30, 900);
-        await retryContention(() =>
-          db.runTransaction(async (tx) => {
-            const fresh = await tx.get(orderRef);
-            if (fresh.exists) return;
-            const reads = await readForTickets(tx, orderId, base);
-            tx.set(orderRef, {
-              ...base,
-              status: 'PAID',
-              payment: { status: 'PENDING', mode: 'COUNTER' },
-            });
-            writeTickets(tx, orderId, base, reads, now, 'COUNTER');
-            writeCustomerOrder(tx, base, now);
-          }),
-        );
-        return {
-          orderId,
-          status: 'PAID',
-          razorpayOrderId: null,
-          razorpayKeyId: null,
-          totalPaise: totals.totalPaise,
-          expiresAt: null,
-        };
-      }
-
-      if (totals.totalPaise < MIN_AMOUNT_PAISE) throw new HttpsError('failed-precondition', 'Online payment needs a total of at least ₹1. Pay at the counter instead.');
+      if (totals.totalPaise < MIN_AMOUNT_PAISE) throw new HttpsError('failed-precondition', 'Online payment needs a total of at least ₹1. Order it at the shop counter instead.');
       const expiresAt = now + PAYMENT_WINDOW_MS;
       if (coupon) await holdCoupon(coupon.code, uid, orderId, expiresAt, now);
       try {

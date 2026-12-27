@@ -1,5 +1,6 @@
 import { HttpsError, type CallableRequest } from 'firebase-functions/v2/https';
 import { FieldValue, Timestamp } from 'firebase-admin/firestore';
+import { MASTER_LEVELS, MASTER_LEVEL_LABEL, type MasterLevel } from '@foodcourt/shared';
 import { REQUIRE_MFA } from '../config';
 import { db } from '../db';
 
@@ -19,6 +20,27 @@ export function requireSecondFactor(req: CallableRequest): void {
   if (!REQUIRE_MFA.value()) return;
   const firebase = (req.auth?.token as { firebase?: { sign_in_second_factor?: unknown } } | undefined)?.firebase;
   if (!firebase?.sign_in_second_factor) throw new HttpsError('permission-denied', 'Sign in again with your authenticator code to do this.');
+}
+
+/** Which kind of court login this is; null for anyone else. Logins made before levels existed are founders. */
+export function levelOf(req: CallableRequest): MasterLevel | null {
+  const t = (req.auth?.token ?? {}) as Record<string, unknown>;
+  if (t.role !== 'master') return null;
+  if (t.level === undefined) return 'owner';
+  return MASTER_LEVELS.includes(t.level as MasterLevel) ? (t.level as MasterLevel) : 'viewer';
+}
+
+/** Logins that run the court day to day. */
+export const RUNNERS: MasterLevel[] = ['owner', 'manager'];
+/** Logins that handle its money. */
+export const MONEY: MasterLevel[] = ['owner', 'finance'];
+
+export function requireLevel(req: CallableRequest, allowed: MasterLevel[], who = 'Only the court manager can do this.'): string {
+  const uid = requireUid(req);
+  const level = levelOf(req);
+  if (!level) throw new HttpsError('permission-denied', who);
+  if (!allowed.includes(level)) throw new HttpsError('permission-denied', `Your login (${MASTER_LEVEL_LABEL[level]}) can't do this. Ask a founder.`);
+  return uid;
 }
 
 export function roleOf(req: CallableRequest): { role: Role | null; vendorId: string | null } {
@@ -45,8 +67,11 @@ const local = new Map<string, { n: number; resetAt: number }>();
 /** Test hook: forget every in-memory count. */
 export const resetLocalLimits = (): void => local.clear();
 
-function tooMany(): HttpsError {
-  return new HttpsError('resource-exhausted', 'Too many requests. Please wait a moment and try again.');
+/** Says how long to wait: "a moment" sent people straight back into the same refusal. */
+function tooMany(resetAt: number): HttpsError {
+  const sec = Math.max(1, Math.ceil((resetAt - Date.now()) / 1000));
+  const wait = sec < 90 ? `${sec} seconds` : `${Math.ceil(sec / 60)} minutes`;
+  return new HttpsError('resource-exhausted', `Too many tries. Please wait ${wait} and try again.`);
 }
 
 /**
@@ -61,7 +86,7 @@ export function limitLocal(key: string, limit: number, windowSec: number): void 
     if (local.size > 20_000) for (const [k, v] of local) if (now >= v.resetAt) local.delete(k);
     return;
   }
-  if (entry.n >= limit) throw tooMany();
+  if (entry.n >= limit) throw tooMany(entry.resetAt);
   entry.n++;
 }
 
@@ -80,7 +105,7 @@ export async function limitShared(key: string, limit: number, windowSec: number)
       tx.set(ref, { n: 1, resetAt: now + windowSec * 1000, expireAt: Timestamp.fromMillis(now + windowSec * 1000 + 3_600_000) });
       return;
     }
-    if (d.n >= limit) throw tooMany();
+    if (d.n >= limit) throw tooMany(d.resetAt);
     tx.update(ref, { n: FieldValue.increment(1) });
   });
 }

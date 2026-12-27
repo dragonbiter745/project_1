@@ -1,6 +1,6 @@
 import * as crypto from 'crypto';
 import { FieldPath, FieldValue } from 'firebase-admin/firestore';
-import type { CatalogData, CatalogStatus, CatalogVendor, GlobalConfig, VendorMenu } from '@foodcourt/shared';
+import type { CatalogData, CatalogStatus, CatalogVendor, CourtNotice, GlobalConfig, VendorMenu } from '@foodcourt/shared';
 import { db } from '../db';
 
 /**
@@ -27,7 +27,7 @@ export const versionOf = (value: unknown): string => crypto.createHash('sha1').u
  * What a diner's phone may know about a shop. An allowlist, not a denylist: commission terms, payout
  * accounts and any field added later stay out of the public catalogue unless they are listed here.
  */
-const PUBLIC_VENDOR_FIELDS = ['name', 'code', 'logoUrl', 'status', 'defaultPrepMin', 'fulfilmentMode', 'acceptSlaSec', 'hours', 'special'] as const;
+const PUBLIC_VENDOR_FIELDS = ['name', 'code', 'logoUrl', 'status', 'defaultPrepMin', 'fulfilmentMode', 'acceptSlaSec', 'hours', 'special', 'counterNote', 'fssai'] as const;
 
 export function staticVendor(id: string, data: Fields): CatalogVendor {
   const out: Fields = {};
@@ -35,10 +35,10 @@ export function staticVendor(id: string, data: Fields): CatalogVendor {
   return { ...out, id } as unknown as CatalogVendor;
 }
 
-export function volatileVendor(data: Fields): { acceptingOrders?: boolean; pausedUntil?: number | null } {
-  const out: { acceptingOrders?: boolean; pausedUntil?: number | null } = {};
+export function volatileVendor(data: Fields): { acceptingOrders?: boolean; pausedUntil?: string | null } {
+  const out: { acceptingOrders?: boolean; pausedUntil?: string | null } = {};
   if (typeof data.acceptingOrders === 'boolean') out.acceptingOrders = data.acceptingOrders;
-  if (data.pausedUntil === null || typeof data.pausedUntil === 'number') out.pausedUntil = data.pausedUntil;
+  if (data.pausedUntil === null || (typeof data.pausedUntil === 'string' && data.pausedUntil.length <= 40)) out.pausedUntil = data.pausedUntil;
   return out;
 }
 
@@ -56,20 +56,29 @@ export async function buildData(): Promise<CatalogData> {
 }
 
 export async function buildStatus(v: string): Promise<CatalogStatus> {
-  const [vendors, availability, config, popularity] = await Promise.all([
+  const [vendors, availability, config, popularity, notice] = await Promise.all([
     db.collection('vendors').where('status', '==', 'active').get(),
     db.collection('availability').get(),
     db.collection('config').doc('global').get(),
     db.collection('popularity').get(),
+    db.collection('config').doc('notice').get(),
   ]);
   return {
     v,
     builtAt: Date.now(),
     vendors: Object.fromEntries(vendors.docs.map((d) => [d.id, volatileVendor(d.data())])),
     availability: Object.fromEntries(availability.docs.map((d) => [d.id, availabilityOf(d.id, d.data())])),
-    config: (config.data() as GlobalConfig | undefined) ?? null,
-    popular: Object.fromEntries(popularity.docs.map((d) => [d.id, scoresOf(d.data())])),
+    config: publicConfig(config.data()),
+    notice: (notice.data() as CourtNotice | undefined) ?? null,
+    popular: Object.fromEntries(popularity.docs.map((d) => [d.id, ranksOf(d.data())])),
   };
+}
+
+/** The settings phones need; never who changed them. */
+export function publicConfig(data: Fields | undefined): GlobalConfig | null {
+  if (!data) return null;
+  const { updatedBy: _by, updatedAt: _at, ...rest } = data;
+  return rest as unknown as GlobalConfig;
 }
 
 const ITEM_ID = /^[A-Za-z0-9_-]{1,64}$/;
@@ -103,6 +112,12 @@ export function scoresOf(data: Fields): Record<string, number> {
     }
   }
   return out;
+}
+
+/** What phones receive: the order of rank and nothing else. How many of each dish a shop sold stays here. */
+export function ranksOf(data: Fields): Record<string, number> {
+  const top = Object.entries(scoresOf(data)).sort(([a, x], [b, y]) => y - x || (a < b ? -1 : 1));
+  return Object.fromEntries(top.map(([id], i) => [id, top.length - i]));
 }
 
 /** Writes both documents from scratch. Used the first time and whenever the status document is missing. */

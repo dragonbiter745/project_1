@@ -10,8 +10,8 @@ const cart = [{ itemId: 'rm-1', vendorId: 'v-rm', name: 'Paneer Roll', pricePais
 const MIN = 60_000;
 
 describe('abandoned-payment cooldown', () => {
-  it('lets two go free, then doubles from 5 minutes up to 2 hours', () => {
-    expect([1, 2, 3, 4, 5, 6, 9].map((n) => cooldownMs(n) / MIN)).toEqual([0, 0, 5, 10, 20, 40, 120]);
+  it('lets four go free, then doubles from 2 minutes up to 15', () => {
+    expect([1, 3, 4, 5, 6, 7, 8, 12].map((n) => cooldownMs(n) / MIN)).toEqual([0, 0, 0, 2, 4, 8, 15, 15]);
   });
 
   it('starts again from one strike once the last is more than 6 hours old', () => {
@@ -34,14 +34,14 @@ describe('abandoned-payment cooldown', () => {
     const abandoned = (id: string, owner: string, createdAt: number) =>
       db.doc(`orders/${id}`).set({ uid: owner, sessionId, status: 'PENDING_PAYMENT', createdAt, expiresAt: createdAt + 20 * MIN, payment: { mode: 'ONLINE', status: 'PENDING', rzpOrderId: null }, items: [], vendorIds: ['v-rm'] });
 
-    it('counts each expired unpaid online order and makes the third one wait', async () => {
+    it('counts each expired unpaid online order and makes the fifth one wait', async () => {
       const now = Date.now();
-      for (const id of ['ab1', 'ab2', 'ab3']) await abandoned(id, uid, now - 40 * MIN);
-      expect((await reconcilePayments(now)).expired).toBe(3);
+      for (const id of ['ab1', 'ab2', 'ab3', 'ab4', 'ab5']) await abandoned(id, uid, now - 40 * MIN);
+      expect((await reconcilePayments(now)).expired).toBe(5);
       const s = (await db.doc(`checkoutStrikes/${uid}`).get()).data()!;
-      expect(s.strikes).toBe(3);
-      expect(s.until).toBe(now + 5 * MIN);
-      await expect(call(createCheckout, { sessionId, checkoutKey: 'after-strikes-01', items: cart }, uid)).rejects.toMatchObject({ code: 'resource-exhausted', message: expect.stringMatching(/wait 5 minutes/) });
+      expect(s.strikes).toBe(5);
+      expect(s.until).toBe(now + 2 * MIN);
+      await expect(call(createCheckout, { sessionId, checkoutKey: 'after-strikes-01', items: cart }, uid)).rejects.toMatchObject({ code: 'resource-exhausted', message: expect.stringMatching(/wait 2 minutes/) });
       // The cart lock is freed, so the same cart can be paid once the wait is over.
       expect((await db.collection('checkoutLocks').where('uid', '==', uid).get()).size).toBe(0);
     });

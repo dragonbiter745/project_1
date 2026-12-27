@@ -15,6 +15,7 @@ const cart = [
   { itemId: 'sv-1', vendorId: 'v-sv', name: 'Masala Dosa', pricePaise: 1, veg: true, qty: 1 },
 ];
 const FULL = 31000;
+const google = { firebase: { sign_in_provider: 'google.com' }, email: 'once@example.test' };
 const MIN = 60_000;
 
 const couponBase = { title: 'Audit', minOrderPaise: 0, scope: { kind: 'ALL' }, audience: 'EVERYONE', showInWallet: true, startsAt: 0, endsAt: null };
@@ -39,7 +40,7 @@ describe('coupon holds cover the whole payable life of an order', () => {
     });
   });
 
-  const checkout = (key: string, items = cart) => call<any>(createCheckout, { sessionId, checkoutKey: key, items, customerPhone: '9123456780', couponCode: 'PV06ONCE' }, uid);
+  const checkout = (key: string, items = cart) => call<any>(createCheckout, { sessionId, checkoutKey: key, items, customerPhone: '9123456780', couponCode: 'PV06ONCE' }, uid, google);
   const pay = (orderId: string, amount: number, payId: string) => {
     const body = { event: 'payment.captured', payload: { payment: { entity: { id: payId, order_id: `order_${orderId}`, amount, currency: 'INR', status: 'captured', method: 'upi' } } } };
     return webhookCall(razorpayWebhook as any, body, { 'x-razorpay-signature': sign(JSON.stringify(body)) });
@@ -101,7 +102,7 @@ describe('an expired coupon order lets go of its coupon', () => {
     const uid = uniqueUid('exp');
     const sessionId = await sessionFor(startSession, uid);
     await call(couponAdmin, { action: 'SAVE', create: true, coupon: { ...couponBase, code: 'EXPONE', kind: 'FLAT', flatPaise: 1000, firstOrderOnly: false, perCustomerLimit: 1, totalLimit: 5 } }, 'boss', master);
-    const a = await call<any>(createCheckout, { sessionId, checkoutKey: 'exp-key-0001', items: [cart[0]!], customerPhone: '9123456780', couponCode: 'EXPONE' }, uid);
+    const a = await call<any>(createCheckout, { sessionId, checkoutKey: 'exp-key-0001', items: [cart[0]!], customerPhone: '9123456780', couponCode: 'EXPONE' }, uid, google);
     const t0 = Date.now();
     vi.useFakeTimers({ toFake: ['Date'] });
     vi.setSystemTime(t0 + 26 * MIN);

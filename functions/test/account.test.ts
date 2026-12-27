@@ -4,7 +4,7 @@ import { startSession } from '../src/callable/startSession';
 import { createCheckout } from '../src/callable/createCheckout';
 import { accountAction, mergeGuest } from '../src/callable/account';
 import { POLICY_VERSION } from '@foodcourt/shared';
-import { QR, call, resetDb, seed, sessionFor, uniqueUid } from './helpers';
+import { call, placeOrder, resetDb, seed, sessionFor, uniqueUid } from './helpers';
 
 const google = (email = 'diner@example.test', name = 'Ananya Rao') => ({ firebase: { sign_in_provider: 'google.com' }, email, name, picture: 'https://example.test/a.png' });
 const guest = { firebase: { sign_in_provider: 'anonymous' } };
@@ -15,7 +15,7 @@ const cart = [{ itemId: 'rm-1', vendorId: 'v-rm', name: 'Paneer Roll', pricePais
 describe('accountAction', () => {
   beforeEach(async () => {
     await resetDb();
-    await seed({ paymentsEnabled: false });
+    await seed({ paymentsEnabled: true });
   });
 
   it('is for signed-in diners only', async () => {
@@ -43,7 +43,7 @@ describe('accountAction', () => {
     await call(accountAction, { action: 'UPDATE_PROFILE', sessionId, name: 'Kiran' }, uid, google());
     expect((await db.doc(`sessions/${sessionId}`).get()).data()!.displayName).toBe('Kiran');
     await db.doc(`sessions/${sessionId}`).delete();
-    const fresh = await call(startSession, { qrToken: QR }, uid, google());
+    const fresh = await call(startSession, { mode: 'pickup' }, uid, google());
     expect(fresh.displayName).toBe('Kiran');
   });
 
@@ -133,14 +133,14 @@ describe('accountAction', () => {
 describe('mergeGuest', () => {
   beforeEach(async () => {
     await resetDb();
-    await seed({ paymentsEnabled: false });
+    await seed({ paymentsEnabled: true });
   });
 
   it("moves a guest's session, order, tickets and points into the account once", async () => {
     const from = uniqueUid('guest');
     const to = uniqueUid('member');
     const sessionId = await sessionFor(startSession, from);
-    const { orderId } = await call(createCheckout, { sessionId, checkoutKey: 'merge-key-0001', items: cart }, from);
+    const { orderId } = await placeOrder(createCheckout, { sessionId, checkoutKey: 'merge-key-0001', items: cart }, from);
     await db.doc(`users/${from}`).set({ pointsBalance: 12, lifetimeSpendPaise: 12000 });
     await db.doc(`users/${to}`).set({ pointsBalance: 5, lifetimeSpendPaise: 5000, member: true });
 
@@ -156,7 +156,7 @@ describe('mergeGuest', () => {
     expect((await db.doc(`users/${from}`).get()).data()).toMatchObject({ mergedInto: to, pointsBalance: 0 });
 
     // The account can now order from the guest's table session.
-    const next = await call(createCheckout, { sessionId, checkoutKey: 'merge-key-0002', items: cart }, to);
+    const next = await placeOrder(createCheckout, { sessionId, checkoutKey: 'merge-key-0002', items: cart }, to);
     expect(next.status).toBe('PAID');
   });
 });

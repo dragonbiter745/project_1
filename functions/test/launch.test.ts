@@ -13,7 +13,7 @@ import { reconcileDay } from '../src/scheduled/dailyReconcile';
 import { holdCoupon } from '../src/lib/coupons';
 import { processRefund } from '../src/lib/refunds';
 import { clientIp } from '../src/lib/guard';
-import { call, fakeRazorpay, resetDb, seed, sessionFor, uniqueUid } from './helpers';
+import { call, placeOrder, fakeRazorpay, resetDb, seed, sessionFor, uniqueUid } from './helpers';
 
 afterEach(() => vi.unstubAllGlobals());
 
@@ -27,31 +27,34 @@ describe('kitchen screen heartbeat and auto-pause', () => {
   let sessionId = '';
   beforeEach(async () => {
     await resetDb();
-    await seed({ paymentsEnabled: false });
+    await seed({ paymentsEnabled: true });
     uid = uniqueUid();
     sessionId = await sessionFor(startSession, uid);
   });
 
   it('ignores a quiet kitchen screen until the manager requires it', async () => {
     await db.doc('presence/v-rm').set({ vendorId: 'v-rm', at: Timestamp.fromMillis(Date.now() - 10 * 60_000) });
-    expect((await call(createCheckout, { sessionId, checkoutKey: 'beat-off-0001', items: cart }, uid)).status).toBe('PAID');
+    expect((await placeOrder(createCheckout, { sessionId, checkoutKey: 'beat-off-0001', items: cart }, uid)).status).toBe('PAID');
   });
 
   it('refuses a shop whose kitchen screen has gone quiet, and only once it has ever run one', async () => {
     await db.doc('config/global').update({ 'flags.kitchenScreenRequired': true });
     // Never ran a screen: not checked (shops are not blocked before they start using the kitchen app).
-    expect((await call(createCheckout, { sessionId, checkoutKey: 'beat-key-0001', items: cart }, uid)).status).toBe('PAID');
+    expect((await placeOrder(createCheckout, { sessionId, checkoutKey: 'beat-key-0001', items: cart }, uid)).status).toBe('PAID');
     await db.doc('presence/v-rm').set({ vendorId: 'v-rm', at: Timestamp.fromMillis(Date.now() - 10 * 60_000) });
     await expect(call(createCheckout, { sessionId, checkoutKey: 'beat-key-0002', items: [{ ...cart[0]!, qty: 2 }] }, uid)).rejects.toMatchObject({ code: 'failed-precondition', message: expect.stringMatching(/not taking orders/) });
     await db.doc('presence/v-rm').set({ vendorId: 'v-rm', at: Timestamp.now() });
-    expect((await call(createCheckout, { sessionId, checkoutKey: 'beat-key-0003', items: [{ ...cart[0]!, qty: 3 }] }, uid)).status).toBe('PAID');
+    expect((await placeOrder(createCheckout, { sessionId, checkoutKey: 'beat-key-0003', items: [{ ...cart[0]!, qty: 3 }] }, uid)).status).toBe('PAID');
   });
 
   it('pauses a shop after two tickets in a row time out, once, and raises an issue', async () => {
     const day = today();
     for (const [id, placed] of [['t1', 1000], ['t2', 2000]] as const) {
-      await db.doc(`subOrders/${id}`).set({ vendorId: 'v-rm', dateKey: day, status: 'TIMED_OUT', orderId: id, ts: { placed: Date.now() - placed } });
+      await db.doc(`subOrders/${id}`).set({ vendorId: 'v-rm', dateKey: day, status: 'TIMED_OUT', orderId: id, uid: 'same-person', ts: { placed: Date.now() - placed } });
     }
+    // Both from one diner proves nothing about the kitchen.
+    expect(await pauseIfUnattended('v-rm')).toBe(false);
+    await db.doc('subOrders/t2').update({ uid: 'someone-else' });
     expect(await pauseIfUnattended('v-rm')).toBe(true);
     const v = (await db.doc('vendors/v-rm').get()).data()!;
     expect(v.acceptingOrders).toBe(false);
@@ -75,10 +78,10 @@ describe("kitchen: can't make it after accepting, and the nightly close", () => 
   let orderId = '';
   beforeEach(async () => {
     await resetDb();
-    await seed({ paymentsEnabled: false });
+    await seed({ paymentsEnabled: true });
     const uid = uniqueUid();
     const sessionId = await sessionFor(startSession, uid);
-    orderId = (await call(createCheckout, { sessionId, checkoutKey: `kc-${uid}`, items: cart }, uid)).orderId;
+    orderId = (await placeOrder(createCheckout, { sessionId, checkoutKey: `kc-${uid}`, items: cart }, uid)).orderId;
     ticketId = `${orderId}__v-rm`;
   });
 
@@ -87,7 +90,7 @@ describe("kitchen: can't make it after accepting, and the nightly close", () => 
     await call(vendorAction, { subOrderId: ticketId, action: 'ACCEPT' }, staff, rm);
     expect((await call(vendorAction, { subOrderId: ticketId, action: 'CANCEL', reason: 'Out of paneer' }, staff, rm)).status).toBe('CANCELLED');
     const t = (await db.doc(`subOrders/${ticketId}`).get()).data()!;
-    expect(t.refund).toMatchObject({ status: 'NOT_REQUIRED' }); // a counter order took no online money
+    expect(t.refund).toMatchObject({ status: 'REQUIRED' }); // paid online, so it goes back
     expect((await db.collection('auditLogs').where('subOrderId', '==', ticketId).get()).size).toBe(1);
     // Everything failed: the order says "refunded", not "part refunded".
     expect((await db.doc(`orders/${orderId}`).get()).data()!.status).toBe('REFUNDED');
@@ -168,7 +171,7 @@ describe('money: coupons, refunds, payouts, reconciliation', () => {
   });
 
   it('refuses a duplicate UTR and an unexplained over-balance payout', async () => {
-    await seed({ paymentsEnabled: false });
+    await seed({ paymentsEnabled: true });
     const boss = uniqueUid('boss');
     const pay = (key: string, extra: Record<string, unknown> = {}) => call(financeAction, { action: 'RECORD_PAYOUT', requestKey: key, vendorId: 'v-rm', amountPaise: 5000, paidOn: today(), reference: 'UTR123456', ...extra }, boss, master);
     // Nothing is owed yet, so paying needs a reason.

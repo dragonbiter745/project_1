@@ -1,6 +1,7 @@
 import { onRequest } from 'firebase-functions/v2/https';
 import { logger } from 'firebase-functions/v2';
 import { RAZORPAY_SECRETS, RAZORPAY_WEBHOOK_SECRET, REGION } from '../config';
+import type { SubOrder } from '@foodcourt/shared';
 import { db } from '../db';
 import { verifyWebhookSignature } from '../lib/razorpay';
 import { settleCapture, settleLateRefundByReceipt } from '../lib/payments';
@@ -23,6 +24,17 @@ interface WebhookEvent {
     refund?: { entity?: { id?: string; receipt?: string | null; status?: string } };
     dispute?: { entity?: { id?: string; payment_id?: string; amount?: number; reason_code?: string; status?: string; respond_by?: number; phase?: string } };
   };
+}
+
+/** What proves the food was handed over, for answering a bank dispute: token, code, and when each step happened. */
+async function handoverRecord(orderId: string | undefined): Promise<string> {
+  if (!orderId) return '';
+  const tickets = await db.collection('subOrders').where('orderId', '==', orderId).limit(20).get();
+  const at = (ms?: number) => (ms ? new Intl.DateTimeFormat('en-IN', { dateStyle: 'medium', timeStyle: 'short', timeZone: 'Asia/Kolkata' }).format(ms) : 'no');
+  return tickets.docs
+    .map((d) => d.data() as SubOrder)
+    .map((t) => `${t.vendorName ?? t.vendorId}, token ${t.token}, code ${t.pickupCode ?? '-'}: ${t.items.map((i) => `${i.qty} × ${i.name}`).join(', ')}. Ready ${at(t.ts.ready)}, collected ${t.autoClosed || t.notCollected ? 'not confirmed' : at(t.ts.collected)}${t.refund ? `, refund ${t.refund.status}` : ''}. `)
+    .join('');
 }
 
 /**
@@ -90,7 +102,7 @@ export const razorpayWebhook = onRequest({ region: REGION, secrets: RAZORPAY_SEC
         { merge: true }
       );
       if (event.event === 'payment.dispute.created') {
-        await db.collection('issues').doc(`dispute_${id}`).set({ orderId: order?.id ?? null, subOrderId: null, vendorId: null, reason: 'chargeback', text: `Chargeback of ${dispute.amount ?? 0} paise on payment ${dispute.payment_id ?? '?'}. Answer it in the Razorpay dashboard${dispute.respond_by ? ` by ${new Date(dispute.respond_by * 1000).toISOString().slice(0, 10)}` : ''} with the order record.`, uid: null, status: 'open', createdAt: now });
+        await db.collection('issues').doc(`dispute_${id}`).set({ orderId: order?.id ?? null, subOrderId: null, vendorId: null, reason: 'chargeback', text: `${await handoverRecord(order?.id)}Chargeback of ${dispute.amount ?? 0} paise on payment ${dispute.payment_id ?? '?'}. Answer it in the Razorpay dashboard${dispute.respond_by ? ` by ${new Date(dispute.respond_by * 1000).toISOString().slice(0, 10)}` : ''} with the order record.`, uid: null, status: 'open', createdAt: now });
         logger.error('Chargeback opened', { disputeId: dispute.id, paymentId: dispute.payment_id ?? null, amountPaise: dispute.amount ?? 0 });
       }
       await setPaymentEventOutcome(eventId, 'dispute');

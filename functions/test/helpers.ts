@@ -4,9 +4,8 @@ import { db } from '../src/db';
 import { resetLocalLimits } from '../src/lib/guard';
 
 export const PROJECT = process.env.GCLOUD_PROJECT!;
-export const QR = 'Q7xk2PqM9vR4tLw8nB3ydA'; // 22-char base64url token for table T14
 
-const COLLECTIONS = ['orders', 'subOrders', 'sessions', 'config', 'vendors', 'menus', 'availability', 'tables', 'counters', 'tokenHolds', 'rateLimits', 'users', 'customers', 'visits', 'coupons', 'couponUses', 'couponHolds', 'inbox', 'pointsLedger', 'auditLogs', 'paymentEvents', 'publicCatalog'];
+const COLLECTIONS = ['orders', 'subOrders', 'sessions', 'config', 'vendors', 'menus', 'availability', 'counters', 'tokenHolds', 'rateLimits', 'users', 'customers', 'visits', 'coupons', 'couponUses', 'couponHolds', 'inbox', 'pointsLedger', 'auditLogs', 'paymentEvents', 'publicCatalog'];
 
 export async function resetDb() {
   resetLocalLimits();
@@ -45,13 +44,12 @@ export async function seed(opts: { paymentsEnabled: boolean }) {
     batch.set(db.doc(`menus/${id}`), { vendorId: id, version: 1, updatedAt: now, categories: [{ id: 'c', name: 'Main', items: items.map(([iid, iname, price]) => ({ id: iid, name: iname, pricePaise: price, veg: true })) }] });
     batch.set(db.doc(`availability/${id}`), { vendorId: id, unavailable: {}, updatedAt: now });
   }
-  batch.set(db.doc('tables/tbl-14'), { code: 'T14', label: 'T-14', zone: 'Main', active: true, qrToken: QR });
   await batch.commit();
 }
 
 /** Opens a session for a fresh diner and returns its id. */
 export async function sessionFor(startSession: any, uid: string): Promise<string> {
-  const res = await call<{ sessionId: string }>(startSession, { qrToken: QR }, uid);
+  const res = await call<{ sessionId: string }>(startSession, { mode: 'pickup' }, uid);
   return res.sessionId;
 }
 
@@ -92,6 +90,26 @@ export function webhookCall(handler: (req: any, res: any) => unknown, body: unkn
     },
   };
   return Promise.resolve(handler(req, res)).then(() => ({ status, payload }));
+}
+
+/**
+ * Places an online order and pays for it, the way the gateway would confirm it: the kitchens have their tickets
+ * when this returns. Money never moves; Razorpay is faked only for the call that opens the payment.
+ */
+export async function placeOrder(createCheckout: any, data: Record<string, unknown>, uid: string, claims: Record<string, unknown> = {}): Promise<{ orderId: string; status: string; totalPaise: number }> {
+  const before = globalThis.fetch;
+  fakeRazorpay({ createOrder: (_u, body) => ({ json: { id: `order_${body.receipt}`, amount: body.amount, currency: 'INR', receipt: body.receipt, status: 'created' } }) });
+  let res: { orderId: string; status: string; totalPaise: number };
+  try {
+    res = await call(createCheckout, data, uid, claims);
+  } finally {
+    vi.stubGlobal('fetch', before);
+  }
+  if (res.status === 'PENDING_PAYMENT') {
+    const { materializePaidOrder } = await import('../src/lib/orders');
+    await materializePaidOrder(res.orderId, { amountPaise: res.totalPaise, rzpPaymentId: `pay_${res.orderId.slice(0, 20)}`, method: 'upi' });
+  }
+  return { ...res, status: ((await db.doc(`orders/${res.orderId}`).get()).data() as { status: string }).status };
 }
 
 type RzpKind = 'createOrder' | 'getOrder' | 'orderPayments' | 'getPayment' | 'refund' | 'getRefund';

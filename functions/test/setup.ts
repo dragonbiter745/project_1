@@ -5,6 +5,7 @@ process.env.RAZORPAY_WEBHOOK_SECRET = 'test-webhook-secret';
 process.env.CUSTOMER_URL = 'https://order.example.test';
 process.env.VENDOR_URL = 'https://kitchen.example.test';
 process.env.SHOP_ADMIN_URL = 'https://shopadmin.example.test';
+process.env.MASTER_URL = 'https://console.example.test';
 process.env.BRAND_URL = 'https://brand.example.test';
 process.env.MAIL_FROM = 'Qrave <test@example.test>';
 // Admin Auth calls (deleteUser, verifyIdToken) must never reach the real project from a test run.

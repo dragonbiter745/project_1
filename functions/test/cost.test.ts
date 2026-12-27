@@ -5,7 +5,7 @@ import { createCheckout } from '../src/callable/createCheckout';
 import { vendorAction } from '../src/callable/vendorAction';
 import { reconcilePayments, timeOutUnaccepted } from '../src/scheduled/sweeper';
 import { syncParentStatus } from '../src/lib/orders';
-import { call, fakeRazorpay, resetDb, seed, sessionFor, uniqueUid } from './helpers';
+import { call, placeOrder, fakeRazorpay, resetDb, seed, sessionFor, uniqueUid } from './helpers';
 
 afterEach(() => vi.unstubAllGlobals());
 
@@ -63,13 +63,13 @@ describe('the sweeper stays cheap', () => {
 describe('kitchen steps and order status', () => {
   beforeEach(async () => {
     await resetDb();
-    await seed({ paymentsEnabled: false });
+    await seed({ paymentsEnabled: true });
   });
 
   it('leaves the order untouched when a ticket step does not change its overall status', async () => {
     const uid = uniqueUid();
     const sessionId = await sessionFor(startSession, uid);
-    const { orderId } = await call(createCheckout, { sessionId, checkoutKey: 'cost-key-3', items: cart }, uid);
+    const { orderId } = await placeOrder(createCheckout, { sessionId, checkoutKey: 'cost-key-3', items: cart }, uid);
     await syncParentStatus(orderId);
     const before = (await db.doc(`orders/${orderId}`).get()).data()!;
     await new Promise((r) => setTimeout(r, 5));
@@ -80,7 +80,7 @@ describe('kitchen steps and order status', () => {
   it('keeps working without the shared limiter and still stops a runaway kitchen tablet', async () => {
     const uid = uniqueUid();
     const sessionId = await sessionFor(startSession, uid);
-    const { orderId } = await call(createCheckout, { sessionId, checkoutKey: 'cost-key-4', items: cart }, uid);
+    const { orderId } = await placeOrder(createCheckout, { sessionId, checkoutKey: 'cost-key-4', items: cart }, uid);
     const staff = uniqueUid('staff');
     const rm = { role: 'vendorStaff', vendorId: 'v-rm' };
     expect((await call(vendorAction, { subOrderId: `${orderId}__v-rm`, action: 'ACCEPT' }, staff, rm)).status).toBe('PREPARING');
@@ -95,7 +95,7 @@ describe('kitchen steps and order status', () => {
   it('skips the order re-check on steps that cannot change it, and still completes the order when all is collected', async () => {
     const uid = uniqueUid();
     const sessionId = await sessionFor(startSession, uid);
-    const { orderId } = await call(createCheckout, { sessionId, checkoutKey: 'cost-key-5', items: cart }, uid);
+    const { orderId } = await placeOrder(createCheckout, { sessionId, checkoutKey: 'cost-key-5', items: cart }, uid);
     const rm = { role: 'vendorStaff', vendorId: 'v-rm' };
     const sv = { role: 'vendorStaff', vendorId: 'v-sv' };
     const staff = uniqueUid('staff');
@@ -111,52 +111,18 @@ describe('kitchen steps and order status', () => {
   });
 });
 
-describe('no payment gate, no free-for-all', () => {
-  beforeEach(async () => {
-    await resetDb();
-    await seed({ paymentsEnabled: false });
-  });
-
-  const tooMany = (p: Promise<unknown>) => p.then(() => false, (e) => e.code === 'resource-exhausted');
-
-  it('gives one table session three counter orders per quarter hour, and leaves other sessions alone', async () => {
-    const uid = uniqueUid();
-    const sessionId = await sessionFor(startSession, uid);
-    for (const n of [1, 2, 3]) expect((await call(createCheckout, { sessionId, checkoutKey: `prank-key-${n}`, items: cart }, uid)).status).toBe('PAID');
-    expect(await tooMany(call(createCheckout, { sessionId, checkoutKey: 'prank-key-4', items: cart }, uid))).toBe(true);
-    // Retrying an order that already went through is not counted against the allowance.
-    expect((await call(createCheckout, { sessionId, checkoutKey: 'prank-key-1', items: cart }, uid)).status).toBe('PAID');
-    const other = uniqueUid();
-    const otherSession = await sessionFor(startSession, other);
-    expect((await call(createCheckout, { sessionId: otherSession, checkoutKey: 'fair-key-1', items: cart }, other)).status).toBe('PAID');
-  });
-
-  it('caps a whole table, however many accounts the orders come from', async () => {
-    let placed = 0;
-    let blocked = false;
-    for (let i = 0; i < 31 && !blocked; i++) {
-      const uid = uniqueUid();
-      const sessionId = await sessionFor(startSession, uid);
-      blocked = await tooMany(call(createCheckout, { sessionId, checkoutKey: `table-key-${i}-aaaa`, items: cart }, uid));
-      if (!blocked) placed++;
-    }
-    expect(placed).toBe(30);
-    expect(blocked).toBe(true);
-  });
-});
-
 describe('online checkout allowance', () => {
   beforeEach(async () => {
     await resetDb();
     await seed({ paymentsEnabled: true });
   });
 
-  it('stops an account from creating a seventh gateway order in ten minutes', async () => {
+  it('stops an account from creating a twenty-first gateway order in ten minutes, and says how long to wait', async () => {
     const uid = uniqueUid();
     const sessionId = await sessionFor(startSession, uid);
     fakeRazorpay({ createOrder: (_u, body) => ({ json: { id: `order_${body.receipt}`, amount: body.amount, currency: 'INR', receipt: body.receipt, status: 'created' } }) });
-    for (let n = 1; n <= 6; n++) await call(createCheckout, { sessionId, checkoutKey: `flood-key-${n}-aaaa`, items: cart }, uid);
-    await expect(call(createCheckout, { sessionId, checkoutKey: 'flood-key-7-aaaa', items: cart }, uid)).rejects.toMatchObject({ code: 'resource-exhausted' });
+    for (let n = 1; n <= 20; n++) await call(createCheckout, { sessionId, checkoutKey: `flood-key-${n}-aaaa`, items: cart }, uid);
+    await expect(call(createCheckout, { sessionId, checkoutKey: 'flood-key-21-aaaa', items: cart }, uid)).rejects.toMatchObject({ code: 'resource-exhausted', message: expect.stringMatching(/wait 10 minutes/) });
   });
 });
 

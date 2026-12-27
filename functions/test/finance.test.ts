@@ -37,9 +37,7 @@ describe('finance', () => {
     // The kitchen rejected the second order; the diner is refunded in full.
     await db.doc(`subOrders/${rejected}__v-rm`).update({ status: 'REJECTED', refund: { status: 'PROCESSED', amountPaise: 9000 } });
     // One pay-at-counter order: the shop holds that money, the court is still owed its commission.
-    await db.doc('config/global').update({ 'flags.paymentsEnabled': false });
-    const uid = uniqueUid();
-    await call(createCheckout, { sessionId: await sessionFor(startSession, uid), checkoutKey: `counter-${uid}`, items: [line('rm-1', 'v-rm')] }, uid);
+    await call(createCheckout, { sessionId: 'counter_v-rm_1', source: 'counter', paymentMethod: 'cash', checkoutKey: 'counter-fin-0001', items: [line('rm-1', 'v-rm')] }, uniqueUid('staff'), { role: 'vendorStaff', vendorId: 'v-rm' });
 
     const r = await buildFinanceReport(today, today);
     expect(r).toMatchObject({ collectedPaise: 40000, paidOrders: 2, refundsPaise: 9000, netPaise: 31000, averageOrderPaise: 20000 });

@@ -214,7 +214,13 @@ describe('firestore.rules', () => {
     await assertFails(getDoc(doc(env.unauthenticatedContext().firestore(), 'config/global')));
     await assertSucceeds(getDoc(doc(staff(), 'config/global')));
     await assertFails(updateDoc(doc(staff(), 'config/global'), { 'flags.maintenance': true }));
-    await assertSucceeds(updateDoc(doc(master(), 'config/global'), { 'flags.maintenance': true }));
+    // The manager's own name goes on every change, and a slip of the finger is refused.
+    const good = { gstPct: 5, taxInclusive: true, platformFeePaise: 100, updatedBy: 'boss@qrave.in' };
+    await assertSucceeds(updateDoc(doc(master(), 'config/global'), { ...good, 'flags.maintenance': true }));
+    await assertFails(updateDoc(doc(master(), 'config/global'), { ...good, updatedBy: 'someone@else.in' }));
+    await assertFails(updateDoc(doc(master(), 'config/global'), { gstPct: 50 }));
+    await assertFails(updateDoc(doc(master(), 'config/global'), { platformFeePaise: 1.5 }));
+    await assertFails(setDoc(doc(master(), 'config/notice'), { title: 'x' }));
   });
 
   it('lets a kitchen send only its own heartbeat, stamped with the server clock', async () => {
@@ -365,5 +371,53 @@ describe('firestore.rules', () => {
     await assertFails(updateDoc(doc(staff(), 'issues/i1'), { status: 'resolved' }));
     await assertFails(updateDoc(doc(fin, 'issues/i1'), { status: 'resolved' }));
     await assertSucceeds(getDoc(doc(master(), 'issues/i1')));
+  });
+
+  it('gives each court login only its own part of the console', async () => {
+    await env.withSecurityRulesDisabled(async (ctx) => {
+      const db = ctx.firestore();
+      await setDoc(doc(db, 'founderLedger/f1'), { amountPaise: 1 });
+      await setDoc(doc(db, 'payouts/p1'), { vendorId: 'v-rm', amountPaise: 1 });
+      await setDoc(doc(db, 'customers/alice'), { uid: 'alice' });
+      await setDoc(doc(db, 'shopPrivate/v-rm'), { bankAccount: '123456789' });
+      await setDoc(doc(db, 'staffPins/v-rm'), { x: 1 });
+      await setDoc(doc(db, 'blockedDiners/u_a'), { x: 1 });
+    });
+    const as = (level: string) => env.authenticatedContext(level, { role: 'master', level, email: `${level}@qrave.in` }).firestore();
+    const can: Record<string, string[]> = {
+      'founderLedger/f1': ['owner'],
+      'payouts/p1': ['owner', 'finance', 'viewer'],
+      'customers/alice': ['owner', 'manager'],
+      'orders/o1': ['owner', 'manager', 'finance'],
+      'subOrders/o1__v-rm': ['owner', 'manager', 'finance', 'viewer'],
+      'shopPrivate/v-rm': ['owner', 'manager', 'finance'],
+      'staffPins/v-rm': [],
+      'blockedDiners/u_a': [],
+    };
+    for (const [path, who] of Object.entries(can)) for (const l of ['owner', 'manager', 'finance', 'viewer']) await (who.includes(l) ? assertSucceeds : assertFails)(getDoc(doc(as(l), path)));
+    // Changing the court is for the founder and the manager; an unknown level gets nothing extra.
+    for (const l of ['finance', 'viewer', 'made-up']) {
+      await assertFails(updateDoc(doc(as(l), 'vendors/v-rm'), { acceptingOrders: false }));
+      await assertFails(setDoc(doc(as(l), 'menus/v-rm'), { categories: [] }));
+    }
+    await assertSucceeds(updateDoc(doc(as('manager'), 'vendors/v-rm'), { acceptingOrders: false }));
+    // The shop's owner login sees its own bank details; its kitchen and diners never do.
+    await assertSucceeds(getDoc(doc(env.authenticatedContext('f', { role: 'vendorFinance', vendorId: 'v-rm' }).firestore(), 'shopPrivate/v-rm')));
+    await assertFails(getDoc(doc(env.authenticatedContext('f', { role: 'vendorFinance', vendorId: 'v-sv' }).firestore(), 'shopPrivate/v-rm')));
+    await assertFails(getDoc(doc(staff(), 'shopPrivate/v-rm')));
+    await assertFails(getDoc(doc(diner(), 'shopPrivate/v-rm')));
+  });
+
+  it('lets a shop say why it paused, but only in its own name', async () => {
+    const fin = env.authenticatedContext('fin-rm', { role: 'vendorFinance', vendorId: 'v-rm' }).firestore();
+    await assertSucceeds(updateDoc(doc(staff(), 'vendors/v-rm'), { acceptingOrders: false, pausedUntil: null, pausedBy: 'kitchen', pauseReason: 'Too busy', updatedAt: 2 }));
+    await assertFails(updateDoc(doc(staff(), 'vendors/v-rm'), { pausedBy: 'manager' }));
+    await assertFails(updateDoc(doc(staff(), 'vendors/v-rm'), { pauseReason: 'x'.repeat(81) }));
+    await assertSucceeds(updateDoc(doc(fin, 'vendors/v-rm'), { pausedBy: 'owner', pauseReason: null, updatedAt: 3 }));
+    await assertFails(updateDoc(doc(fin, 'vendors/v-rm'), { pausedBy: 'kitchen' }));
+    await assertSucceeds(updateDoc(doc(staff(), 'vendors/v-rm'), { acceptingOrders: true, pausedUntil: null, pausedBy: null, pauseReason: null, updatedAt: 4 }));
+    // Sold out for today only is its own list.
+    await assertSucceeds(setDoc(doc(staff(), 'availability/v-rm'), { vendorId: 'v-rm', unavailable: { a: true }, today: { a: true }, updatedAt: 5 }));
+    await assertFails(setDoc(doc(staff(), 'availability/v-rm'), { vendorId: 'v-rm', unavailable: {}, today: 'yes', updatedAt: 5 }));
   });
 });

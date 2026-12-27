@@ -18,13 +18,15 @@ import {
 } from '@foodcourt/shared';
 import { CUSTOMER_URL, REGION } from '../config';
 import { db } from '../db';
-import { limitLocal, limitShared, requireUid, roleOf } from '../lib/guard';
+import { RUNNERS, limitLocal, limitShared, requireLevel, requireUid } from '../lib/guard';
 import { sendPush, tokenDocId, tokensFor } from '../lib/push';
 
 const DAY = 86_400_000;
 /** A campaign reaches at most this many diners; the court has far fewer. */
 const MAX_RECIPIENTS = 5000;
 const ANNOUNCEMENT_DAYS = 3;
+/** How long an urgent notice stays on every screen, unless it is taken back. */
+const URGENT_HOURS = 6;
 
 // ─── Phones that allowed notifications ──────────────────────────────────────
 
@@ -56,7 +58,7 @@ async function rows(q: Query): Promise<Row[]> {
 }
 
 /** Signed-in diners a customer audience means, from the per-diner summaries. */
-export async function resolveDiners(a: Exclude<CampaignAudience, { kind: 'KITCHENS' }>, now = Date.now()): Promise<string[]> {
+export async function resolveDiners(a: Exclude<CampaignAudience, { kind: 'KITCHENS' } | { kind: 'EVERYONE' }>, now = Date.now()): Promise<string[]> {
   const customers = db.collection('customers');
   let list: Row[];
   switch (a.kind) {
@@ -81,7 +83,7 @@ export async function resolveDiners(a: Exclude<CampaignAudience, { kind: 'KITCHE
   return list.filter(keep).map((c) => c.uid).slice(0, MAX_RECIPIENTS);
 }
 
-/** Of these diners, the ones who agreed to offers (push goes only to them). */
+/** Of these diners, the ones who said yes to offers. A message goes to them and nobody else (DPDP s.6). */
 async function consenting(uids: string[]): Promise<string[]> {
   const out: string[] = [];
   for (let i = 0; i < uids.length; i += 300) {
@@ -95,11 +97,13 @@ async function kitchenCount(vendorIds: string[]): Promise<number> {
   return vendorIds.includes('ALL') ? (await db.collection('vendors').count().get()).data().count : vendorIds.length;
 }
 
-export async function estimateAudience(a: CampaignAudience): Promise<{ recipients: number; pushTargets: number }> {
-  if (a.kind === 'KITCHENS') return { recipients: await kitchenCount(a.vendorIds), pushTargets: 0 };
+export async function estimateAudience(a: CampaignAudience): Promise<{ recipients: number; pushTargets: number; skipped: number }> {
+  if (a.kind === 'KITCHENS') return { recipients: await kitchenCount(a.vendorIds), pushTargets: 0, skipped: 0 };
+  if (a.kind === 'EVERYONE') return { recipients: 0, pushTargets: (await db.collection('pushTokens').count().get()).data().count, skipped: 0 };
   const uids = await resolveDiners(a);
-  const withPhone = new Set((await tokensFor(await consenting(uids))).map((t) => t.uid));
-  return { recipients: uids.length, pushTargets: withPhone.size };
+  const yes = await consenting(uids);
+  const withPhone = new Set((await tokensFor(yes)).map((t) => t.uid));
+  return { recipients: yes.length, pushTargets: withPhone.size, skipped: uids.length - yes.length };
 }
 
 // ─── Delivery ───────────────────────────────────────────────────────────────
@@ -118,14 +122,36 @@ export async function deliverCampaign(id: string, now = Date.now()): Promise<Cam
   try {
     const stats: CampaignStats = { recipients: 0, inbox: 0, pushTargets: 0, pushSent: 0, pushFailed: 0 };
     const a = campaign.audience;
-    if (a.kind === 'KITCHENS') {
+    if (a.kind === 'EVERYONE') {
+      // On every open screen within half a minute (the public status carries it), on every shop screen, and pushed
+      // to every phone that allowed alerts. This is a safety notice, not an offer, so consent to offers is not asked.
+      const until = now + URGENT_HOURS * 3_600_000;
+      await db.collection('config').doc('notice').set({ id, title: campaign.title, body: campaign.body, at: now, until });
+      await db.collection('announcements').doc(id).set({ title: campaign.title, body: campaign.body, audience: ['ALL'], urgent: true, createdAt: now, expiresAt: until, campaignId: id });
+      stats.recipients = await kitchenCount(['ALL']);
+      let last: FirebaseFirestore.QueryDocumentSnapshot | undefined;
+      for (;;) {
+        let q = db.collection('pushTokens').orderBy('__name__').limit(500);
+        if (last) q = q.startAfter(last);
+        const page = await q.get();
+        if (page.empty) break;
+        const result = await sendPush(page.docs.map((d) => ({ id: d.id, token: d.data().token as string })), { title: campaign.title, body: campaign.body, link: CUSTOMER_URL.value(), tag: `urgent-${id}` });
+        stats.pushTargets += page.size;
+        stats.pushSent += result.sent;
+        stats.pushFailed += result.failed;
+        last = page.docs[page.size - 1];
+        if (page.size < 500) break;
+      }
+    } else if (a.kind === 'KITCHENS') {
       const audience = a.vendorIds.includes('ALL') ? ['ALL'] : a.vendorIds;
       await db.collection('announcements').doc(id).set({ title: campaign.title, body: campaign.body, audience, createdAt: now, expiresAt: now + ANNOUNCEMENT_DAYS * DAY, campaignId: id });
       stats.recipients = await kitchenCount(a.vendorIds);
     } else {
-      const uids = await resolveDiners(a, now);
+      const all = await resolveDiners(a, now);
+      const uids = await consenting(all);
       stats.recipients = uids.length;
-      // Everyone targeted gets it in their in-app inbox; ids are deterministic so a retry rewrites, never doubles.
+      stats.skipped = all.length - uids.length;
+      // Everyone who said yes gets it in their in-app inbox; ids are deterministic so a retry rewrites, never doubles.
       for (let i = 0; i < uids.length; i += 400) {
         const chunk = uids.slice(i, i + 400);
         const batch = db.batch();
@@ -142,7 +168,7 @@ export async function deliverCampaign(id: string, now = Date.now()): Promise<Cam
         await batch.commit();
         stats.inbox += chunk.length;
       }
-      const tokens = await tokensFor(await consenting(uids));
+      const tokens = await tokensFor(uids);
       stats.pushTargets = new Set(tokens.map((t) => t.uid)).size;
       if (tokens.length > 0) {
         const link = `${CUSTOMER_URL.value()}/?inbox=${encodeURIComponent(id)}`;
@@ -161,8 +187,7 @@ export async function deliverCampaign(id: string, now = Date.now()): Promise<Cam
 }
 
 export const campaignAction = onCall({ region: REGION, maxInstances: 5, timeoutSeconds: 300, memory: '512MiB' }, async (req) => {
-  const uid = requireUid(req);
-  if (roleOf(req).role !== 'master') throw new HttpsError('permission-denied', 'Only the court manager can send messages.');
+  const uid = requireLevel(req, RUNNERS, 'Only the court manager can send messages.');
   await limitShared(`campaign:${uid}`, 60, 300);
   const parsed = CampaignActionSchema.safeParse(req.data);
   if (!parsed.success) throw new HttpsError('invalid-argument', parsed.error.issues[0]?.message ?? 'Check the message.');
@@ -183,8 +208,31 @@ export const campaignAction = onCall({ region: REGION, maxInstances: 5, timeoutS
     return { campaignId: input.campaignId, status: 'CANCELLED' };
   }
 
+  if (input.action === 'RECALL') {
+    const ref = db.collection('campaigns').doc(input.campaignId);
+    await db.runTransaction(async (tx) => {
+      const c = (await tx.get(ref)).data() as Campaign | undefined;
+      if (!c) throw new HttpsError('not-found', 'No such message.');
+      if (c.status === 'RECALLED') return;
+      if (c.status !== 'SENT' && c.status !== 'FAILED') throw new HttpsError('failed-precondition', 'Only a message that went out can be taken back.');
+      tx.update(ref, { status: 'RECALLED', recalledAt: now, recalledBy: by });
+    });
+    await db.collection('announcements').doc(input.campaignId).delete();
+    const notice = await db.collection('config').doc('notice').get();
+    if (notice.data()?.id === input.campaignId) await notice.ref.delete();
+    for (;;) {
+      const page = await db.collection('inbox').where('campaignId', '==', input.campaignId).limit(400).get();
+      if (page.empty) break;
+      const batch = db.batch();
+      for (const d of page.docs) batch.delete(d.ref);
+      await batch.commit();
+    }
+    await db.collection('auditLogs').add({ at: now, by, area: 'messages', action: 'RECALL', campaignId: input.campaignId });
+    return { campaignId: input.campaignId, status: 'RECALLED' };
+  }
+
   const couponCode = input.couponCode ? normaliseCode(input.couponCode) : undefined;
-  if (couponCode && input.audience.kind === 'KITCHENS') throw new HttpsError('invalid-argument', 'Kitchen announcements cannot carry a coupon.');
+  if (couponCode && (input.audience.kind === 'KITCHENS' || input.audience.kind === 'EVERYONE')) throw new HttpsError('invalid-argument', 'Only a message to customers who said yes to offers can carry a coupon.');
   if (couponCode && !(await db.collection('coupons').doc(couponCode).get()).exists) throw new HttpsError('not-found', `No coupon called ${couponCode}.`);
   if (input.sendAt && input.sendAt < now - 60_000) throw new HttpsError('invalid-argument', 'Pick a time in the future to schedule.');
 

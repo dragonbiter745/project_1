@@ -4,13 +4,13 @@ import { CouponActionSchema, PreviewCouponSchema, couponBlocked, couponWorstCase
 import { REGION, APP_CHECK_ENFORCE } from '../config';
 import { db } from '../db';
 import { couponRef, dinerContext, readCoupon } from '../lib/coupons';
-import { limitLocal, limitShared, requireUid, roleOf } from '../lib/guard';
-import { isVerifiedMember } from './account';
+import { RUNNERS, clientIp, limitLocal, limitShared, requireLevel, requireUid } from '../lib/guard';
+import { emailUnconfirmed, isVerifiedMember } from './account';
+import { personOf } from '../lib/coupons';
 
 /** The court manager creates, edits and pauses coupons. Usage counters are only ever moved by payments. */
 export const couponAdmin = onCall({ region: REGION, maxInstances: 10, timeoutSeconds: 30 }, async (req) => {
-  const uid = requireUid(req);
-  if (roleOf(req).role !== 'master') throw new HttpsError('permission-denied', 'Only the court manager can change coupons.');
+  const uid = requireLevel(req, RUNNERS, 'Only the court manager can change coupons.');
   await limitShared(`coupon-admin:${uid}`, 60, 300);
   const parsed = CouponActionSchema.safeParse(req.data);
   if (!parsed.success) throw new HttpsError('invalid-argument', parsed.error.issues[0]?.message ?? 'Check the coupon details.');
@@ -95,6 +95,8 @@ export const dinerCoupons = onCall({ region: REGION, enforceAppCheck: APP_CHECK_
   const parsed = DinerSchema.safeParse(req.data);
   if (!parsed.success) throw new HttpsError('invalid-argument', parsed.error.issues[0]?.message ?? 'Check the code.');
   const member = isVerifiedMember(req);
+  const unconfirmed = emailUnconfirmed(req);
+  const person = personOf(req);
   const now = Date.now();
 
   if (parsed.data.action === 'WALLET') {
@@ -105,7 +107,7 @@ export const dinerCoupons = onCall({ region: REGION, enforceAppCheck: APP_CHECK_
       .filter((c) => c.startsAt <= now && (c.endsAt === null || c.endsAt > now) && (c.totalLimit === null || c.usedCount < c.totalLimit));
     const coupons: WalletCoupon[] = await Promise.all(
       live.map(async (c) => {
-        const ctx = await dinerContext(c.code, uid, member);
+        const ctx = await dinerContext(c.code, uid, member, person, unconfirmed);
         const reason = couponBlocked(c, { now, ...ctx });
         return { coupon: toPublicCoupon(c), usable: reason === null, reason, usesLeft: Math.max(0, c.perCustomerLimit - ctx.usedByDiner) };
       })
@@ -114,10 +116,12 @@ export const dinerCoupons = onCall({ region: REGION, enforceAppCheck: APP_CHECK_
   }
 
   limitLocal(`coupon-preview:${uid}`, 20, 600);
+  // A fresh guest costs nothing, so guessing codes is also capped per address (generous: a campus shares a few).
+  limitLocal(`coupon-preview-ip:${clientIp(req)}`, 200, 600);
   const config = (await db.collection('config').doc('global').get()).data() as GlobalConfig | undefined;
   if (config && !config.flags.paymentsEnabled) throw new HttpsError('failed-precondition', 'Coupons work with online payment, which is off right now.');
   const coupon = await readCoupon(parsed.data.code);
-  const ctx = await dinerContext(coupon.code, uid, member);
+  const ctx = await dinerContext(coupon.code, uid, member, person, unconfirmed);
   // Everything that does not depend on the cart is checked here; the cart checks the dishes.
   const blocked = couponBlocked(coupon, { now, ...ctx });
   if (blocked) throw new HttpsError('failed-precondition', blocked);

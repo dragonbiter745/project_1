@@ -41,3 +41,7 @@ export function generateDisplayName(seed?: number): string {
 
   return `${ADJECTIVES[adjIndex]} ${FOODS[foodIndex]}`;
 }
+
+const STAFF_WORDS = /\b(staff|admin|administrator|manager|mgr|owner|kitchen|cashier|qrave|official|hod|dean|registrar|principal|vip|free|paid|refund|complimentary)\b/i;
+/** A name that reads like staff or an instruction ("HOD CSE - STAFF ORDER"): it would fool the counter. */
+export const looksLikeStaff = (name: string): boolean => STAFF_WORDS.test(name.normalize('NFKC').replace(/[^\p{L}\p{N}]+/gu, ' '));

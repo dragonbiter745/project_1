@@ -2,11 +2,12 @@ import { HttpsError, onCall, type CallableRequest } from 'firebase-functions/v2/
 import { logger } from 'firebase-functions/v2';
 import { getAuth } from 'firebase-admin/auth';
 import { FieldValue, type DocumentReference, type Transaction } from 'firebase-admin/firestore';
-import { AccountActionSchema, MAX_FAVOURITES, POLICY_VERSION, favouriteKey, type ConsentLogEntry, type UserProfile } from '@foodcourt/shared';
+import { looksLikeStaff, AccountActionSchema, MAX_FAVOURITES, POLICY_VERSION, favouriteKey, type ConsentLogEntry, type UserProfile } from '@foodcourt/shared';
 import { REGION, APP_CHECK_ENFORCE } from '../config';
 import { app, db } from '../db';
 import { customerRef, mergeCustomer } from '../lib/customers';
-import { limitLocal, requireUid } from '../lib/guard';
+import { moveCouponUses, personOf, personRef } from '../lib/coupons';
+import { limitLocal, limitShared, requireUid } from '../lib/guard';
 
 /** The master console's customer list shows who a member is; guests stay anonymous there. */
 async function mirrorToCustomer(uid: string, p: Partial<UserProfile>, now: number): Promise<void> {
@@ -43,6 +44,9 @@ export function isVerifiedMember(req: Pick<CallableRequest, 'auth'>): boolean {
   return true;
 }
 
+/** Signed in with an email nobody has confirmed yet: says so, instead of "sign in" to someone who already is. */
+export const emailUnconfirmed = (req: Pick<CallableRequest, 'auth'>): boolean => signInProvider(req) === 'password' && !isVerifiedMember(req);
+
 function requireMember(req: CallableRequest): string {
   const uid = requireUid(req);
   const provider = signInProvider(req);
@@ -73,6 +77,8 @@ export async function mergeGuest(from: string, to: string): Promise<{ orders: nu
   await updateInChunks(sessions.docs.map((d) => d.ref), { uid: to, linkedUserId: to });
   await updateInChunks(orders.docs.map((d) => d.ref), { uid: to, mergedFrom: from });
   await updateInChunks([...tickets.docs, ...ledger.docs].map((d) => d.ref), { uid: to });
+
+  await moveCouponUses(from, to);
 
   // Points, spend and visit counts move once: the guest records are marked merged (or removed) in the same transaction.
   const fromRef = db.collection('users').doc(from);
@@ -150,7 +156,7 @@ export const accountAction = onCall({ region: REGION, enforceAppCheck: APP_CHECK
         photoURL: token.picture ?? existing.photoURL ?? null,
         lastLoginAt: now,
         updatedAt: now,
-        ...(existing.name ? {} : token.name?.trim() ? { name: token.name.trim().slice(0, 40) } : {}),
+        ...(existing.name ? {} : token.name?.trim() && !looksLikeStaff(token.name) ? { name: token.name.trim().slice(0, 40) } : {}),
         ...(existing.createdAt ? {} : { createdAt: now }),
         ...(existing.prefs ? {} : { prefs: { orderUpdates: true } }),
         ...(existing.pointsBalance === undefined ? { pointsBalance: 0 } : {}),
@@ -165,6 +171,7 @@ export const accountAction = onCall({ region: REGION, enforceAppCheck: APP_CHECK
   }
 
   if (input.action === 'UPDATE_PROFILE') {
+    if (input.name !== undefined && looksLikeStaff(input.name)) throw new HttpsError('invalid-argument', 'Use your own name. Words like "staff" or "manager" would confuse the counter.');
     const changes: Record<string, unknown> = { updatedAt: now };
     if (input.name !== undefined) changes.name = input.name;
     if (input.phone !== undefined) changes.phone = input.phone || FieldValue.delete();
@@ -201,17 +208,61 @@ export const accountAction = onCall({ region: REGION, enforceAppCheck: APP_CHECK
     return { favourites };
   }
 
+  if (input.action === 'MY_DATA') {
+    await limitShared(`my-data:${uid}`, 5, 3600);
+    const own = (name: string, n: number) => db.collection(name).where('uid', '==', uid).limit(n).get();
+    const [profile, summary, orders, tickets, visits, inbox, sessions, complaints, coupons, points, consent, phones] = await Promise.all([
+      ref.get(), customerRef(uid).get(), own('orders', 1000), own('subOrders', 2000), own('visits', 1000), own('inbox', 500), own('sessions', 200), own('issues', 200), own('couponUses', 200), own('pointsLedger', 1000), own('consentLog', 200), own('pushTokens', 50),
+    ]);
+    const rows = (s: FirebaseFirestore.QuerySnapshot) => s.docs.map((d) => ({ id: d.id, ...d.data() }) as Record<string, unknown>);
+    // Left out: what each shop pays Qrave (the shops' own terms) and the secret half of a phone's alert address.
+    const without = (r: Record<string, unknown>[], keys: string[]) => r.map((x) => Object.fromEntries(Object.entries(x).filter(([k]) => !keys.includes(k))));
+    return {
+      exportedAt: new Date(now).toISOString(),
+      account: profile.data() ?? null,
+      summary: summary.data() ?? null,
+      orders: without(rows(orders), ['commissionTerms', 'checkoutKey']),
+      tickets: without(rows(tickets), ['commissionPaise', 'shopRefundPaise', 'updatedBy']),
+      visits: rows(visits),
+      messages: rows(inbox),
+      sessions: rows(sessions),
+      complaints: rows(complaints),
+      couponsUsed: rows(coupons),
+      points: rows(points),
+      consent: rows(consent),
+      phonesWithAlerts: phones.docs.map((d) => ({ addedAt: d.data().createdAt ?? null })),
+    };
+  }
+
   // DELETE_ACCOUNT: orders and tickets stay for the court's accounts, without the diner's name or number.
   const [orders, tickets] = await Promise.all([
     db.collection('orders').where('uid', '==', uid).limit(1000).get(),
     db.collection('subOrders').where('uid', '==', uid).limit(2000).get(),
   ]);
+  // Food still being made needs a name to call; deleting now would leave the kitchen with nobody.
+  const cooking = tickets.docs.find((d) => ['NEW', 'ACCEPTED', 'PREPARING', 'READY'].includes(d.data().status as string));
+  if (cooking) throw new HttpsError('failed-precondition', `You still have food on the way (token ${String(cooking.data().token)}). Collect it first, then delete your account.`);
   // What they wrote in complaints goes too; the reason and the token stay for the shop's records.
   const complaints = await db.collection('issues').where('uid', '==', uid).limit(500).get();
   await updateInChunks(complaints.docs.map((d) => d.ref), { text: null, entries: FieldValue.delete(), customerName: null });
   await updateInChunks(orders.docs.map((d) => d.ref), { customerPhone: FieldValue.delete(), displayName: FORMER_DINER, complaints: FieldValue.delete(), accountDeletedAt: now });
   await updateInChunks(tickets.docs.map((d) => d.ref), { customerDisplay: FORMER_DINER });
-  await Promise.all([ref.delete(), customerRef(uid).delete()]);
+  // Everything kept only for them goes: sessions with their name, visits, messages, phones, coupon records.
+  for (const name of ['sessions', 'visits', 'inbox', 'pushTokens', 'couponUses', 'couponHolds', 'checkoutLocks']) {
+    for (;;) {
+      const mine = await db.collection(name).where('uid', '==', uid).limit(400).get();
+      if (mine.empty) break;
+      const batch = db.batch();
+      for (const d of mine.docs) batch.delete(d.ref);
+      await batch.commit();
+      if (mine.size < 400) break;
+    }
+  }
+  // A one-way code of the email and a count remain, so a "first order" offer cannot be taken again and again.
+  const person = personOf(req);
+  const placed = ((await customerRef(uid).get()).data() as { orders?: number; failedOrders?: number } | undefined) ?? {};
+  if (person && (placed.orders ?? 0) - (placed.failedOrders ?? 0) > 0) await personRef(person).set({ orders: (placed.orders ?? 0) - (placed.failedOrders ?? 0), updatedAt: now }, { merge: true });
+  await Promise.all([ref.delete(), customerRef(uid).delete(), db.collection('checkoutStrikes').doc(uid).delete()]);
   await db.collection('auditLogs').add({ at: now, by: uid, area: 'account', action: 'DELETE_ACCOUNT', orders: orders.size });
   try {
     await getAuth(app).deleteUser(uid);

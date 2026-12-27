@@ -1,10 +1,11 @@
 import { HttpsError, onCall } from 'firebase-functions/v2/https';
 import { AggregateField, type Query } from 'firebase-admin/firestore';
 import { z } from 'zod';
-import { LAPSED_DAYS, addDays, getIstDateKey, istDayStartMs, type CustomerInsights } from '@foodcourt/shared';
+import { DinerActionSchema, LAPSED_DAYS, addDays, getIstDateKey, istDayStartMs, type CustomerInsights } from '@foodcourt/shared';
 import { REGION } from '../config';
 import { db } from '../db';
-import { limitLocal, requireUid, roleOf } from '../lib/guard';
+import { blockDiner, unblockDiner } from '../lib/blocks';
+import { RUNNERS, limitLocal, limitShared, requireLevel, requireSecondFactor } from '../lib/guard';
 
 const DAY = 86_400_000;
 const InsightsSchema = z.object({ days: z.union([z.literal(7), z.literal(30), z.literal(90)]) });
@@ -70,10 +71,24 @@ export async function buildCustomerInsights(days: 7 | 30 | 90, now = Date.now())
 }
 
 export const customerInsights = onCall({ region: REGION, maxInstances: 5, timeoutSeconds: 60 }, async (req) => {
-  const uid = requireUid(req);
-  if (roleOf(req).role !== 'master') throw new HttpsError('permission-denied', 'Only the court manager can open this.');
+  const uid = requireLevel(req, ['owner', 'manager', 'viewer'], 'Only the court manager can open this.');
   limitLocal(`customer-insights:${uid}`, 30, 60);
   const parsed = InsightsSchema.safeParse(req.data);
   if (!parsed.success) throw new HttpsError('invalid-argument', 'Pick 7, 30 or 90 days.');
   return buildCustomerInsights(parsed.data.days);
+});
+
+/** Stops one diner from ordering online (repeated false complaints, prank orders), or lets them again. */
+export const dinerAction = onCall({ region: REGION, maxInstances: 5, timeoutSeconds: 20 }, async (req) => {
+  const uid = requireLevel(req, RUNNERS);
+  requireSecondFactor(req);
+  await limitShared(`diner-action:${uid}`, 60, 300);
+  const parsed = DinerActionSchema.safeParse(req.data);
+  if (!parsed.success) throw new HttpsError('invalid-argument', parsed.error.issues[0]?.message ?? 'Invalid request.');
+  const input = parsed.data;
+  const by = typeof req.auth?.token.email === 'string' ? req.auth.token.email : uid;
+  if (input.action === 'BLOCK') await blockDiner(input.uid, input.reason, by);
+  else await unblockDiner(input.uid);
+  await db.collection('auditLogs').add({ at: Date.now(), by, area: 'customers', action: input.action, uid: input.uid, ...(input.action === 'BLOCK' ? { reason: input.reason } : {}) });
+  return { ok: true };
 });

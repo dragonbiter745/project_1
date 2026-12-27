@@ -1,4 +1,5 @@
-import { HttpsError } from 'firebase-functions/v2/https';
+import * as crypto from 'crypto';
+import { HttpsError, type CallableRequest } from 'firebase-functions/v2/https';
 import { FieldValue, type Transaction } from 'firebase-admin/firestore';
 import { evaluateCoupon, normaliseCode, type Coupon, type CouponLine, type CustomerRecord, type Order } from '@foodcourt/shared';
 import { db } from '../db';
@@ -17,19 +18,38 @@ export const holdRef = (code: string, uid: string) => db.collection('couponHolds
  */
 export const COUPON_HOLD_GRACE_MS = 10 * 60_000;
 
+/**
+ * One person, whatever account they are on: a one-way code of their confirmed email. Someone who deletes their
+ * account and signs up again with the same address gets the same code, so "once per person" stays once. Gmail's
+ * dots and +tags are the same inbox. Null for guests and unconfirmed addresses, who get no such offers at all.
+ */
+export function personOf(req: Pick<CallableRequest, 'auth'>): string | null {
+  const t = (req.auth?.token ?? {}) as { email?: string; email_verified?: boolean; firebase?: { sign_in_provider?: string } };
+  if (!t.email || (t.firebase?.sign_in_provider === 'password' && t.email_verified !== true)) return null;
+  const [name = '', host = ''] = t.email.trim().toLowerCase().split('@');
+  const gmail = host === 'gmail.com' || host === 'googlemail.com';
+  const same = `${gmail ? name.split('+')[0]!.replace(/\./g, '') : name}@${gmail ? 'gmail.com' : host}`;
+  return crypto.createHash('sha256').update(`qrave-person:${same}`).digest('hex').slice(0, 40);
+}
+export const personRef = (person: string) => db.collection('couponPeople').doc(person);
+
 export interface DinerContext {
   member: boolean;
   previousOrders: number;
   usedByDiner: number;
+  emailUnconfirmed?: boolean;
 }
 
 /** What the server knows about this diner and this coupon, read fresh each time. */
-export async function dinerContext(code: string, uid: string, member: boolean): Promise<DinerContext> {
-  const [customer, use] = await Promise.all([db.collection('customers').doc(uid).get(), useRef(code, uid).get()]);
+export async function dinerContext(code: string, uid: string, member: boolean, person: string | null = null, emailUnconfirmed = false): Promise<DinerContext> {
+  const [customer, use, known] = await Promise.all([db.collection('customers').doc(uid).get(), useRef(code, uid).get(), person ? personRef(person).get() : null]);
+  const c = customer.data() as Partial<CustomerRecord> | undefined;
+  const p = known?.data() as { orders?: number; uses?: Record<string, number> } | undefined;
   return {
     member,
-    previousOrders: (customer.data() as Partial<CustomerRecord> | undefined)?.orders ?? 0,
-    usedByDiner: (use.data()?.count as number | undefined) ?? 0,
+    previousOrders: Math.max((c?.orders ?? 0) - (c?.failedOrders ?? 0), p?.orders ?? 0, 0),
+    usedByDiner: Math.max((use.data()?.count as number | undefined) ?? 0, p?.uses?.[code] ?? 0),
+    ...(emailUnconfirmed ? { emailUnconfirmed } : {}),
   };
 }
 
@@ -50,10 +70,12 @@ export async function discountForCheckout(
   member: boolean,
   lines: CouponLine[],
   totalBeforePaise: number,
-  now: number
+  now: number,
+  person: string | null = null,
+  unconfirmed = false
 ): Promise<{ coupon: Coupon; discountPaise: number }> {
   const coupon = await readCoupon(rawCode);
-  const ctx = await dinerContext(coupon.code, uid, member);
+  const ctx = await dinerContext(coupon.code, uid, member, person, unconfirmed);
   const result = evaluateCoupon(coupon, lines, { now, totalBeforePaise, ...ctx });
   if (!result.ok) throw new HttpsError('failed-precondition', result.reason);
   return { coupon, discountPaise: result.discountPaise };
@@ -96,6 +118,7 @@ export function writeCouponUse(tx: Transaction, order: Pick<Order, 'uid' | 'coup
   // The reservation made at checkout turns into a use.
   tx.set(couponRef(c.code), { usedCount: FieldValue.increment(1), discountGivenPaise: FieldValue.increment(c.discountPaise), lastUsedAt: now, ...(orderId ? { pending: { [orderId]: FieldValue.delete() } } : {}) }, { merge: true });
   tx.set(useRef(c.code, order.uid), { code: c.code, uid: order.uid, count: FieldValue.increment(1), lastUsedAt: now }, { merge: true });
+  if (c.person) tx.set(personRef(c.person), { uses: { [c.code]: FieldValue.increment(1) }, updatedAt: now }, { merge: true });
   // Only this order's own hold is freed: another open payment holding the coupon keeps it.
   if (holdOwner === undefined || holdOwner === orderId) tx.delete(holdRef(c.code, order.uid));
 }
@@ -110,6 +133,21 @@ export async function releaseCouponUse(orderId: string): Promise<boolean> {
     tx.update(ref, { 'coupon.released': true, couponCostPaise: 0 });
     tx.set(couponRef(c.code), { usedCount: FieldValue.increment(-1), discountGivenPaise: FieldValue.increment(-c.discountPaise) }, { merge: true });
     tx.set(useRef(c.code, order.uid), { count: FieldValue.increment(-1) }, { merge: true });
+    if (c.person) tx.set(personRef(c.person), { uses: { [c.code]: FieldValue.increment(-1) } }, { merge: true });
     return true;
   });
+}
+
+/** A guest who used a coupon and then signs in brings that use along. Safe to run twice: the guest's record goes. */
+export async function moveCouponUses(from: string, to: string): Promise<void> {
+  const uses = await db.collection('couponUses').where('uid', '==', from).limit(100).get();
+  for (const d of uses.docs) {
+    await db.runTransaction(async (tx) => {
+      const fresh = await tx.get(d.ref);
+      const u = fresh.data() as { code: string; count?: number; lastUsedAt?: number } | undefined;
+      if (!u) return;
+      tx.set(useRef(u.code, to), { code: u.code, uid: to, count: FieldValue.increment(u.count ?? 0), lastUsedAt: u.lastUsedAt ?? Date.now() }, { merge: true });
+      tx.delete(d.ref);
+    });
+  }
 }

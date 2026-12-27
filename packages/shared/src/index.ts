@@ -17,3 +17,4 @@ export * from './catalog';
 export * from './legal';
 export * from './meals';
 export * from './operations';
+export * from './kitchen';

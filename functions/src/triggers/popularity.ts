@@ -4,7 +4,7 @@ import { logger } from 'firebase-functions/v2';
 import type { SubOrder } from '@foodcourt/shared';
 import { DATABASE, REGION } from '../config';
 import { db } from '../db';
-import { REMOVE, patchStatus, scoresOf } from '../lib/catalog';
+import { REMOVE, patchStatus, ranksOf } from '../lib/catalog';
 
 /**
  * "Most ordered" on the diner's menu. Every shop ticket, paid online or rung up at the counter, adds its
@@ -38,5 +38,5 @@ export const onTicketCounted = onDocumentCreated({ ...opts, document: 'subOrders
 
 export const onPopularityChanged = onDocumentWritten({ ...opts, document: 'popularity/{vendorId}' }, async (event) => {
   const after = event.data?.after;
-  await patchStatus([[['popular', event.params.vendorId], after?.exists ? scoresOf(after.data() ?? {}) : REMOVE()]]);
+  await patchStatus([[['popular', event.params.vendorId], after?.exists ? ranksOf(after.data() ?? {}) : REMOVE()]]);
 });

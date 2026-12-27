@@ -1,8 +1,8 @@
-import { HttpsError, onCall } from 'firebase-functions/v2/https';
+import { onCall } from 'firebase-functions/v2/https';
 import type { Order, SubOrder } from '@foodcourt/shared';
 import { REGION } from '../config';
 import { db } from '../db';
-import { limitLocal, requireSecondFactor, requireUid, roleOf } from '../lib/guard';
+import { limitLocal, requireLevel, requireSecondFactor } from '../lib/guard';
 
 export interface MoneyHealth {
   generatedAt: number;
@@ -27,8 +27,7 @@ const MONEY_ISSUES = ['refund_failed', 'extra_payment', 'chargeback', 'shop_unat
  * Small capped queries only, read on demand (no live listeners on these collections).
  */
 export const moneyHealth = onCall({ region: REGION, maxInstances: 5, timeoutSeconds: 30 }, async (req): Promise<MoneyHealth> => {
-  const uid = requireUid(req);
-  if (roleOf(req).role !== 'master') throw new HttpsError('permission-denied', 'Only the court manager can open this.');
+  const uid = requireLevel(req, ['owner', 'manager', 'finance'], 'Only the court manager can open this.');
   requireSecondFactor(req);
   limitLocal(`money-health:${uid}`, 30, 60);
   const now = Date.now();

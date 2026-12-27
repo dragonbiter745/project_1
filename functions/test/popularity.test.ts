@@ -37,12 +37,12 @@ describe('Most ordered', () => {
     expect(scoresOf({})).toEqual({});
   });
 
-  it('scores reach the catalogue status, from a rebuild and from each change', async () => {
+  it('only the order of rank reaches the public status, never how many were sold', async () => {
     await db.doc('popularity/v-sv').set({ seed: { 'sv-1': 3 } });
     await rebuildAll();
-    expect((await db.doc('publicCatalog/status').get()).data()!.popular).toEqual({ 'v-sv': { 'sv-1': 3 } });
-    await created('o4_v-rm', ticket([['rm-2', 2]]));
+    expect((await db.doc('publicCatalog/status').get()).data()!.popular).toEqual({ 'v-sv': { 'sv-1': 1 } });
+    await created('o4_v-rm', ticket([['rm-2', 7], ['rm-1', 3]]));
     await mirrored('v-rm');
-    expect((await db.doc('publicCatalog/status').get()).data()!.popular['v-rm']).toEqual({ 'rm-2': 2 });
+    expect((await db.doc('publicCatalog/status').get()).data()!.popular['v-rm']).toEqual({ 'rm-2': 2, 'rm-1': 1 });
   });
 });

@@ -1,6 +1,7 @@
 import { onSchedule } from 'firebase-functions/v2/scheduler';
 import { logger } from 'firebase-functions/v2';
-import { canTransitionOrder, canTransitionSubOrder, getIstDateKey, type Order, type SubOrder, type Vendor } from '@foodcourt/shared';
+import { acceptDeadline, canTransitionOrder, canTransitionSubOrder, getIstDateKey, type Order, type SubOrder, type Vendor, type VendorAvailability } from '@foodcourt/shared';
+import { sendTicketPush } from '../triggers/notify';
 import { DEFAULT_ACCEPT_SLA_SEC, RAZORPAY_SECRETS, REGION } from '../config';
 import { db } from '../db';
 import { getCapturedPayment } from '../lib/razorpay';
@@ -18,15 +19,18 @@ let slaCache: { at: number; map: Map<string, number> } | null = null;
 async function acceptDeadlines(now: number): Promise<Map<string, number>> {
   if (slaCache && now >= slaCache.at && now - slaCache.at < SLA_TTL_MS) return slaCache.map;
   const vendors = await db.collection('vendors').get();
-  const map = new Map(vendors.docs.map((d) => [d.id, ((d.data() as Vendor).acceptSlaSec || DEFAULT_ACCEPT_SLA_SEC) * 1000]));
+  const map = new Map(vendors.docs.map((d) => [d.id, (d.data() as Vendor).acceptSlaSec || DEFAULT_ACCEPT_SLA_SEC]));
   slaCache = { at: now, map };
   return map;
 }
 
+/** A diner whose order has waited this long is told, once, that the shop has not answered yet. */
+const SLOW_NOTICE_MS = 100_000;
+
 /** Tickets no kitchen accepted in time become TIMED_OUT (the refund trigger then pays the diner back). */
 export async function timeOutUnaccepted(now = Date.now()): Promise<number> {
   // With nothing waiting this is a single query; the shops are read only once a ticket is overdue.
-  const shortest = Math.min(...[...(slaCache?.map.values() ?? []), DEFAULT_ACCEPT_SLA_SEC * 1000]);
+  const shortest = Math.min(SLOW_NOTICE_MS, ...[...(slaCache?.map.values() ?? [])].map((s) => s * 1000));
   const stale = await db.collection('subOrders').where('status', '==', 'NEW').where('ts.placed', '<', now - shortest).limit(300).get();
   if (stale.empty) return 0;
   const sla = await acceptDeadlines(now);
@@ -37,13 +41,17 @@ export async function timeOutUnaccepted(now = Date.now()): Promise<number> {
     const placed = doc.data() as SubOrder;
     // Rung up by the shop itself: the customer is at the till and the shop holds the money, so it never times out.
     if (placed.source === 'counter') continue;
-    if (now - placed.ts.placed < (sla.get(placed.vendorId) ?? DEFAULT_ACCEPT_SLA_SEC * 1000)) continue;
+    if (now < acceptDeadline(placed, sla.get(placed.vendorId))) {
+      const waited = now - Math.max(placed.ts.placed, placed.reopenedAt ?? 0);
+      if (waited >= SLOW_NOTICE_MS && !placed.slowNoticeAt) await tellSlow(doc, now).catch((err) => logger.warn('Slow notice failed', { subOrderId: doc.id, err: (err as Error).message }));
+      continue;
+    }
     try {
       const timedOut = await db.runTransaction(async (tx) => {
         const fresh = await tx.get(doc.ref);
         const t = fresh.data() as SubOrder | undefined;
         if (!t || !canTransitionSubOrder(t.status, 'TIMED_OUT')) return false;
-        if (now - t.ts.placed < (sla.get(t.vendorId) ?? DEFAULT_ACCEPT_SLA_SEC * 1000)) return false;
+        if (now < acceptDeadline(t, sla.get(t.vendorId))) return false;
         // The refund owed is written with the timeout itself, so it exists even if no trigger ever runs.
         tx.update(doc.ref, { status: 'TIMED_OUT', 'ts.timedOut': now, updatedAt: now, refund: refundOwed(t.paymentMode, now) });
         return true;
@@ -67,6 +75,51 @@ export async function timeOutUnaccepted(now = Date.now()): Promise<number> {
   return n;
 }
 
+/** Marks the ticket first, so a sweep that overlaps this one never buzzes the diner twice. */
+async function tellSlow(doc: FirebaseFirestore.QueryDocumentSnapshot, now: number): Promise<void> {
+  const t = await db.runTransaction(async (tx) => {
+    const fresh = (await tx.get(doc.ref)).data() as SubOrder | undefined;
+    if (!fresh || fresh.status !== 'NEW' || fresh.slowNoticeAt) return null;
+    tx.update(doc.ref, { slowNoticeAt: now });
+    return fresh;
+  });
+  if (t) await sendTicketPush(doc.id, t, { title: `${t.vendorName || 'The shop'} has not answered yet`, body: `Token ${t.token}. If they don't accept soon, you get your money back by itself.` });
+}
+
+/** Timed pauses end here, so a shop reopens even when its tablet is asleep. A manager's closure has no end time. */
+export async function endTimedPauses(now = Date.now()): Promise<number> {
+  const due = await db.collection('vendors').where('pausedUntil', '>', '').where('pausedUntil', '<=', new Date(now).toISOString()).limit(50).get();
+  let n = 0;
+  for (const doc of due.docs) {
+    const resumed = await db.runTransaction(async (tx) => {
+      const v = (await tx.get(doc.ref)).data() as Vendor | undefined;
+      if (!v || v.managerHold || v.acceptingOrders || !v.pausedUntil || Date.parse(v.pausedUntil) > now) return false;
+      tx.update(doc.ref, { acceptingOrders: true, pausedUntil: null, pausedBy: null, pauseReason: null, updatedAt: now });
+      return true;
+    });
+    if (resumed) n++;
+  }
+  return n;
+}
+
+/** Dishes marked "sold out today" go back on sale for the new day. */
+export async function clearSoldOutToday(now = Date.now()): Promise<number> {
+  const shops = await db.collection('availability').limit(200).get();
+  let n = 0;
+  for (const doc of shops.docs) {
+    n += await db.runTransaction(async (tx) => {
+      const d = (await tx.get(doc.ref)).data() as VendorAvailability | undefined;
+      const back = Object.keys(d?.today ?? {});
+      if (!d || back.length === 0) return 0;
+      const unavailable = { ...d.unavailable };
+      for (const id of back) delete unavailable[id];
+      tx.update(doc.ref, { unavailable, today: {}, updatedAt: now });
+      return back.length;
+    });
+  }
+  return n;
+}
+
 /**
  * Two tickets in a row that nobody accepted means nobody is watching this kitchen. Every further diner
  * would pay, wait three minutes and be refunded, so the shop is paused and the court manager is told.
@@ -75,11 +128,14 @@ export async function timeOutUnaccepted(now = Date.now()): Promise<number> {
 export async function pauseIfUnattended(vendorId: string, now = Date.now()): Promise<boolean> {
   const latest = await db.collection('subOrders').where('vendorId', '==', vendorId).where('dateKey', '==', getIstDateKey(new Date(now))).orderBy('ts.placed', 'desc').limit(2).get();
   if (latest.size < 2 || !latest.docs.every((d) => (d.data() as SubOrder).status === 'TIMED_OUT')) return false;
+  // Both from one person: that is one diner's test or prank, not proof the kitchen is empty.
+  const people = latest.docs.map((d) => (d.data() as SubOrder).uid);
+  if (people[0] && people[0] === people[1]) return false;
   const ref = db.collection('vendors').doc(vendorId);
   const paused = await db.runTransaction(async (tx) => {
     const v = (await tx.get(ref)).data() as Vendor | undefined;
     if (!v || !v.acceptingOrders) return null;
-    tx.update(ref, { acceptingOrders: false, pausedUntil: null, autoPausedAt: now, updatedAt: now });
+    tx.update(ref, { acceptingOrders: false, pausedUntil: null, pausedBy: 'auto', pauseReason: 'Two orders in a row were not accepted in time', autoPausedAt: now, updatedAt: now });
     tx.set(db.collection('issues').doc(`autopause_${vendorId}_${now}`), {
       orderId: null,
       subOrderId: null,
@@ -248,6 +304,7 @@ export async function sweep(): Promise<void> {
   failedSteps = [];
   const startedAt = Date.now();
   const timedOut = await sweepStep('timeouts', () => timeOutUnaccepted(), 0);
+  await sweepStep('timed-pauses', () => endTimedPauses(), 0);
   const payments = await sweepStep('payments', () => reconcilePayments(), { paid: 0, expired: 0 });
   const lateRefunded = await sweepStep('expired-recheck', () => recheckExpired(), 0);
   const refunds = await sweepStep('refunds', () => sweepRefunds(), { sent: 0, settled: 0 });
@@ -264,8 +321,8 @@ export async function sweep(): Promise<void> {
 // Every minute, around the clock. A payment or a refund can be owed at any hour (a late UPI approval, an order
 // placed just before closing), and an idle sweep is four small queries, so there is no hour worth skipping.
 /**
- * End of day: a ready ticket nobody marked collected was handed over (the diner had the food), so it is
- * closed as collected and flagged autoClosed; a ticket still cooking from yesterday is listed for the
+ * End of day: a ready ticket nobody marked collected is closed (the food was made and paid for) and flagged
+ * autoClosed, so records say nobody confirmed the pickup instead of claiming the diner had it; a ticket still cooking from yesterday is listed for the
  * court manager. Without this, yesterday's open tickets stay open for ever and their orders never finish.
  */
 export async function closeYesterday(now = Date.now()): Promise<{ closed: number; flagged: number }> {
@@ -311,6 +368,7 @@ export async function closeYesterday(now = Date.now()): Promise<{ closed: number
 
 export const nightlyClose = onSchedule({ schedule: '15 3 * * *', timeZone: 'Asia/Kolkata', region: REGION, timeoutSeconds: 300, maxInstances: 1, retryCount: 1 }, async () => {
   await closeYesterday();
+  await clearSoldOutToday();
 });
 
 export const sweeper = onSchedule({ schedule: '* * * * *', timeZone: 'Asia/Kolkata', region: REGION, secrets: RAZORPAY_SECRETS, timeoutSeconds: 120, maxInstances: 1, retryCount: 0 }, sweep);

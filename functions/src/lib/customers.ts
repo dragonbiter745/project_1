@@ -92,6 +92,7 @@ export function mergeCustomer(tx: Transaction, from: DocumentSnapshot, to: Docum
       uid: to.id,
       visits: (m.visits ?? 0) + (g.visits ?? 0),
       orders: (m.orders ?? 0) + (g.orders ?? 0),
+      failedOrders: (m.failedOrders ?? 0) + (g.failedOrders ?? 0),
       spendPaise: (m.spendPaise ?? 0) + (g.spendPaise ?? 0),
       firstSeenAt: Math.min(m.firstSeenAt ?? now, g.firstSeenAt ?? now),
       lastSeenAt: Math.max(m.lastSeenAt ?? 0, g.lastSeenAt ?? 0),

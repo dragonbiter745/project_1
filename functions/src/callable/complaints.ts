@@ -3,7 +3,8 @@ import { ComplaintActionSchema, SHOP_REFUND_WINDOW_DAYS, type SubOrder } from '@
 import { REGION } from '../config';
 import { db } from '../db';
 import { answerComplaint, answerTicketComplaint } from '../lib/complaints';
-import { limitShared, requireSecondFactor, requireUid, roleOf } from '../lib/guard';
+import { whoIs } from '../lib/pins';
+import { limitShared, requireLevel, requireSecondFactor, requireUid, roleOf } from '../lib/guard';
 
 /**
  * Complaints and bad-food refunds, for the shop itself (owner or kitchen login) and the court manager.
@@ -14,7 +15,10 @@ export const complaintAction = onCall({ region: REGION, maxInstances: 20, timeou
   const uid = requireUid(req);
   const { role, vendorId: ownShop } = roleOf(req);
   if (!role) throw new HttpsError('permission-denied', 'Sign in with a shop or manager account.');
-  if (role === 'master') requireSecondFactor(req);
+  if (role === 'master') {
+    requireLevel(req, ['owner', 'manager', 'finance']);
+    requireSecondFactor(req);
+  }
   await limitShared(`complaint-action:${uid}`, 60, 300);
   const parsed = ComplaintActionSchema.safeParse(req.data);
   if (!parsed.success) throw new HttpsError('invalid-argument', parsed.error.issues[0]?.message ?? 'Invalid request.');
@@ -35,6 +39,8 @@ export const complaintAction = onCall({ region: REGION, maxInstances: 20, timeou
   }
 
   const ref = db.collection('subOrders').doc(input.subOrderId);
+  // Owner and manager sign in as themselves; a shared kitchen login says who with a PIN (when the shop uses them).
+  const person = role === 'vendorAdmin' || role === 'vendorStaff' ? ((await whoIs(ownShop ?? '', input.pin, false))?.name ?? null) : null;
   const outcome = await db.runTransaction(async (tx) => {
     const t = (await tx.get(ref)).data() as SubOrder | undefined;
     if (!t) throw new HttpsError('not-found', 'That order no longer exists.');
@@ -48,7 +54,7 @@ export const complaintAction = onCall({ region: REGION, maxInstances: 20, timeou
     return { t, first: true };
   });
   if (!outcome.first) return { status: 'already-refunded' };
-  await audit({ action: 'REFUND', subOrderId: input.subOrderId, orderId: outcome.t.orderId, vendorId: outcome.t.vendorId, token: outcome.t.token, reply: input.reply });
+  await audit({ action: 'REFUND', subOrderId: input.subOrderId, orderId: outcome.t.orderId, vendorId: outcome.t.vendorId, token: outcome.t.token, reply: input.reply, ...(person ? { person } : {}) });
   // If the diner had complained about this ticket, the message answers it.
   await answerTicketComplaint(outcome.t.orderId, input.subOrderId, input.reply, by, from, now);
   return { status: 'refunding' };

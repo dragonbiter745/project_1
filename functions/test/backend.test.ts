@@ -9,7 +9,7 @@ import { razorpayWebhook } from '../src/webhook/razorpayWebhook';
 import { verifyPayment } from '../src/callable/verifyPayment';
 import { reconcilePayments, timeOutUnaccepted } from '../src/scheduled/sweeper';
 import { processRefund } from '../src/lib/refunds';
-import { QR, call, fakeRazorpay, resetDb, seed, sessionFor, sign, signPayment, uniqueUid, webhookCall } from './helpers';
+import { call, placeOrder, fakeRazorpay, resetDb, seed, sessionFor, sign, signPayment, uniqueUid, webhookCall } from './helpers';
 
 const cart = [
   { itemId: 'rm-1', vendorId: 'v-rm', name: 'Paneer Roll', pricePaise: 1, veg: true, qty: 2 },
@@ -22,43 +22,42 @@ afterEach(() => vi.unstubAllGlobals());
 describe('startSession', () => {
   beforeEach(async () => {
     await resetDb();
-    await seed({ paymentsEnabled: false });
+    await seed({ paymentsEnabled: true });
   });
 
-  it('needs a signed-in diner and an unguessable QR token', async () => {
-    await expect(call(startSession, { qrToken: QR })).rejects.toMatchObject({ code: 'unauthenticated' });
+  it('needs a signed-in diner, and no longer takes table codes', async () => {
+    await expect(call(startSession, { mode: 'pickup' })).rejects.toMatchObject({ code: 'unauthenticated' });
     await expect(call(startSession, { tableCode: 'T14' }, uniqueUid())).rejects.toMatchObject({ code: 'invalid-argument' });
-    await expect(call(startSession, { qrToken: 'T14' }, uniqueUid())).rejects.toMatchObject({ code: 'invalid-argument' });
-    await expect(call(startSession, { qrToken: 'A'.repeat(22) }, uniqueUid())).rejects.toMatchObject({ code: 'not-found' });
+    await expect(call(startSession, { qrToken: 'Q7xk2PqM9vR4tLw8nB3ydA' }, uniqueUid())).rejects.toMatchObject({ code: 'invalid-argument', message: expect.stringMatching(/no longer uses table codes/) });
   });
 
-  it('opens one session per diner per table per day and resumes it', async () => {
+  it('opens one session per diner per day and resumes it', async () => {
     const uid = uniqueUid();
-    const a = await call(startSession, { qrToken: QR }, uid);
-    const b = await call(startSession, { qrToken: QR }, uid);
+    const a = await call(startSession, { mode: 'pickup' }, uid);
+    const b = await call(startSession, { mode: 'pickup' }, uid);
     expect(a.sessionId).toBe(b.sessionId);
-    expect(a.tableLabel).toBe('T-14');
-    const other = await call(startSession, { qrToken: QR }, uniqueUid());
+    expect(a.tableLabel).toBe('Pickup');
+    const other = await call(startSession, { mode: 'pickup' }, uniqueUid());
     expect(other.dailyNo).toBe(a.dailyNo + 1);
   });
 
   it('rate-limits one diner hammering the endpoint', async () => {
     const uid = uniqueUid();
-    for (let i = 0; i < 30; i++) await call(startSession, { qrToken: QR }, uid);
-    await expect(call(startSession, { qrToken: QR }, uid)).rejects.toMatchObject({ code: 'resource-exhausted' });
+    for (let i = 0; i < 30; i++) await call(startSession, { mode: 'pickup' }, uid);
+    await expect(call(startSession, { mode: 'pickup' }, uid)).rejects.toMatchObject({ code: 'resource-exhausted' });
   });
 });
 
-describe('createCheckout · pay at counter', () => {
+describe('createCheckout · confirmed order', () => {
   beforeEach(async () => {
     await resetDb();
-    await seed({ paymentsEnabled: false });
+    await seed({ paymentsEnabled: true });
   });
 
   it('ignores phone prices, confirms the order and creates one ticket per shop', async () => {
     const uid = uniqueUid();
     const sessionId = await sessionFor(startSession, uid);
-    const res = await call(createCheckout, { sessionId, checkoutKey: 'key-0001-abc', items: cart }, uid);
+    const res = await placeOrder(createCheckout, { sessionId, checkoutKey: 'key-0001-abc', items: cart }, uid);
     expect(res.status).toBe('PAID');
     expect(res.totalPaise).toBe(expectedTotal);
     const tickets = await db.collection('subOrders').where('orderId', '==', res.orderId).get();
@@ -68,14 +67,14 @@ describe('createCheckout · pay at counter', () => {
     expect(byShop['v-sv'].token).toBe('SV-001');
     expect(byShop['v-rm'].subtotalPaise).toBe(24000);
     expect(byShop['v-rm'].uid).toBe(uid);
-    expect(byShop['v-rm'].tableLabel).toBe('T-14');
+    expect(byShop['v-rm'].tableLabel).toBe('Pickup');
   });
 
   it('is idempotent for the same checkout key', async () => {
     const uid = uniqueUid();
     const sessionId = await sessionFor(startSession, uid);
-    const a = await call(createCheckout, { sessionId, checkoutKey: 'same-key-001', items: cart }, uid);
-    const b = await call(createCheckout, { sessionId, checkoutKey: 'same-key-001', items: cart }, uid);
+    const a = await placeOrder(createCheckout, { sessionId, checkoutKey: 'same-key-001', items: cart }, uid);
+    const b = await placeOrder(createCheckout, { sessionId, checkoutKey: 'same-key-001', items: cart }, uid);
     expect(b.orderId).toBe(a.orderId);
     expect((await db.collection('subOrders').where('orderId', '==', a.orderId).get()).size).toBe(2);
   });
@@ -249,10 +248,10 @@ describe('vendorAction and refunds', () => {
   let diner = '';
   beforeEach(async () => {
     await resetDb();
-    await seed({ paymentsEnabled: false });
+    await seed({ paymentsEnabled: true });
     diner = uniqueUid();
     const sessionId = await sessionFor(startSession, diner);
-    orderId = (await call(createCheckout, { sessionId, checkoutKey: `va-${diner}`, items: cart }, diner)).orderId;
+    orderId = (await placeOrder(createCheckout, { sessionId, checkoutKey: `va-${diner}`, items: cart }, diner)).orderId;
     ticketId = `${orderId}__v-rm`;
   });
 
@@ -300,19 +299,22 @@ describe('vendorAction and refunds', () => {
   it('gives the same till order back when the same sale is sent twice', async () => {
     const uid = uniqueUid('staff');
     const sale = { checkoutKey: 'counter_retry_test_1', sessionId: 'counter_v-rm_1', source: 'counter', paymentMethod: 'cash', items: [{ itemId: 'rm-1', vendorId: 'v-rm', name: 'Paneer Roll', pricePaise: 12000, veg: true, qty: 1 }] };
-    const first = await call(createCheckout, sale, uid, rm);
-    const second = await call(createCheckout, { ...sale, sessionId: 'counter_v-rm_2' }, uid, rm);
+    const first = await placeOrder(createCheckout, sale, uid, rm);
+    const second = await placeOrder(createCheckout, { ...sale, sessionId: 'counter_v-rm_2' }, uid, rm);
     expect(second.orderId).toBe(first.orderId);
     expect((await db.collection('subOrders').where('orderId', '==', first.orderId).get()).size).toBe(1);
   });
 
   it('refunds online-paid tickets proportionally and skips counter orders', async () => {
+    await db.doc(`orders/${orderId}`).update({ source: 'counter', 'payment.mode': 'COUNTER' });
+    await db.doc(`subOrders/${ticketId}`).update({ source: 'counter', paymentMode: 'COUNTER' });
     // A counter order took no online money: rejecting it records that nothing is owed, in the same write.
     await call(vendorAction, { subOrderId: ticketId, action: 'REJECT', reason: 'Sold out' }, uniqueUid('staff'), rm);
     expect((await db.doc(`subOrders/${ticketId}`).get()).data()!.refund).toMatchObject({ status: 'NOT_REQUIRED', amountPaise: 0 });
     expect(await processRefund(ticketId)).toBe('not-required');
 
-    await db.doc(`orders/${orderId}`).update({ 'payment.mode': 'ONLINE', 'payment.status': 'SUCCESS', 'payment.rzpPaymentId': 'pay_ref1' });
+    await db.doc(`subOrders/${ticketId}`).update({ source: 'app', paymentMode: 'ONLINE' });
+    await db.doc(`orders/${orderId}`).update({ source: 'app', 'payment.mode': 'ONLINE', 'payment.status': 'SUCCESS', 'payment.rzpPaymentId': 'pay_ref1' });
     await db.doc(`subOrders/${ticketId}`).update({ refund: { status: 'REQUIRED', amountPaise: 0 } });
     const calls = fakeRazorpay({ refund: (_u, body) => ({ json: { id: 'rfnd_1', amount: body.amount, receipt: body.receipt, status: 'pending' } }) });
     expect(await processRefund(ticketId)).toBe('claimed');
@@ -346,28 +348,28 @@ describe('vendorAction and refunds', () => {
   });
 });
 
-describe('one table, many phones', () => {
+describe('many phones at once', () => {
   beforeEach(async () => {
     await resetDb();
-    await seed({ paymentsEnabled: false });
+    await seed({ paymentsEnabled: true });
   });
 
-  it('lets a new phone order at a table while an earlier order there is still cooking', async () => {
+  it('lets a new phone order while an earlier order is still cooking', async () => {
     const first = uniqueUid();
     const firstSession = await sessionFor(startSession, first);
-    const a = await call(createCheckout, { sessionId: firstSession, checkoutKey: 'table-key-01', items: cart }, first);
+    const a = await placeOrder(createCheckout, { sessionId: firstSession, checkoutKey: 'table-key-01', items: cart }, first);
     await call(vendorAction, { subOrderId: `${a.orderId}__v-rm`, action: 'ACCEPT' }, 'staff-rm', { role: 'vendorStaff', vendorId: 'v-rm' });
 
-    // Two more groups sit at the same table a minute later, each on their own phone.
+    // Two more groups order a minute later, each on their own phone.
     const second = uniqueUid();
     const third = uniqueUid();
-    const s2 = await call(startSession, { qrToken: QR }, second);
-    const s3 = await call(startSession, { qrToken: QR }, third);
+    const s2 = await call(startSession, { mode: 'pickup' }, second);
+    const s3 = await call(startSession, { mode: 'pickup' }, third);
     expect(new Set([firstSession, s2.sessionId, s3.sessionId]).size).toBe(3);
-    expect(s2.tableLabel).toBe('T-14');
+    expect(s2.tableLabel).toBe('Pickup');
 
-    const b = await call(createCheckout, { sessionId: s2.sessionId, checkoutKey: 'table-key-02', items: cart }, second);
-    const c = await call(createCheckout, { sessionId: s3.sessionId, checkoutKey: 'table-key-03', items: cart }, third);
+    const b = await placeOrder(createCheckout, { sessionId: s2.sessionId, checkoutKey: 'table-key-02', items: cart }, second);
+    const c = await placeOrder(createCheckout, { sessionId: s3.sessionId, checkoutKey: 'table-key-03', items: cart }, third);
     expect(new Set([a.orderId, b.orderId, c.orderId]).size).toBe(3);
 
     // Separate tokens per order, so nobody collects another group's food.
@@ -375,7 +377,7 @@ describe('one table, many phones', () => {
     expect(new Set(tokens).size).toBe(3);
     expect((await db.doc(`subOrders/${a.orderId}__v-rm`).get()).data()!.status).toBe('PREPARING');
 
-    // And one phone cannot order on another phone's table session.
+    // And one phone cannot order on another phone's session.
     await expect(call(createCheckout, { sessionId: firstSession, checkoutKey: 'table-key-04', items: cart }, second)).rejects.toMatchObject({ code: 'failed-precondition' });
   });
 });

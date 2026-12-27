@@ -9,15 +9,17 @@ import {
   VENDOR_LOGIN_ROLES,
   VendorAccessActionSchema,
   type InviteInfo,
+  type MasterLevel,
   type VendorAccessList,
   type VendorLoginRole,
   type VendorLoginRow,
 } from '@foodcourt/shared';
 import { BRAND_URL, REGION, RESEND_API_KEY, SHOP_ADMIN_URL, VENDOR_URL, APP_CHECK_ENFORCE } from '../config';
 import { app, db } from '../db';
-import { clientIp, limitLocal, limitShared, requireUid, requireSecondFactor, roleOf } from '../lib/guard';
+import { RUNNERS, clientIp, limitLocal, limitShared, requireLevel, requireSecondFactor } from '../lib/guard';
 import { inviteEmail } from '../lib/inviteEmail';
 import { sendMail } from '../lib/mailer';
+import { balanceOwed } from './finance';
 
 type AuthApi = Pick<Auth, 'getUserByEmail' | 'getUser' | 'createUser' | 'updateUser' | 'setCustomUserClaims' | 'deleteUser' | 'listUsers' | 'revokeRefreshTokens'>;
 let authClient: () => AuthApi = () => getAuth(app);
@@ -25,6 +27,9 @@ let authClient: () => AuthApi = () => getAuth(app);
 export const setAccessAuthClient = (fn: () => AuthApi): void => {
   authClient = fn;
 };
+
+/** The same Auth client (or test stand-in) for the court's own logins. */
+export const accessAuth = () => authClient();
 
 const sha256 = (s: string) => crypto.createHash('sha256').update(s).digest('hex');
 const isRole = (r: unknown): r is VendorLoginRole => VENDOR_LOGIN_ROLES.includes(r as VendorLoginRole);
@@ -38,10 +43,12 @@ interface Claims {
 const claimsOf = (u: UserRecord): Claims => (u.customClaims ?? {}) as Claims;
 
 const accessRef = (uid: string) => db.doc(`vendorAccess/${uid}`);
+/** Legal and bank details: the court and the shop's own owner login may read them, kitchens and diners never. */
+const shopPrivateRef = (vendorId: string) => db.doc(`shopPrivate/${vendorId}`);
 const inviteRef = (hash: string) => db.doc(`invites/${hash}`);
 
 /** Which app the link opens: kitchen logins use the kitchen display, finance logins use shop admin. */
-const appFor = (role: VendorLoginRole): InviteInfo['app'] => (role === 'vendorFinance' ? 'shop-admin' : 'kitchen');
+const appFor = (role: InviteInfo['role']): InviteInfo['app'] => (role === 'master' ? 'console' : role === 'vendorFinance' ? 'shop-admin' : 'kitchen');
 const baseUrl = (role: VendorLoginRole) => (appFor(role) === 'shop-admin' ? SHOP_ADMIN_URL.value() : VENDOR_URL.value()).replace(/\/+$/, '');
 
 const slug = (name: string) =>
@@ -56,7 +63,7 @@ const slug = (name: string) =>
  * Every Auth account, a page at a time, within a time budget. Diners' guest accounts are in the same list, so
  * there is no fixed cap: `complete` says whether the whole list was read.
  */
-async function allUsers(auth: AuthApi, budgetMs = 40_000): Promise<{ users: UserRecord[]; complete: boolean }> {
+export async function allUsers(auth: AuthApi, budgetMs = 40_000): Promise<{ users: UserRecord[]; complete: boolean }> {
   const users: UserRecord[] = [];
   const started = Date.now();
   let pageToken: string | undefined;
@@ -83,15 +90,16 @@ async function recordedLogins(auth: AuthApi, vendorId?: string): Promise<UserRec
 const byUid = (lists: UserRecord[][]) => [...new Map(lists.flat().map((u) => [u.uid, u])).values()];
 
 export const vendorAccess = onCall({ region: REGION, maxInstances: 5, timeoutSeconds: 120, secrets: [RESEND_API_KEY] }, async (req) => {
-  const by = requireUid(req);
-  if (roleOf(req).role !== 'master') throw new HttpsError('permission-denied', 'Only the court manager can do this.');
+  const by = requireLevel(req, RUNNERS);
   requireSecondFactor(req);
   await limitShared(`vendor-access:${by}`, 120, 300);
   const parsed = VendorAccessActionSchema.safeParse(req.data);
   if (!parsed.success) throw new HttpsError('invalid-argument', parsed.error.issues[0]?.message ?? 'Invalid request.');
   const input = parsed.data;
   const auth = authClient();
-  const audit = (details: Record<string, unknown>) => db.collection('auditLogs').add({ at: Date.now(), by, area: 'vendor-access', ...details });
+  // The log is read by people, so it names the person and not their account id.
+  const who = typeof req.auth?.token.email === 'string' ? req.auth.token.email : by;
+  const audit = (details: Record<string, unknown>) => db.collection('auditLogs').add({ at: Date.now(), by: who, area: 'vendor-access', ...details });
 
   /** Writes a fresh single-use link (replacing any older one) and emails it. */
   const sendLink = async (user: UserRecord, vendorId: string, role: VendorLoginRole, kind: 'invite' | 'reset') => {
@@ -248,7 +256,9 @@ export const vendorAccess = onCall({ region: REGION, maxInstances: 5, timeoutSec
         fulfilmentMode: 'pickup',
         acceptSlaSec: 180,
         feePct: input.feePct,
-        perOrderFeePaise: 100,
+        perOrderFeePaise: input.perOrderFeePaise,
+        ...(input.fssai ? { fssai: input.fssai } : {}),
+        ...(input.gstin ? { gstin: input.gstin } : {}),
         hours: { open: input.open, close: input.close },
         createdByKey: input.requestKey,
         createdAt: now,
@@ -257,9 +267,34 @@ export const vendorAccess = onCall({ region: REGION, maxInstances: 5, timeoutSec
       await Promise.all([
         db.doc(`menus/${id}`).set({ vendorId: id, version: 1, categories: [], updatedAt: now }),
         db.doc(`availability/${id}`).set({ vendorId: id, unavailable: {}, updatedAt: now }),
+        ...(input.details ? [shopPrivateRef(id).set({ ...input.details, updatedAt: now, updatedBy: by })] : []),
       ]);
       await audit({ action: 'CREATE_SHOP', vendorId: id, name: input.name, code: input.code });
       return { vendorId: id };
+    }
+
+    case 'SAVE_SHOP_DETAILS': {
+      const ref = db.doc(`vendors/${input.vendorId}`);
+      if (!(await ref.get()).exists) throw new HttpsError('not-found', 'No such shop.');
+      const now = Date.now();
+      const before = (await shopPrivateRef(input.vendorId).get()).data() ?? {};
+      await shopPrivateRef(input.vendorId).set({ ...input.details, updatedAt: now, updatedBy: by }, { merge: true });
+      await ref.update({ ...(input.fssai !== undefined ? { fssai: input.fssai || null } : {}), ...(input.gstin !== undefined ? { gstin: input.gstin || null } : {}), updatedAt: now });
+      // The log says which fields changed, never the account number itself.
+      const changed = Object.entries(input.details).filter(([k, v]) => (before[k] ?? '') !== (v ?? '')).map(([k]) => k);
+      await audit({ action: 'SAVE_SHOP_DETAILS', vendorId: input.vendorId, summary: changed.length ? `Changed ${changed.join(', ')}` : 'Saved' });
+      return { ok: true };
+    }
+
+    case 'RESTORE_SHOP': {
+      const ref = db.doc(`vendors/${input.vendorId}`);
+      const shop = (await ref.get()).data();
+      if (!shop) throw new HttpsError('not-found', 'No such shop.');
+      if (shop.status === 'active') return { ok: true };
+      // Back, but paused: someone at the shop decides when it takes orders.
+      await ref.update({ status: 'active', archivedAt: FieldValue.delete(), acceptingOrders: false, pausedUntil: null, pausedBy: 'manager', pauseReason: 'Just added back', updatedAt: Date.now() });
+      await audit({ action: 'RESTORE_SHOP', vendorId: input.vendorId, name: shop.name });
+      return { ok: true };
     }
 
     case 'DELETE_SHOP': {
@@ -269,6 +304,11 @@ export const vendorAccess = onCall({ region: REGION, maxInstances: 5, timeoutSec
       if (String(shop.data()?.name ?? '').trim().toLowerCase() !== input.confirmName.trim().toLowerCase()) {
         throw new HttpsError('invalid-argument', 'Type the shop name exactly to confirm.');
       }
+      // Someone is waiting for food from this shop, and removing it would leave nobody able to finish or refund it.
+      const open = (await db.collection('subOrders').where('vendorId', '==', input.vendorId).where('status', 'in', ['NEW', 'ACCEPTED', 'PREPARING', 'READY']).count().get()).data().count;
+      if (open > 0) throw new HttpsError('failed-precondition', `This shop still has ${open} open order${open === 1 ? '' : 's'}. Pause it, let the kitchen finish or cancel them, then remove it.`);
+      const owed = await balanceOwed(input.vendorId);
+      if (owed > 0 && !input.owedAnyway) throw new HttpsError('failed-precondition', `The court still owes this shop ₹${(owed / 100).toLocaleString('en-IN')}. Pay it first, or confirm that you will pay it later.`, { owedPaise: owed });
       // Every login for the shop goes either way: nobody keeps access to a removed shop.
       // Logins come from two places, so none is missed: the access records, and a full read of the Auth list.
       // If the Auth list cannot be read in time, nothing is deleted (a login left behind would keep access).
@@ -282,12 +322,12 @@ export const vendorAccess = onCall({ region: REGION, maxInstances: 5, timeoutSec
 
       const history = await db.collection('subOrders').where('vendorId', '==', input.vendorId).limit(1).get();
       if (history.empty) {
-        await Promise.all([ref.delete(), db.doc(`menus/${input.vendorId}`).delete(), db.doc(`availability/${input.vendorId}`).delete()]);
+        await Promise.all([ref.delete(), db.doc(`menus/${input.vendorId}`).delete(), db.doc(`availability/${input.vendorId}`).delete(), shopPrivateRef(input.vendorId).delete(), db.doc(`staffPins/${input.vendorId}`).delete()]);
         await audit({ action: 'DELETE_SHOP', vendorId: input.vendorId, name: shop.data()?.name, logins: mine.length });
         return { removed: true, archived: false, logins: mine.length };
       }
       // Past orders, payouts and reports still point at this shop, so it is switched off and hidden rather than erased.
-      await ref.update({ status: 'suspended', acceptingOrders: false, updatedAt: Date.now() });
+      await ref.update({ status: 'suspended', acceptingOrders: false, pausedUntil: null, archivedAt: Date.now(), updatedAt: Date.now() });
       await audit({ action: 'ARCHIVE_SHOP', vendorId: input.vendorId, name: shop.data()?.name, logins: mine.length });
       return { removed: false, archived: true, logins: mine.length };
     }
@@ -301,8 +341,8 @@ const gone = () => new HttpsError('not-found', 'This link has expired or was alr
 async function loadInvite(token: string) {
   const snap = await inviteRef(sha256(token)).get();
   const d = snap.data();
-  if (!d || d.usedAt || typeof d.expiresAt !== 'number' || d.expiresAt < Date.now() || !isRole(d.role)) throw gone();
-  return { ref: snap.ref, ...(d as { uid: string; email: string; vendorId: string; role: VendorLoginRole }) };
+  if (!d || d.usedAt || typeof d.expiresAt !== 'number' || d.expiresAt < Date.now() || (!isRole(d.role) && d.role !== 'master')) throw gone();
+  return { ref: snap.ref, ...(d as { uid: string; email: string; vendorId?: string; role: InviteInfo['role']; level?: MasterLevel }) };
 }
 
 export const inspectInvite = onCall({ region: REGION, enforceAppCheck: APP_CHECK_ENFORCE, maxInstances: 5 }, async (req) => {
@@ -310,6 +350,7 @@ export const inspectInvite = onCall({ region: REGION, enforceAppCheck: APP_CHECK
   const parsed = InviteLookupSchema.safeParse(req.data);
   if (!parsed.success) throw gone();
   const invite = await loadInvite(parsed.data.token);
+  if (invite.role === 'master') return { email: invite.email, role: 'master', level: invite.level ?? 'viewer', shopName: 'the food court', app: 'console' } satisfies InviteInfo;
   const shop = await db.doc(`vendors/${invite.vendorId}`).get();
   return { email: invite.email, role: invite.role, shopName: String(shop.data()?.name ?? 'your shop'), app: appFor(invite.role) } satisfies InviteInfo;
 });
@@ -327,7 +368,8 @@ export const completeInvite = onCall({ region: REGION, enforceAppCheck: APP_CHEC
   const auth = authClient();
   const user = await auth.getUser(invite.uid).catch(() => null);
   const c = user ? claimsOf(user) : {};
-  if (!user || user.disabled || c.vendorId !== invite.vendorId || !isRole(c.role)) throw gone();
+  const same = invite.role === 'master' ? c.role === 'master' : c.vendorId === invite.vendorId && isRole(c.role);
+  if (!user || user.disabled || !same) throw gone();
 
   // Claim the link first so two taps can't both use it; hand it back if the password change fails.
   const claimed = await db.runTransaction(async (tx) => {
@@ -344,7 +386,7 @@ export const completeInvite = onCall({ region: REGION, enforceAppCheck: APP_CHEC
     await invite.ref.update({ usedAt: FieldValue.delete() });
     throw err;
   }
-  await accessRef(user.uid).set({ activatedAt: Date.now() }, { merge: true });
-  await db.collection('auditLogs').add({ at: Date.now(), by: user.uid, area: 'vendor-access', action: 'PASSWORD_SET', vendorId: invite.vendorId, email: invite.email });
+  await (invite.role === 'master' ? db.doc(`teamAccess/${user.uid}`) : accessRef(user.uid)).set({ activatedAt: Date.now() }, { merge: true });
+  await db.collection('auditLogs').add({ at: Date.now(), by: invite.email, area: invite.role === 'master' ? 'team' : 'vendor-access', action: 'PASSWORD_SET', vendorId: invite.vendorId ?? null, email: invite.email });
   return { email: invite.email, app: appFor(invite.role) };
 });

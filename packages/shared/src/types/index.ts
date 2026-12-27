@@ -45,6 +45,17 @@ export interface Venue {
   sessionTtlMin: number;
 }
 
+export type PausedBy = 'kitchen' | 'owner' | 'manager' | 'auto';
+
+export interface ShopHours {
+  open: string;
+  close: string;
+  /** Days that differ, by weekday (0 = Sunday): other hours, or null when the shop is closed that day. */
+  week?: Partial<Record<'0' | '1' | '2' | '3' | '4' | '5' | '6', { open: string; close: string } | null>>;
+  /** Dates (YYYY-MM-DD) the shop is closed. */
+  holidays?: string[];
+}
+
 export interface Vendor {
   id: string;
   name: string;
@@ -53,6 +64,19 @@ export interface Vendor {
   status: 'active' | 'suspended';
   acceptingOrders: boolean;
   pausedUntil?: string | null;
+  /** Who paused it, and why: shown on the kitchen and shop screens. Cleared when it resumes. */
+  pausedBy?: PausedBy | null;
+  pauseReason?: string | null;
+  /** Where to collect, in the diner's words: "Counter 4, next to the juice bar". */
+  counterNote?: string | null;
+  /** Food licence number, shown to diners and printed on the bill. */
+  fssai?: string | null;
+  /** Printed on the bill when the shop is registered. */
+  gstin?: string | null;
+  /** The shop has staff PINs: giving money back asks for one. */
+  staffPins?: boolean;
+  /** Removed from the court but kept, because orders and money refer to it. The manager can restore it. */
+  archivedAt?: number | null;
   /** Closed by the court manager: only the manager can reopen it (enforced by the Firestore rules). */
   managerHold?: boolean;
   defaultPrepMin: number;
@@ -61,12 +85,61 @@ export interface Vendor {
   razorpayAccountId?: string;
   feePct: number;
   perOrderFeePaise: number;
-  hours: {
-    open: string;
-    close: string;
-  };
+  hours: ShopHours;
   /** Today's special: one dish the shop pushes on the diner's Home. Set from shop admin. */
   special?: { itemId: string; note?: string; setAt: number; /** Epoch ms after which it no longer shows. */ until?: number };
+}
+
+/** One person working at a shop, as the owner's page shows them (the PIN itself is never sent back). */
+export interface StaffMember {
+  id: string;
+  name: string;
+  /** May approve cash going back to a customer. */
+  canApprove: boolean;
+}
+
+/** The common allergens a shop can mark on a dish. */
+export const ALLERGENS = { nuts: 'Nuts', peanuts: 'Peanuts', milk: 'Milk', gluten: 'Wheat / gluten', egg: 'Egg', soy: 'Soy', sesame: 'Sesame', fish: 'Fish', shellfish: 'Prawns / shellfish', mustard: 'Mustard' } as const;
+export type AllergenKey = keyof typeof ALLERGENS;
+
+/** Bank and legal details of a shop. Kept apart from the shop's own record so kitchens and diners never receive it. */
+export interface ShopPrivate {
+  ownerName?: string;
+  ownerPhone?: string;
+  legalName?: string;
+  address?: string;
+  bankHolder?: string;
+  bankAccount?: string;
+  ifsc?: string;
+  upiId?: string;
+  updatedAt?: number;
+  updatedBy?: string;
+}
+
+/**
+ * What one court-manager login may do. owner: everything, including the founders' books and other logins.
+ * manager: runs the court (shops, orders, coupons, messages). finance: money pages and payouts.
+ * viewer: looks, changes nothing. A login made before levels existed has none and counts as owner.
+ */
+export const MASTER_LEVELS = ['owner', 'manager', 'finance', 'viewer'] as const;
+export type MasterLevel = (typeof MASTER_LEVELS)[number];
+export const MASTER_LEVEL_LABEL: Record<MasterLevel, string> = { owner: 'Founder', manager: 'Court manager', finance: 'Finance', viewer: 'View only' };
+
+export interface TeamMember {
+  uid: string;
+  email: string;
+  level: MasterLevel;
+  status: 'invited' | 'active' | 'disabled';
+  lastSignInAt?: number;
+}
+
+/** An urgent message every open Qrave screen shows, signed in or not (food safety, closures). */
+export interface CourtNotice {
+  id: string;
+  title: string;
+  body: string;
+  at: number;
+  until: number;
 }
 
 // Menu structures
@@ -79,6 +152,8 @@ export interface MenuItem {
   imageUrl?: string;
   tags?: string[];
   prepMin?: number;
+  /** What the shop says is in it. An empty list means "none of these"; missing means the shop has not said. */
+  allergens?: AllergenKey[];
   sort: number;
 }
 
@@ -101,21 +176,12 @@ export interface VendorMenu {
 export interface VendorAvailability {
   vendorId: string;
   unavailable: Record<string, boolean>; // itemId -> true if out of stock
+  /** Of those, the ones that come back by themselves tomorrow morning. */
+  today?: Record<string, boolean>;
   updatedAt: number;
 }
 
-// Table & Session
-export interface Table {
-  id: string;
-  code: string; // short human code printed on the stand, e.g. "T14"; never accepted on its own
-  /** Unguessable token embedded in the QR link; only the server and the master console see it. */
-  qrToken?: string;
-  label: string; // e.g. "T-14"
-  zone: string;
-  capacity?: number; // 4 or 6 seater
-  active: boolean;
-}
-
+// Session
 export interface Session {
   id: string;
   uid: string;
@@ -167,6 +233,8 @@ export interface OrderCoupon {
   code: string;
   title: string;
   discountPaise: number;
+  /** A one-way code for the account's email, so a deleted and re-made account is still the same person. */
+  person?: string;
   /** The use was handed back because every shop's part was refunded. */
   released?: boolean;
 }
@@ -272,6 +340,18 @@ export interface SubOrder {
   commissionPaise?: number;
   status: SubOrderStatus;
   ts: SubOrderTimeline;
+  /** Accept was undone: the time to accept starts again from here. */
+  reopenedAt?: number;
+  /** The diner was told the shop has not answered yet. */
+  slowNoticeAt?: number;
+  /** Closed, but nobody came for the food. The status is COLLECTED so the money still adds up. */
+  notCollected?: boolean;
+  /** Closed by the nightly job because nobody pressed Collected. */
+  autoClosed?: boolean;
+  /** Extra minutes the kitchen asked for. */
+  extraMin?: number;
+  /** Which staff member gave the money back, from their PIN. */
+  cancelledBy?: string;
   rejectReason?: string;
   cancelReason?: string;
   prepTimeOverrideMin?: number;
@@ -369,6 +449,10 @@ export interface GlobalConfig {
   gstPct: number;
   taxInclusive: boolean;
   platformFeePaise: number;
+  /** The most one online order can come to; unset means the built-in limit. */
+  maxOrderPaise?: number;
+  /** Who last changed these settings (enforced by the rules). */
+  updatedBy?: string;
   flags: {
     paymentsEnabled: boolean;
     loyaltyEnabled: boolean;

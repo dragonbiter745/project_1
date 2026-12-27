@@ -18,7 +18,7 @@ export const ALLOWED_SUB_ORDER_TRANSITIONS: Record<
 > = {
   NEW: ['ACCEPTED', 'REJECTED', 'TIMED_OUT', 'CANCELLED'],
   ACCEPTED: ['PREPARING', 'READY', 'CANCELLED'],
-  PREPARING: ['READY', 'ACCEPTED', 'CANCELLED'], // Allows rollback within undo window
+  PREPARING: ['READY', 'ACCEPTED', 'NEW', 'CANCELLED'], // ACCEPTED and NEW: undo within the undo window
   READY: ['COLLECTED', 'PREPARING'],
   COLLECTED: [],
   REJECTED: [],
@@ -60,11 +60,14 @@ export function deriveParentOrderStatus(
 }
 
 /** The statuses a kitchen action walks through, in order. ACCEPT passes ACCEPTED straight into PREPARING. */
-export const VENDOR_ACTION_STEPS: Record<'ACCEPT' | 'READY' | 'UNDO_READY' | 'COLLECTED' | 'REJECT' | 'CANCEL', SubOrderStatus[]> = {
+export const VENDOR_ACTION_STEPS: Record<'ACCEPT' | 'UNDO_ACCEPT' | 'READY' | 'UNDO_READY' | 'COLLECTED' | 'NOT_COLLECTED' | 'REJECT' | 'CANCEL', SubOrderStatus[]> = {
   ACCEPT: ['ACCEPTED', 'PREPARING'],
+  UNDO_ACCEPT: ['NEW'],
   READY: ['READY'],
   UNDO_READY: ['PREPARING'],
   COLLECTED: ['COLLECTED'],
+  // Nobody came: the ticket closes like a collected one (the food was made and paid for) and is flagged.
+  NOT_COLLECTED: ['COLLECTED'],
   REJECT: ['REJECTED'],
   CANCEL: ['CANCELLED'],
 };
@@ -75,12 +78,21 @@ export const VENDOR_ACTION_STEPS: Record<'ACCEPT' | 'READY' | 'UNDO_READY' | 'CO
  */
 export const VENDOR_ACTION_FROM: Record<keyof typeof VENDOR_ACTION_STEPS, SubOrderStatus[]> = {
   ACCEPT: ['NEW'],
+  UNDO_ACCEPT: ['PREPARING'],
   READY: ['ACCEPTED', 'PREPARING'],
   UNDO_READY: ['READY'],
   COLLECTED: ['READY'],
+  NOT_COLLECTED: ['READY'],
   REJECT: ['NEW'],
   CANCEL: ['NEW', 'ACCEPTED', 'PREPARING'],
 };
+
+/** Accept can be undone this long; after that the kitchen uses "Can't make". */
+export const UNDO_ACCEPT_MS = 60_000;
+
+/** When a new ticket stops waiting for the shop: placed (or put back by an undo) plus the shop's time to accept. */
+export const acceptDeadline = (t: { ts: { placed: number }; reopenedAt?: number }, acceptSlaSec: number | undefined): number =>
+  Math.max(t.ts.placed, t.reopenedAt ?? 0) + (acceptSlaSec || 180) * 1000;
 
 /** True when the action may start from `from` and every step of it is a legal transition. */
 export function canApplyVendorAction(from: SubOrderStatus, action: keyof typeof VENDOR_ACTION_STEPS): boolean {

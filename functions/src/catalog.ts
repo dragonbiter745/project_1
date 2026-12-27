@@ -9,6 +9,7 @@ import {
   availabilityOf,
   dataRef,
   patchStatus,
+  publicConfig,
   rebuildAll,
   refreshData,
   staticVendor,
@@ -100,6 +101,23 @@ export const catalog = onRequest({ region: REGION, cors: false, maxInstances: 3,
 
 const watch = <T extends string>(document: T) => ({ document, database: DATABASE, region: REGION, retry: false, maxInstances: 5 }) as const;
 
+/** Pauses and switches are written straight from the screens, so the activity log is written here. One entry per event id. */
+const log = (eventId: string, entry: Fields) => db.collection('auditLogs').doc(`ev_${eventId.replace(/[^A-Za-z0-9_-]/g, '').slice(0, 100)}`).set({ at: Date.now(), ...entry });
+
+async function auditPause(eventId: string, vendorId: string, before: Fields | null, after: Fields | null): Promise<void> {
+  if (!before || !after || before.acceptingOrders === after.acceptingOrders) return;
+  const who = { kitchen: 'the kitchen', owner: 'the shop owner', manager: 'the court manager', auto: 'Qrave (nobody answered)' }[String(after.pausedBy ?? before.pausedBy ?? '')] ?? 'the shop';
+  await log(eventId, after.acceptingOrders ? { area: 'shops', action: 'RESUME', vendorId, by: 'Shop screens', summary: 'Taking orders again' } : { area: 'shops', action: 'PAUSE', vendorId, by: who, summary: `Paused by ${who}${after.pauseReason ? `: ${String(after.pauseReason)}` : ''}` });
+}
+
+async function auditSettings(eventId: string, before: Fields = {}, after: Fields = {}): Promise<void> {
+  const flat = (d: Fields): Fields => ({ ...d, ...((d.flags as Fields | undefined) ?? {}), flags: undefined, updatedBy: undefined, updatedAt: undefined });
+  const [a, b] = [flat(before), flat(after)];
+  const changed = [...new Set([...Object.keys(a), ...Object.keys(b)])].filter((k) => JSON.stringify(a[k]) !== JSON.stringify(b[k]));
+  if (changed.length === 0) return;
+  await log(eventId, { area: 'settings', action: 'CHANGE', by: String(after.updatedBy ?? 'unknown'), summary: changed.map((k) => `${k}: ${String(a[k] ?? 'not set')} → ${String(b[k] ?? 'not set')}`).join(', ').slice(0, 500) });
+}
+
 export const onMenuChanged = onDocumentWritten(watch('menus/{id}'), async () => {
   await refreshData();
 });
@@ -109,6 +127,7 @@ export const onShopChanged = onDocumentWritten(watch('vendors/{id}'), async (eve
   const before = event.data?.before.exists ? (event.data.before.data() as Fields) : null;
   const after = event.data?.after.exists ? (event.data.after.data() as Fields) : null;
   const live = after && after.status === 'active';
+  await auditPause(event.id, id, before, after).catch((err) => logger.warn('Pause not logged', { id, err: (err as Error).message }));
   await patchStatus([[['vendors', id], live ? volatileVendor(after) : REMOVE()]]);
   const same = before && after && versionOf(staticVendor(id, before)) === versionOf(staticVendor(id, after));
   if (!same) await refreshData();
@@ -121,7 +140,13 @@ export const onStockChanged = onDocumentWritten(watch('availability/{id}'), asyn
 });
 
 export const onFlagsChanged = onDocumentWritten({ ...watch('config/{id}') }, async (event) => {
+  if (event.params.id === 'notice') {
+    const notice = await db.collection('config').doc('notice').get();
+    await patchStatus([[['notice'], notice.exists ? notice.data() : null]]);
+    return;
+  }
   if (event.params.id !== 'global') return;
+  await auditSettings(event.id, event.data?.before.data() as Fields | undefined, event.data?.after.data() as Fields | undefined).catch((err) => logger.warn('Settings change not logged', { err: (err as Error).message }));
   const fresh = await db.collection('config').doc('global').get();
-  await patchStatus([[['config'], fresh.exists ? fresh.data() : REMOVE()]]);
+  await patchStatus([[['config'], fresh.exists ? publicConfig(fresh.data()) : REMOVE()]]);
 });

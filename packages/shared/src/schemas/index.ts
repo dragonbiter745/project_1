@@ -1,16 +1,10 @@
 import { z } from 'zod';
-import { QR_TOKEN_PATTERN } from '../tables';
 import { COUPON_CODE, normaliseCode } from '../coupons';
 import { MEAL_KEYS } from '../meals';
+import { ALLERGENS, MASTER_LEVELS, type AllergenKey, type MasterLevel } from '../types';
 
 
-export const StartSessionSchema = z.object({
-  qrToken: z.string().regex(QR_TOKEN_PATTERN, 'This table code is not valid. Scan the QR on your table again.'),
-});
-
-export type StartSessionInput = z.infer<typeof StartSessionSchema>;
-
-/** A website (pickup) session needs no table: the diner must be signed in instead. */
+/** Every session is a pickup session: ordered on the website, collected at the counter. */
 export const StartPickupSessionSchema = z.object({ mode: z.literal('pickup') });
 
 export type StartPickupSessionInput = z.infer<typeof StartPickupSessionSchema>;
@@ -42,7 +36,7 @@ export const CreateCheckoutSchema = z.object({
 
 export type CreateCheckoutInput = z.infer<typeof CreateCheckoutSchema>;
 
-export const VENDOR_ACTIONS = ['ACCEPT', 'READY', 'UNDO_READY', 'COLLECTED', 'REJECT', 'CANCEL'] as const;
+export const VENDOR_ACTIONS = ['ACCEPT', 'UNDO_ACCEPT', 'READY', 'UNDO_READY', 'COLLECTED', 'NOT_COLLECTED', 'ADD_TIME', 'REJECT', 'CANCEL'] as const;
 export type VendorActionName = (typeof VENDOR_ACTIONS)[number];
 
 export const VendorActionSchema = z.object({
@@ -51,6 +45,10 @@ export const VendorActionSchema = z.object({
   prepTimeOverrideMin: z.number().int().min(1).max(120).optional(),
   // Required for REJECT and CANCEL; shown to the diner.
   reason: z.string().trim().min(2).max(200).optional(),
+  /** The staff member's PIN, when the shop uses them (REJECT and CANCEL). */
+  pin: z.string().regex(/^\d{4,6}$/, 'Enter your PIN').optional(),
+  /** ADD_TIME: how many more minutes the kitchen needs. */
+  minutes: z.number().int().min(1).max(30).optional(),
 });
 
 export type VendorActionInput = z.infer<typeof VendorActionSchema>;
@@ -94,10 +92,12 @@ export type ReportIssueInput = z.infer<typeof ReportIssueSchema>;
 
 /** A shop can refund its own collected orders this long; after that only the court manager can. */
 export const SHOP_REFUND_WINDOW_DAYS = 7;
+/** 4 to 6 digits. */
+export const PinSchema = z.string().regex(/^\d{4,6}$/, 'A PIN is 4 to 6 digits');
 const ReplySchema = z.string().trim().min(3, 'Write a message for the customer').max(300);
 export const ComplaintActionSchema = z.discriminatedUnion('action', [
   z.object({ action: z.literal('REPLY'), issueId: z.string().min(1).max(200), reply: ReplySchema }),
-  z.object({ action: z.literal('REFUND'), subOrderId: z.string().min(1).max(200), reply: ReplySchema }),
+  z.object({ action: z.literal('REFUND'), subOrderId: z.string().min(1).max(200), reply: ReplySchema, pin: PinSchema.optional() }),
 ]);
 export type ComplaintActionInput = z.infer<typeof ComplaintActionSchema>;
 
@@ -128,6 +128,8 @@ export const AccountActionSchema = z.discriminatedUnion('action', [
   }),
   z.object({ action: z.literal('FAVOURITE'), vendorId: ID, itemId: ID, on: z.boolean() }),
   z.object({ action: z.literal('DELETE_ACCOUNT'), confirm: z.literal('DELETE') }),
+  // Everything Qrave holds about this account, for the diner to keep (DPDP s.11).
+  z.object({ action: z.literal('MY_DATA') }),
 ]);
 
 export type AccountActionInput = z.infer<typeof AccountActionSchema>;
@@ -256,6 +258,7 @@ export const CampaignAudienceSchema = z.discriminatedUnion('kind', [
   z.object({ kind: z.literal('CATEGORY'), vendorId: MSG_ID, categoryId: MSG_ID }),
   z.object({ kind: z.literal('PEOPLE'), uids: z.array(MSG_ID).min(1, 'Pick at least one diner').max(500) }),
   z.object({ kind: z.literal('KITCHENS'), vendorIds: z.array(MSG_ID).min(1, 'Pick at least one kitchen').max(50) }),
+  z.object({ kind: z.literal('EVERYONE') }),
 ]);
 
 export const CampaignActionSchema = z.discriminatedUnion('action', [
@@ -271,6 +274,8 @@ export const CampaignActionSchema = z.discriminatedUnion('action', [
     sendAt: z.number().int().positive().optional(),
   }),
   z.object({ action: z.literal('CANCEL'), campaignId: MSG_ID }),
+  // Takes a sent message back: out of every inbox, off every screen. A phone alert already shown cannot be unsent.
+  z.object({ action: z.literal('RECALL'), campaignId: MSG_ID }),
 ]);
 
 export type CampaignActionInput = z.infer<typeof CampaignActionSchema>;
@@ -306,6 +311,8 @@ export const ShopAdminActionSchema = z.discriminatedUnion('action', [
     prepMin: z.number().int().min(1).max(120).nullish(),
     /** Shows in the menu's Favourites tab. Left out: unchanged. */
     favourite: z.boolean().optional(),
+    /** null: the shop has not said. Left out: unchanged. */
+    allergens: z.array(z.enum(Object.keys(ALLERGENS) as [AllergenKey, ...AllergenKey[]])).max(12).nullish(),
   }),
   z.object({ action: z.literal('DELETE_ITEM'), vendorId: SHOP_ID.optional(), itemId: z.string().min(1).max(100) }),
   z.object({
@@ -334,6 +341,11 @@ export const ShopAdminActionSchema = z.discriminatedUnion('action', [
     defaultPrepMin: z.number().int().min(1).max(120),
     fulfilmentMode: z.enum(['pickup', 'table_service']),
     logoUrl: z.string().url().max(600).nullish(),
+    week: z.record(z.enum(['0', '1', '2', '3', '4', '5', '6']), z.object({ open: CLOCK, close: CLOCK }).refine((d) => d.open !== d.close, 'Opening and closing time cannot be the same').nullable()).optional(),
+    holidays: z.array(DATE_KEY).max(60, 'Remove some old holidays first').optional(),
+    counterNote: z.string().trim().max(80, 'Keep it under 80 letters').nullish(),
+    fssai: z.union([z.literal(''), z.string().trim().regex(/^\d{14}$/, 'An FSSAI number has 14 digits')]).nullish(),
+    gstin: z.union([z.literal(''), z.string().trim().toUpperCase().regex(/^\d{2}[A-Z]{5}\d{4}[A-Z][1-9A-Z]Z[0-9A-Z]$/, 'That GSTIN does not look right')]).nullish(),
   }),
   // Today's special: pick one dish (and a short line), or itemId null to clear it.
   z.object({
@@ -344,6 +356,19 @@ export const ShopAdminActionSchema = z.discriminatedUnion('action', [
     /** When it switches itself off today (India time): 12 noon, 3 PM, or the shop's closing time. Left out: until the owner switches it off. */
     until: z.enum(['noon', 'three', 'closing']).nullish(),
   }),
+  // The people who work at the shop. Their PIN goes on record whenever money is given back.
+  z.object({ action: z.literal('LIST_STAFF'), vendorId: SHOP_ID.optional() }),
+  z.object({
+    action: z.literal('SAVE_STAFF'),
+    vendorId: SHOP_ID.optional(),
+    staffId: z.string().min(8).max(80).regex(/^[A-Za-z0-9-]+$/),
+    name: z.string().trim().min(2, 'Enter the name').max(40, 'Keep the name under 40 letters'),
+    canApprove: z.boolean(),
+    pin: PinSchema.optional(),
+  }),
+  z.object({ action: z.literal('REMOVE_STAFF'), vendorId: SHOP_ID.optional(), staffId: z.string().min(1).max(80) }),
+  // Signs the shop's kitchen logins out on every device.
+  z.object({ action: z.literal('SIGN_OUT_KITCHENS'), vendorId: SHOP_ID.optional() }),
   // The owner sets the password of the shop's kitchen (order screen) login.
   z.object({
     action: z.literal('SET_KITCHEN_PASSWORD'),
@@ -360,9 +385,10 @@ export type ShopAdminInput = z.infer<typeof ShopAdminActionSchema>;
 export const VENDOR_LOGIN_ROLES = ['vendorStaff', 'vendorAdmin', 'vendorFinance'] as const;
 export type VendorLoginRole = (typeof VENDOR_LOGIN_ROLES)[number];
 export const VENDOR_LOGIN_LABEL: Record<VendorLoginRole, string> = {
-  vendorStaff: 'Kitchen display',
-  vendorAdmin: 'Shop owner',
-  vendorFinance: 'Shop finance',
+  // Named by what each one opens: "Shop owner" used to mean a kitchen login, and owners were invited to the wrong app.
+  vendorStaff: 'Kitchen screen',
+  vendorAdmin: 'Kitchen screen (head)',
+  vendorFinance: 'Shop owner (menu and money)',
 };
 /** How long an emailed set-password link works. Single use. */
 export const INVITE_TTL_HOURS = 72;
@@ -375,6 +401,38 @@ export const PasswordSchema = z
   .refine((p) => /[A-Za-z]/.test(p) && /\d/.test(p), 'Use at least one letter and one number');
 
 const EMAIL = z.string().trim().toLowerCase().email('Enter a valid email address').max(200);
+
+const FSSAI = z.union([z.literal(''), z.string().trim().regex(/^\d{14}$/, 'An FSSAI number has 14 digits')]);
+const GSTIN = z.union([z.literal(''), z.string().trim().toUpperCase().regex(/^\d{2}[A-Z]{5}\d{4}[A-Z][1-9A-Z]Z[0-9A-Z]$/, 'That GSTIN does not look right')]);
+const SHORT = (n: number) => z.string().trim().max(n).optional();
+export const ShopDetailsSchema = z.object({
+  ownerName: SHORT(80),
+  ownerPhone: z.union([z.literal(''), z.string().trim().regex(/^[6-9]\d{9}$/, 'Enter a 10-digit mobile number')]).optional(),
+  legalName: SHORT(120),
+  address: SHORT(300),
+  bankHolder: SHORT(120),
+  bankAccount: z.union([z.literal(''), z.string().trim().regex(/^\d{9,18}$/, 'A bank account number has 9 to 18 digits')]).optional(),
+  ifsc: z.union([z.literal(''), z.string().trim().toUpperCase().regex(/^[A-Z]{4}0[A-Z0-9]{6}$/, 'That IFSC code does not look right')]).optional(),
+  upiId: z.union([z.literal(''), z.string().trim().regex(/^[\w.-]{2,60}@[A-Za-z]{2,30}$/, 'That UPI ID does not look right')]).optional(),
+});
+
+// ─── The court's own logins (founder only) ──────────────────────────────────
+
+export const TeamActionSchema = z.discriminatedUnion('action', [
+  z.object({ action: z.literal('LIST') }),
+  z.object({ action: z.literal('INVITE'), email: EMAIL, level: z.enum(MASTER_LEVELS) }),
+  z.object({ action: z.literal('SET_LEVEL'), uid: z.string().min(1).max(128), level: z.enum(MASTER_LEVELS) }),
+  z.object({ action: z.literal('SET_ENABLED'), uid: z.string().min(1).max(128), enabled: z.boolean() }),
+  z.object({ action: z.literal('REMOVE'), uid: z.string().min(1).max(128) }),
+]);
+export type TeamActionInput = z.infer<typeof TeamActionSchema>;
+
+/** Stops a diner from ordering online, or lets them again. */
+export const DinerActionSchema = z.discriminatedUnion('action', [
+  z.object({ action: z.literal('BLOCK'), uid: z.string().min(1).max(128), reason: z.string().trim().min(3, 'Say why').max(200) }),
+  z.object({ action: z.literal('UNBLOCK'), uid: z.string().min(1).max(128) }),
+]);
+export type DinerActionInput = z.infer<typeof DinerActionSchema>;
 
 export const VendorAccessActionSchema = z.discriminatedUnion('action', [
   z.object({ action: z.literal('LIST') }),
@@ -393,9 +451,17 @@ export const VendorAccessActionSchema = z.discriminatedUnion('action', [
     close: CLOCK.default('21:00'),
     defaultPrepMin: z.number().int().min(1).max(120).default(10),
     feePct: z.number().min(0).max(30).default(3),
+    perOrderFeePaise: z.number().int().min(0).max(10_000).default(100),
+    fssai: FSSAI.optional(),
+    gstin: GSTIN.optional(),
+    details: ShopDetailsSchema.optional(),
   }),
+  // Legal and bank details, seen by the court and the shop's own owner login only.
+  z.object({ action: z.literal('SAVE_SHOP_DETAILS'), vendorId: SHOP_ID, fssai: FSSAI.optional(), gstin: GSTIN.optional(), details: ShopDetailsSchema }),
+  // Brings back a shop that was removed but kept for its records. It returns paused.
+  z.object({ action: z.literal('RESTORE_SHOP'), vendorId: SHOP_ID }),
   // Removes a shop with no order history; one with history is switched off instead so past orders and money still add up.
-  z.object({ action: z.literal('DELETE_SHOP'), vendorId: SHOP_ID, confirmName: z.string().trim().min(1).max(60) }),
+  z.object({ action: z.literal('DELETE_SHOP'), vendorId: SHOP_ID, confirmName: z.string().trim().min(1).max(60), /** The manager has seen that the court still owes this shop money. */ owedAnyway: z.boolean().optional() }),
 ]);
 export type VendorAccessInput = z.infer<typeof VendorAccessActionSchema>;
 
@@ -421,8 +487,9 @@ export interface VendorAccessList {
 }
 export interface InviteInfo {
   email: string;
-  role: VendorLoginRole;
+  role: VendorLoginRole | 'master';
+  level?: MasterLevel;
   shopName: string;
   /** Which app to open after the password is set. */
-  app: 'kitchen' | 'shop-admin';
+  app: 'kitchen' | 'shop-admin' | 'console';
 }
