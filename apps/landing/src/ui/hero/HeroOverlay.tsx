@@ -26,7 +26,7 @@ export function HeroOverlay() {
             <span className="text-gradient">One payment.</span>
           </h1>
           <p className="enter-up mt-6 max-w-[52ch] text-lg leading-relaxed text-ink-2" style={{ ['--i' as string]: 2 }}>
-            At REVA Food Court you order from every shop in a single cart, pay once by UPI and follow every token live from your table. No queue, nothing to install.
+            At REVA Food Court you order from every shop in a single cart, pay once by UPI and follow every token live on your phone. No queue, nothing to install.
           </p>
           <div className="enter-up pointer-events-auto mt-8 flex flex-wrap gap-3" style={{ ['--i' as string]: 3 }}>
             {!failed && (
@@ -64,7 +64,7 @@ export function HeroOverlay() {
           className="glass spot lift float-y w-full rounded-[24px] p-5 text-left"
         >
           <p className="text-xs font-semibold uppercase tracking-[0.12em] text-accent-ink">Try it</p>
-          <p className="mt-1.5 text-base font-semibold leading-snug text-ink">Place a demo order and watch your food get cooked and carried to your table.</p>
+          <p className="mt-1.5 text-base font-semibold leading-snug text-ink">Place a demo order and watch every kitchen cook it, live.</p>
           <span className="mt-3 inline-flex items-center gap-1.5 text-sm font-semibold text-accent-ink">
             Order in 3D <ArrowRight className="h-4 w-4" />
           </span>

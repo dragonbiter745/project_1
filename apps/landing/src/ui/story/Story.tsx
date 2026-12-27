@@ -7,11 +7,11 @@ import { Phone } from './Phone';
 const STEPS = [
   {
     icon: QrCode,
-    kicker: 'Scan',
-    title: 'Sit anywhere, scan the table.',
-    body: 'Every table carries its own QR. Your table number rides along with the order, so nobody shouts names across the hall.',
+    kicker: 'Open',
+    title: 'Open the menu on your phone.',
+    body: 'Scan a Qrave poster or type the address. The menu opens in your browser, from class, the library or the hall.',
     tint: 'rgb(248 236 230)',
-    chips: ['Your table number', 'No app to install', 'Opens in the browser'],
+    chips: ['Order from anywhere', 'No app to install', 'Opens in the browser'],
   },
   {
     icon: LayoutGrid,
@@ -39,11 +39,11 @@ const STEPS = [
   },
   {
     icon: BellRing,
-    kicker: 'Eat',
-    title: 'Collect it, or have it brought over.',
-    body: 'Your phone pings the moment a tray is ready. Grab it at the counter, or, where a shop offers table service, it is brought to your table.',
+    kicker: 'Collect',
+    title: 'Skip the queue. Collect it hot.',
+    body: 'The screen tells you the moment your food is ready. Show your token at the shop’s counter and take it.',
     tint: 'rgb(241 238 232)',
-    chips: ['Ping when ready', 'Delivered to the table', 'No queueing'],
+    chips: ['Told when ready', 'Collect at the counter', 'No queueing'],
   },
 ];
 

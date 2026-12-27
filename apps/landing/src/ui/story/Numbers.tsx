@@ -3,8 +3,8 @@ import { spotlight, useReveal, useScrollProgress } from '../../lib/hooks';
 import { RevealWords } from './ScrollFx';
 
 const POINTS = [
-  { icon: Smartphone, title: 'Nothing to install', body: 'It opens in the phone’s browser from the table QR. No app to download.' },
-  { icon: Wallet, title: 'One payment for everything', body: 'Diners pay once; each kitchen’s share is worked out separately, to the paisa.' },
+  { icon: Smartphone, title: 'Nothing to install', body: 'It opens in the phone’s browser from a link or a QR. No app to download.' },
+  { icon: Wallet, title: 'One payment for everything', body: 'Diners pay once; each kitchen’s share is worked out separately.' },
   { icon: Zap, title: 'Made for the rush hour', body: 'Light pages, and tickets that keep ringing until a kitchen accepts them.' },
   { icon: ShieldCheck, title: 'Prices checked on the server', body: 'Menus, availability and totals are recalculated server-side, never trusted from the phone.' },
 ];
@@ -17,7 +17,7 @@ export function Numbers() {
       {/* A band of its own above the heading, drifting with the scroll; never behind text. */}
       <div aria-hidden className="pointer-events-none overflow-hidden [mask-image:linear-gradient(to_right,transparent,black_12%,black_88%,transparent)]">
         <p className="scroll-p text-outline will-change-transform whitespace-nowrap text-[12vw] font-bold leading-[1.1] tracking-[-0.04em] md:text-[9vw]" style={{ transform: 'translateX(calc(var(--p) * -30%))' }}>
-          Scan · Order · Pay once · Eat · Scan · Order · Pay once · Eat
+          Order · Pay once · Collect · Eat · Order · Pay once · Collect · Eat
         </p>
       </div>
       <div className="relative mx-auto mt-6 max-w-[1240px] px-5 md:mt-10 md:px-10">

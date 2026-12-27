@@ -78,7 +78,7 @@ export function OrderOnline() {
         <p className="mt-8 flex items-start gap-3 text-base text-ink-2">
           <QrCode className="mt-0.5 h-6 w-6 shrink-0 text-ink" strokeWidth={1.5} />
           <span>
-            <span className="font-semibold text-ink">Already at the court?</span> Scan the QR on your table to order from your seat. Guests can order there
+            <span className="font-semibold text-ink">Already at the court?</span> Order on your phone and collect at the shop's counter. Guests can order
             without an account.
           </span>
         </p>

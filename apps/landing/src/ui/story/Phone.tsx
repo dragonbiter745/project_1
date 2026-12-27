@@ -50,7 +50,7 @@ function ScanScreen() {
           ))}
           <span className="story-scan absolute inset-x-5 top-1/2 h-0.5 rounded-full bg-accent" />
         </div>
-        <p style={at(1)} className="story-pop mt-6 text-xl font-semibold tracking-tight text-ink">Table T07</p>
+        <p style={at(1)} className="story-pop mt-6 text-xl font-semibold tracking-tight text-ink">REVA Food Court</p>
         <p style={at(2)} className="story-pop mt-1 text-sm text-ink-3">Opening every menu in the court…</p>
       </div>
     </div>
@@ -63,7 +63,7 @@ function BrowseScreen() {
     <div className="flex h-full flex-col">
       <StatusBar />
       <div className="px-5">
-        <p className="text-xs font-semibold text-ink-3">Your table · REVA Food Court</p>
+        <p className="text-xs font-semibold text-ink-3">Pickup · REVA Food Court</p>
         <p className="mt-1 text-[22px] font-semibold tracking-tight text-ink">What are you craving?</p>
       </div>
       <div className="no-scrollbar mt-3 flex shrink-0 gap-2 overflow-hidden px-5">
@@ -179,15 +179,15 @@ function ReadyScreen() {
         </span>
         <div className="min-w-0">
           <p className="text-sm font-semibold text-ink">DC-042 is ready</p>
-          <p className="text-xs text-ink-3">A runner is bringing it to T07</p>
+          <p className="text-xs text-ink-3">Collect it at the Dosa Corner counter</p>
         </div>
       </div>
       <div className="flex flex-1 flex-col items-center justify-center px-8 text-center">
         <span style={at(2)} className="story-pop grid h-24 w-24 place-items-center rounded-full bg-ready text-white shadow-[0_20px_40px_-12px_rgba(21,128,61,0.55)]">
           <Check className="h-12 w-12" strokeWidth={2.5} />
         </span>
-        <p style={at(3)} className="story-pop mt-6 text-2xl font-semibold tracking-tight text-ink">At your table</p>
-        <p style={at(4)} className="story-pop mt-1 text-sm text-ink-2">Hot, from three kitchens, and you never stood in a line.</p>
+        <p style={at(3)} className="story-pop mt-6 text-2xl font-semibold tracking-tight text-ink">Ready to collect</p>
+        <p style={at(4)} className="story-pop mt-1 text-sm text-ink-2">Show your token at the counter. You never stood in a line.</p>
       </div>
     </div>
   );

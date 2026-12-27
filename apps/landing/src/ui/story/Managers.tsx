@@ -1,4 +1,4 @@
-import { AlertTriangle, PauseCircle, QrCode, Radio } from 'lucide-react';
+import { AlertTriangle, MessageSquareWarning, PauseCircle, Radio } from 'lucide-react';
 import { cx } from '@foodcourt/ui';
 import { SHOPS, SHOP_BY_ID } from '../../data/shops';
 import { spotlight, useScrollProgress } from '../../lib/hooks';
@@ -8,7 +8,7 @@ const FEATURES = [
   { icon: Radio, title: 'Every order, as it happens', body: 'One live list across all shops, filterable by kitchen and status, with a cancel when something goes wrong.' },
     { icon: AlertTriangle, title: 'Spot stuck orders', body: 'Orders a kitchen has not accepted yet stand out on the live list, so you can step in early.' },
   { icon: PauseCircle, title: 'Pause a shop, or the court', body: 'Take one kitchen offline for a while, or switch the whole court to maintenance with a single toggle.' },
-  { icon: QrCode, title: 'Print table QR codes', body: 'Generate and reprint the code for any table; each one carries its table number into every order.' },
+  { icon: MessageSquareWarning, title: 'Answer every complaint', body: 'What diners report lands on one page with a number, and your reply shows on their order.' },
 ];
 
 const ORDERS = [
@@ -99,10 +99,10 @@ export function Managers() {
         <div className="grid gap-4 md:grid-cols-[1.1fr_1fr] md:items-end">
           <div>
             <p className="text-sm font-semibold text-accent-ink">For the court</p>
-            <RevealWords text="Every shop, every table, one screen." accent={['one']} className="mt-2 text-[34px] font-semibold leading-[1.04] tracking-[-0.03em] text-ink md:text-6xl" />
+            <RevealWords text="Every shop, every order, one screen." accent={['one']} className="mt-2 text-[34px] font-semibold leading-[1.04] tracking-[-0.03em] text-ink md:text-6xl" />
           </div>
           <p className="max-w-[46ch] text-base leading-relaxed text-ink-2 md:text-lg">
-            The operations console gives the court manager the whole hall in one place: orders, tables, kitchens and the switches that affect them all.
+            The operations console gives the court manager the whole hall in one place: orders, complaints, kitchens and the switches that affect them all.
           </p>
         </div>
 

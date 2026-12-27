@@ -14,7 +14,7 @@ export function FinalCta() {
         <div className="relative">
           <BrandMark size="lg" className="mx-auto" />
           <h2 className="mx-auto mt-8 max-w-[16ch] font-display text-5xl font-extrabold leading-[0.95] text-white md:text-8xl [text-wrap:balance]">Hungry? Every counter, one cart.</h2>
-          <p className="mx-auto mt-5 max-w-[46ch] text-lg text-white/75">Order online and collect at the counter, or scan the QR on any table to order from your seat.</p>
+          <p className="mx-auto mt-5 max-w-[46ch] text-lg text-white/75">Order online from anywhere on campus and collect at the counter.</p>
           <div className="mt-10 flex flex-wrap justify-center gap-3">
             <a href={orderOnline()} className="pressable inline-flex h-14 items-center gap-2 rounded-full bg-accent px-7 text-base font-semibold text-on-accent shadow-float hover:bg-accent-ink">
               Order online
