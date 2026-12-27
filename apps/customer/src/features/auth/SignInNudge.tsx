@@ -3,12 +3,14 @@ import { Sparkles, TicketPercent, X } from 'lucide-react';
 import { getIstDateKey } from '@foodcourt/shared';
 import { selectMember, useAuth } from '../../lib/authStore';
 import { cx } from '../../lib/format';
+import { t } from '../../lib/i18n';
 import { useUi } from '../ui/uiStore';
 import { Button } from '@foodcourt/ui';
 
 type Place = 'menu' | 'cart' | 'tracking';
 
 // No amounts: offers are not decided yet, so the copy only promises that coupons are coming.
+/* @translated */
 const COPY: Record<Place, { title: string; text: string; reason: string }> = {
   menu: {
     title: 'Coupons are on the way',
@@ -66,17 +68,17 @@ export function SignInNudge({ place, className }: { place: Place; className?: st
           <TicketPercent className="h-5 w-5" strokeWidth={1.75} />
         </span>
         <div className="min-w-0 flex-1">
-          <p className="text-sm font-semibold text-ink">{copy.title}</p>
-          <p className="text-sm text-ink-2">{copy.text}</p>
+          <p className="text-sm font-semibold text-ink">{t(copy.title)}</p>
+          <p className="text-sm text-ink-2">{t(copy.text)}</p>
         </div>
-        <Button size="sm" variant="accent" onClick={() => showLogin(copy.reason)}>
-          Sign in
+        <Button size="sm" variant="accent" onClick={() => showLogin(t(copy.reason))}>
+          {t('Sign in')}
         </Button>
         <button
           type="button"
           onClick={dismiss}
-          aria-label="Hide for today"
-          className="pressable grid h-9 w-9 shrink-0 place-items-center rounded-full text-ink-3 hover:text-ink"
+          aria-label={t('Hide for today')}
+          className="pressable grid h-11 w-11 shrink-0 place-items-center rounded-full text-ink-2 hover:text-ink"
         >
           <X className="h-4 w-4" strokeWidth={2} />
         </button>
@@ -89,12 +91,12 @@ export function SignInNudge({ place, className }: { place: Place; className?: st
       <p className="flex min-w-0 items-start gap-2.5 text-sm text-ink-2">
         <Sparkles className="mt-0.5 h-[18px] w-[18px] shrink-0 text-accent-ink" strokeWidth={1.75} />
         <span>
-          <span className="block font-semibold text-ink">{copy.title}</span>
-          {copy.text}
+          <span className="block font-semibold text-ink">{t(copy.title)}</span>
+          {t(copy.text)}
         </span>
       </p>
-      <Button variant="tint" size="sm" onClick={() => showLogin(copy.reason)}>
-        Sign in
+      <Button variant="tint" size="sm" onClick={() => showLogin(t(copy.reason))}>
+        {t('Sign in')}
       </Button>
     </div>
   );

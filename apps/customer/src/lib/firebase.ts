@@ -57,6 +57,9 @@ const ISSUE_CODES: Record<string, string> = {
   'Something is missing': 'missing_item',
   'Taking too long': 'wait',
   'Food quality': 'quality',
+  'Payment problem': 'payment',
+  'Allergy or food safety': 'allergy',
+  'I need help to collect or use Qrave': 'access',
   'Something else': 'other',
 };
 

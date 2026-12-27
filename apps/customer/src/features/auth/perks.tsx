@@ -1,5 +1,6 @@
 import { BadgePercent, Gift, ReceiptText, TicketPercent, type LucideIcon } from 'lucide-react';
 import { cx } from '../../lib/format';
+import { t } from '../../lib/i18n';
 
 export interface Perk {
   icon: LucideIcon;
@@ -10,6 +11,7 @@ export interface Perk {
 
 // Only what is true today: coupons can be limited to members, shops can run offers, and points are
 // planned but not live. No amounts, because none are promised.
+/* @translated */
 export const PERKS: Perk[] = [
   { icon: TicketPercent, title: 'Member-only coupons', text: 'Some coupons are only for account holders. They land in your account.' },
   { icon: BadgePercent, title: 'Special discounts', text: 'Hear first when the court or a shop runs an offer.' },
@@ -20,7 +22,7 @@ export const PERKS: Perk[] = [
 export function SoonTag() {
   return (
     <span className="ml-1.5 inline-flex h-5 items-center rounded-full bg-accent px-2 align-middle text-2xs font-semibold text-on-accent">
-      Coming soon
+      {t('Coming soon')}
     </span>
   );
 }
@@ -36,10 +38,10 @@ export function PerkList({ perks = PERKS, className }: { perks?: Perk[]; classNa
           </span>
           <span className="min-w-0">
             <span className="block text-base font-medium text-ink">
-              {title}
+              {t(title)}
               {soon && <SoonTag />}
             </span>
-            <span className="block text-sm text-ink-3">{text}</span>
+            <span className="block text-sm text-ink-3">{t(text)}</span>
           </span>
         </li>
       ))}

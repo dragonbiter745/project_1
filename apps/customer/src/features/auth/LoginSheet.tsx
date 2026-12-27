@@ -1,7 +1,8 @@
 import { useEffect, useId, useState, type FormEvent } from 'react';
-import { ArrowLeft, Mail } from 'lucide-react';
+import { ArrowLeft } from 'lucide-react';
+import { t } from '../../lib/i18n';
 import { notify, notifyError } from '../../lib/toast';
-import type { TableSession } from '../session/useTableSession';
+import type { PickupSession } from '../session/session';
 import { useUi, type LoginMode } from '../ui/uiStore';
 import {
   SignInCancelled,
@@ -50,15 +51,16 @@ export function welcomeBack({ firstSignIn, merged, profile }: SignInResult, clos
     setTimeout(() => useUi.getState().showDetails('welcome'), 320);
     return;
   }
-  notify(first ? `You're in, ${first}` : "You're in", {
+  notify(first ? t("You're in, {name}", { name: first }) : t("You're in"), {
     description: firstSignIn
-      ? 'Coupons you get will show up in your account.'
+      ? t('Coupons you get will show up in your account.')
       : merged > 0
-        ? `${merged === 1 ? 'Your order from this phone is' : `${merged} orders from this phone are`} now in your account.`
-        : 'Your orders and favourites are here.',
+        ? t('Your orders from this phone are now in your account.')
+        : t('Your orders and favourites are here.'),
   });
 }
 
+/* @translated */
 const TITLES: Record<Mode, string> = {
   choose: 'Welcome to Qrave',
   signup: 'Create your account',
@@ -66,7 +68,7 @@ const TITLES: Record<Mode, string> = {
   reset: 'Reset your password',
 };
 
-export function LoginSheet({ session }: { session: TableSession | null }) {
+export function LoginSheet({ session }: { session: PickupSession | null }) {
   const open = useUi((s) => s.open.login);
   const reason = useUi((s) => s.loginReason);
   const startMode = useUi((s) => s.loginMode);
@@ -89,7 +91,7 @@ export function LoginSheet({ session }: { session: TableSession | null }) {
     } catch (err) {
       if (err instanceof SignInCancelled) return;
       console.error('Google sign-in failed', err);
-      notifyError("Couldn't sign you in", { description: signInErrorMessage(err) });
+      notifyError(t("Couldn't sign you in"), { description: signInErrorMessage(err) });
     } finally {
       setGooglePending(false);
     }
@@ -108,28 +110,28 @@ export function LoginSheet({ session }: { session: TableSession | null }) {
     <Sheet
       open={open}
       onClose={close}
-      title={TITLES[mode]}
-      description={description}
+      title={t(TITLES[mode])}
+      description={t(description)}
     >
       {mode === 'choose' ? (
         <div className="space-y-3">
           <ConsentCheck consent={consent} className="pb-1" />
           <button type="button" disabled={googlePending} onClick={() => void google()} className="pressable flex h-[54px] w-full items-center justify-center gap-3 rounded-[14px] border border-line bg-surface text-[16px] font-extrabold text-ink disabled:opacity-60">
-            <GoogleMark /> {googlePending ? 'Signing in…' : 'Continue with Google'}
+            <GoogleMark /> {googlePending ? t('Signing in…') : t('Continue with Google')}
           </button>
           <button type="button" onClick={() => setMode('signup')} className="pressable h-[54px] w-full rounded-[14px] bg-accent text-[16px] font-extrabold text-ink">
-            Create free account
+            {t('Create free account')}
           </button>
           <button type="button" onClick={() => setMode('login')} className="pressable h-[54px] w-full rounded-[14px] border border-line bg-surface text-[16px] font-extrabold text-ink">
-            I already have an account
+            {t('I already have an account')}
           </button>
           {!required && (
             <button type="button" onClick={close} className="pressable h-11 w-full text-[14.5px] font-bold text-ink-3">
-              Continue as guest
+              {t('Continue as guest')}
             </button>
           )}
           <div className="rounded-[20px] border border-line bg-surface p-4">
-            <p className="mb-3 text-[17px] font-extrabold text-ink">With your account</p>
+            <p className="mb-3 text-[17px] font-extrabold text-ink">{t('With your account')}</p>
             <PerkList />
           </div>
         </div>
@@ -149,44 +151,10 @@ export function LoginSheet({ session }: { session: TableSession | null }) {
       )}
       {mode !== 'reset' && (
         <p className="mt-5 text-xs text-ink-3">
-          We use your name, email and mobile number for your account and receipts, nothing else. You can delete your account any
-          time from Privacy in your account.
+          {t('We use your name, email and mobile number for your account and receipts, nothing else. You can delete your account any time from Privacy in your account.')}
         </p>
       )}
     </Sheet>
-  );
-}
-
-interface ChooseFooterProps {
-  consent: Consent;
-  required: boolean;
-  googlePending: boolean;
-  onGoogle: () => void;
-  onEmail: () => void;
-  onLogin: () => void;
-  onGuest: () => void;
-}
-
-function ChooseFooter({ consent, required, googlePending, onGoogle, onEmail, onLogin, onGuest }: ChooseFooterProps) {
-  return (
-    <div className="space-y-2 pb-1">
-      <ConsentCheck consent={consent} className="pb-2" />
-      <Button size="lg" variant="outline" block loading={googlePending} onClick={onGoogle} icon={<GoogleMark />}>
-        Continue with Google
-      </Button>
-      <Button size="lg" block onClick={onEmail} icon={<Mail className="h-[18px] w-[18px]" strokeWidth={1.75} />}>
-        Sign up with email
-      </Button>
-      <div className="flex items-center justify-center gap-1 text-sm text-ink-3">
-        Already have an account?
-        <TextLink onClick={onLogin}>Log in</TextLink>
-      </div>
-      {!required && (
-        <Button variant="ghost" block onClick={onGuest}>
-          Continue as guest
-        </Button>
-      )}
-    </div>
   );
 }
 
@@ -205,7 +173,7 @@ function TextLink({ onClick, children }: { onClick: () => void; children: string
 interface EmailFormProps {
   mode: 'signup' | 'login';
   consent: Consent;
-  session: TableSession | null;
+  session: PickupSession | null;
   googlePending: boolean;
   onGoogle: () => void;
   onSwitch: (mode: Mode) => void;
@@ -231,10 +199,10 @@ function EmailForm({ mode, consent, session, googlePending, onGoogle, onSwitch, 
     e.preventDefault();
     if (pending) return;
     const next: Record<string, string> = {};
-    if (signup && name.trim().length < 2) next.name = 'Enter your name, at least 2 letters.';
-    if (!EMAIL.test(email.trim())) next.email = 'Enter a valid email address.';
-    if (signup && !PHONE.test(phone)) next.phone = 'Enter a 10-digit mobile number.';
-    if (signup ? password.length < 8 : password.length === 0) next.password = signup ? 'Use at least 8 characters.' : 'Enter your password.';
+    if (signup && name.trim().length < 2) next.name = t('Enter your name, at least 2 letters.');
+    if (!EMAIL.test(email.trim())) next.email = t('Enter a valid email address.');
+    if (signup && !PHONE.test(phone)) next.phone = t('Enter a 10-digit mobile number.');
+    if (signup ? password.length < 8 : password.length === 0) next.password = signup ? t('Use at least 8 characters.') : t('Enter your password.');
     setErrors(next);
     if (Object.keys(next).length > 0) return;
     if (!consent.ensure()) return;
@@ -250,7 +218,7 @@ function EmailForm({ mode, consent, session, googlePending, onGoogle, onSwitch, 
       const message = signInErrorMessage(err);
       if (code === 'auth/email-already-in-use' || code === 'auth/credential-already-in-use' || code === 'auth/invalid-email') setErrors({ email: message });
       else if (code === 'auth/weak-password') setErrors({ password: message });
-      else notifyError(signup ? "Couldn't create your account" : "Couldn't log you in", { description: message });
+      else notifyError(signup ? t("Couldn't create your account") : t("Couldn't log you in"), { description: message });
     } finally {
       setPending(false);
     }
@@ -259,27 +227,27 @@ function EmailForm({ mode, consent, session, googlePending, onGoogle, onSwitch, 
   return (
     <div className="step-forward">
       <Button size="lg" variant="outline" block loading={googlePending} onClick={onGoogle} icon={<GoogleMark />}>
-        Continue with Google
+        {t('Continue with Google')}
       </Button>
       <div className="my-5 flex items-center gap-3 text-xs font-medium uppercase tracking-[0.1em] text-ink-3" aria-hidden>
         <span className="h-px flex-1 bg-line" />
-        or with email
+        {t('or with email')}
         <span className="h-px flex-1 bg-line" />
       </div>
       <form id={formId} onSubmit={(e) => void submit(e)} noValidate className="space-y-4">
         {signup && (
           <TextField
-            label="Full name"
+            label={t('Full name')}
             value={name}
             onChange={field('name', setName)}
             error={errors.name}
             autoComplete="name"
             maxLength={40}
-            placeholder="Ananya Rao"
+            placeholder={t('Ananya Rao')}
           />
         )}
         <TextField
-          label="Email"
+          label={t('Email')}
           type="email"
           value={email}
           onChange={field('email', setEmail)}
@@ -290,42 +258,42 @@ function EmailForm({ mode, consent, session, googlePending, onGoogle, onSwitch, 
         />
         {signup && (
           <TextField
-            label="Mobile number"
+            label={t('Mobile number')}
             type="tel"
             prefix="+91"
             value={phone}
             onChange={field('phone', (v) => setPhone(v.replace(/\D/g, '').slice(0, 10)))}
             error={errors.phone}
-            help="For payment receipts. We don't call or text you."
+            help={t("For payment receipts. We don't call or text you.")}
             autoComplete="tel-national"
             inputMode="numeric"
             placeholder="98765 43210"
           />
         )}
         <TextField
-          label="Password"
+          label={t('Password')}
           type="password"
           value={password}
           onChange={field('password', setPassword)}
           error={errors.password}
-          help={signup ? 'At least 8 characters.' : undefined}
+          help={signup ? t('At least 8 characters.') : undefined}
           autoComplete={signup ? 'new-password' : 'current-password'}
         />
         {!signup && (
           <div className="-mt-2">
-            <TextLink onClick={() => onSwitch('reset')}>Forgot password?</TextLink>
+            <TextLink onClick={() => onSwitch('reset')}>{t('Forgot password?')}</TextLink>
           </div>
         )}
         <ConsentCheck consent={consent} />
         <Button type="submit" size="lg" block loading={pending}>
-          {signup ? 'Create account' : 'Log in'}
+          {signup ? t('Create account') : t('Log in')}
         </Button>
       </form>
       <div className="mt-2 flex items-center justify-center gap-1 text-sm text-ink-3">
-        {signup ? 'Already have an account?' : 'New to Qrave?'}
-        <TextLink onClick={() => onSwitch(signup ? 'login' : 'signup')}>{signup ? 'Log in' : 'Create an account'}</TextLink>
+        {signup ? t('Already have an account?') : t('New to Qrave?')}
+        <TextLink onClick={() => onSwitch(signup ? 'login' : 'signup')}>{signup ? t('Log in') : t('Create an account')}</TextLink>
       </div>
-      <BackLink onClick={() => onSwitch('choose')}>All sign-in options</BackLink>
+      <BackLink onClick={() => onSwitch('choose')}>{t('All sign-in options')}</BackLink>
     </div>
   );
 }
@@ -348,7 +316,7 @@ function ResetForm({ onBack }: { onBack: () => void }) {
   const submit = async (e: FormEvent) => {
     e.preventDefault();
     if (!EMAIL.test(email.trim())) {
-      setError('Enter a valid email address.');
+      setError(t('Enter a valid email address.'));
       return;
     }
     setPending(true);
@@ -356,7 +324,7 @@ function ResetForm({ onBack }: { onBack: () => void }) {
       await sendPasswordReset(email);
       setSent(true);
     } catch (err) {
-      notifyError("Couldn't send the email", { description: signInErrorMessage(err) });
+      notifyError(t("Couldn't send the email"), { description: signInErrorMessage(err) });
     } finally {
       setPending(false);
     }
@@ -366,13 +334,13 @@ function ResetForm({ onBack }: { onBack: () => void }) {
     <div className="step-forward">
       {sent ? (
         <div role="status" className="rounded-card bg-ready-tint p-4 text-sm text-ink-2 ring-1 ring-inset ring-ready/25">
-          <span className="block font-semibold text-ink">Check your inbox</span>
-          If {email.trim()} has a Qrave account, a reset link is on its way. It can take a minute.
+          <span className="block font-semibold text-ink">{t('Check your inbox')}</span>
+          {t('If {email} has a Qrave account, a reset link is on its way. It can take a minute.', { email: email.trim() })}
         </div>
       ) : (
         <form onSubmit={(e) => void submit(e)} noValidate className="space-y-4">
           <TextField
-            label="Email"
+            label={t('Email')}
             type="email"
             value={email}
             onChange={(v) => {
@@ -385,12 +353,12 @@ function ResetForm({ onBack }: { onBack: () => void }) {
             placeholder="you@example.com"
           />
           <Button type="submit" size="lg" block loading={pending}>
-            Send reset link
+            {t('Send reset link')}
           </Button>
         </form>
       )}
       <div className="mt-2">
-        <BackLink onClick={onBack}>Back to log in</BackLink>
+        <BackLink onClick={onBack}>{t('Back to log in')}</BackLink>
       </div>
     </div>
   );

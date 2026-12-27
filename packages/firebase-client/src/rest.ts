@@ -153,6 +153,7 @@ async function loadCatalogViaFunction(store: LiveStore): Promise<void> {
     }
     if (status.config) draft.config = { ...draft.config, ...status.config, flags: { ...draft.config.flags, ...(status.config.flags ?? {}) } };
     draft.popular = status.popular ?? {};
+    draft.notice = status.notice ?? null;
   });
   store.markLoaded('catalog');
 }
@@ -178,6 +179,7 @@ export async function loadCatalog(store: LiveStore = liveStore): Promise<void> {
     }
     if (status.config) draft.config = { ...draft.config, ...status.config, flags: { ...draft.config.flags, ...(status.config.flags ?? {}) } };
     draft.popular = status.popular ?? {};
+    draft.notice = status.notice ?? null;
   });
   store.markLoaded('catalog');
 }

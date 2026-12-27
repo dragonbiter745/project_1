@@ -1,7 +1,9 @@
 import { Home, Receipt, Search, Store } from 'lucide-react';
 import { FloatingTabBar, type FloatingTab } from '@foodcourt/ui';
 import { useAuth } from '../../lib/authStore';
+import { t } from '../../lib/i18n';
 import { jsonEqual, useLocal } from '../../lib/store';
+import { useCart } from '../cart/cartStore';
 import { useOrderHistory } from '../history/orderHistory';
 import { openSearch } from '../search/SearchHost';
 import { useUi } from '../ui/uiStore';
@@ -33,26 +35,27 @@ export function BottomNav() {
   const searching = useUi((s) => s.open.search);
   const uid = useAuth((s) => s.user?.uid);
   const historyIds = useOrderHistory((s) => s.orderIds);
+  const openIds = useCart((s) => s.openOrderIds);
   const { live, last } = useLocal((s) => {
     const ids = new Set(historyIds);
     const mine = Object.values(s.orders)
       .filter((o) => o.uid === uid || ids.has(o.id))
       .sort((a, b) => b.createdAt - a.createdAt);
     return {
-      live: mine.filter((o) => o.status === 'PAID' && Date.now() - o.createdAt < SIX_HOURS).map((o) => o.id),
+      live: mine.filter((o) => (o.status === 'PAID' || (o.status === 'PARTIALLY_REFUNDED' && openIds.includes(o.id))) && Date.now() - o.createdAt < SIX_HOURS).map((o) => o.id),
       last: mine.find((o) => PAID.has(o.status) && o.items.length > 0)?.id,
     };
   }, jsonEqual);
 
   const shortcuts: FloatingTab['shortcuts'] = [];
-  if (live[0]) shortcuts.push({ label: 'Track my order', run: () => trackOrder(live[0]!) });
-  if (last) shortcuts.push({ label: 'Reorder my last order', run: () => reorderLast(last) });
+  if (live[0]) shortcuts.push({ label: t('Track my order'), run: () => trackOrder(live[0]!) });
+  if (last) shortcuts.push({ label: t('Order the last one again'), run: () => reorderLast(last) });
 
   const tabs: FloatingTab[] = [
-    { key: 'home', label: 'Home', icon: Home, motion: 'bounce' },
-    { key: 'shop', label: 'Shops', icon: Store, motion: 'swing' },
-    { key: 'search', label: 'Search', icon: Search, motion: 'wiggle' },
-    { key: 'orders', label: 'Orders', icon: Receipt, motion: 'print', badge: live.length || false, shortcuts },
+    { key: 'home', label: t('Home'), icon: Home, motion: 'bounce' },
+    { key: 'shop', label: t('Shops'), icon: Store, motion: 'swing' },
+    { key: 'search', label: t('Search'), icon: Search, motion: 'wiggle' },
+    { key: 'orders', label: t('Orders'), icon: Receipt, motion: 'print', badge: live.length || false, shortcuts },
   ];
   const active = page.name === 'home' ? 'home' : 'shop';
 
@@ -72,7 +75,7 @@ export function BottomNav() {
 
   return (
     <div className="md:hidden">
-      <FloatingTabBar tabs={tabs} active={active} onSelect={select} label="Main" suppressed={searching} />
+      <FloatingTabBar tabs={tabs} active={active} onSelect={select} label={t('Main menu')} suppressed={searching} />
     </div>
   );
 }

@@ -13,20 +13,25 @@ export function preloadSearch(): void {
   void loadOverlay();
 }
 
+/** What the field starts with, for shortcuts like "under ₹50". */
+let startWith = '';
+const takeStart = () => startWith;
+
 const inputRef = { current: null as HTMLInputElement | null };
 
 /** Opens search from anywhere. The overlay renders first so the input takes focus inside the tap (iOS needs that). */
-export function openSearch(): void {
+export function openSearch(query = ''): void {
+  startWith = query;
   preloadSearch();
   flushSync(() => useUi.getState().show('search'));
-  inputRef.current?.focus({ preventScroll: true });
+  // A ready-made search is for reading: no keyboard over the results.
+  if (!query) inputRef.current?.focus({ preventScroll: true });
 }
 
 /** One search overlay for the whole app. */
 export function SearchHost() {
   const open = useUi((s) => s.open.search);
   const hide = useUi((s) => s.hide);
-  const [vegOnly, setVegOnly] = useState(false);
   const [wanted, setWanted] = useState(open);
   if (open && !wanted) setWanted(true);
   useEffect(() => {
@@ -41,8 +46,7 @@ export function SearchHost() {
         open={open}
         onClose={() => hide('search')}
         inputRef={inputRef}
-        vegOnly={vegOnly}
-        onVegToggle={() => setVegOnly((v) => !v)}
+        start={takeStart}
       />
     </Suspense>
   );

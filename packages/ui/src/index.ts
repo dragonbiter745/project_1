@@ -6,6 +6,7 @@ export * from './kit/Monogram';
 export * from './kit/IconButton';
 export * from './kit/QtyStepper';
 export * from './kit/Sheet';
+export * from './kit/focusLayer';
 export * from './kit/PauseSheet';
 export * from './kit/Skeleton';
 export * from './kit/StaffLogin';

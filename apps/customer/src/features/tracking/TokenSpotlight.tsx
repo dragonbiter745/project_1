@@ -1,22 +1,21 @@
 import { useEffect, useRef } from 'react';
 import { createPortal } from 'react-dom';
-import { formatDailyCustomerNo, placeName } from '@foodcourt/shared';
 import { lockScroll, unlockScroll, useBackDismiss } from '@foodcourt/ui';
+import { t } from '../../lib/i18n';
+import { tokenNumber } from './useActiveOrder';
 
 export interface Spotlight {
   token: string;
   pickupCode?: string;
   vendorName?: string;
   displayName: string;
-  dailyNo: number;
-  tableLabel: string;
   ready: boolean;
 }
 
 // Full-screen token for showing staff across a crowded counter.
 export function TokenSpotlight({ spot, onClose }: { spot: Spotlight | null; onClose: () => void }) {
   const open = spot !== null;
-  const dialogRef = useRef<HTMLDivElement>(null);
+  const doneRef = useRef<HTMLButtonElement>(null);
   const onCloseRef = useRef(onClose);
   onCloseRef.current = onClose;
 
@@ -24,15 +23,22 @@ export function TokenSpotlight({ spot, onClose }: { spot: Spotlight | null; onCl
 
   useEffect(() => {
     if (!open) return;
+    const before = document.activeElement as HTMLElement | null;
     lockScroll();
-    dialogRef.current?.focus({ preventScroll: true });
+    doneRef.current?.focus({ preventScroll: true });
+    // Heard before the sheet underneath, so Escape closes only this, and Tab stays on its one button.
     const onKey = (e: KeyboardEvent) => {
+      if (e.key !== 'Escape' && e.key !== 'Tab') return;
+      e.preventDefault();
+      e.stopImmediatePropagation();
       if (e.key === 'Escape') onCloseRef.current();
+      else doneRef.current?.focus({ preventScroll: true });
     };
-    window.addEventListener('keydown', onKey);
+    window.addEventListener('keydown', onKey, true);
     return () => {
       unlockScroll();
-      window.removeEventListener('keydown', onKey);
+      window.removeEventListener('keydown', onKey, true);
+      before?.focus({ preventScroll: true });
     };
   }, [open]);
 
@@ -40,31 +46,28 @@ export function TokenSpotlight({ spot, onClose }: { spot: Spotlight | null; onCl
 
   return createPortal(
     <div
-      ref={dialogRef}
       role="dialog"
       aria-modal="true"
-      aria-label={`Token ${spot.token}`}
-      tabIndex={-1}
+      aria-label={`${spot.vendorName ?? ''}: ${t('Token {token}', { token: spot.token })}${spot.pickupCode ? `. ${t('Pickup code')} ${spot.pickupCode.split('').join(' ')}` : ''}`}
       onClick={onClose}
-      className={`spotlight fixed inset-0 z-spotlight flex flex-col items-center justify-center px-6 text-center outline-none ${spot.ready ? 'bg-[#1E9A55] text-white' : 'bg-[rgb(var(--plum))] text-white'}`}
+      className={`spotlight fixed inset-0 z-spotlight overflow-y-auto px-6 text-center text-white ${spot.ready ? 'bg-[#1E7A46]' : 'bg-[rgb(var(--plum))]'}`}
     >
-      <p className="text-[15px] font-extrabold uppercase tracking-[0.18em]">{spot.ready ? 'Ready to collect' : 'Your token'}</p>
-      <p className="mt-3 font-display text-[clamp(120px,48vw,200px)] font-extrabold leading-[0.9] tracking-tight" aria-hidden>
-        {String(Number.parseInt(spot.token.split('-').pop() ?? '', 10) || spot.token)}
-      </p>
-      {spot.pickupCode && (
-        <p className="mt-6 rounded-[18px] bg-white px-6 py-3 font-mono text-[44px] font-extrabold leading-none tracking-[0.12em] text-ink">
-          <span className="mb-1 block font-sans text-[12px] uppercase tracking-[0.14em] text-ink-2">Pickup code</span>
-          {spot.pickupCode}
+      <div className="flex min-h-full flex-col items-center justify-center pb-[max(24px,env(safe-area-inset-bottom))] pt-8">
+        <p className="text-[20px] font-extrabold">{spot.vendorName}</p>
+        <p className="mt-1 text-[17px] font-bold">{spot.ready ? t('Ready to collect') : t('Not ready yet')}</p>
+        <p className="mt-3 font-display text-[clamp(110px,44vw,190px)] font-extrabold leading-[0.9] tracking-tight" aria-hidden>
+          {tokenNumber(spot.token)}
         </p>
-      )}
-      <p className="mt-6 text-[18px] opacity-90">{spot.vendorName} counter · show this screen</p>
-      <p className="mt-2 text-[14px] opacity-70">
-        {spot.displayName} · {formatDailyCustomerNo(spot.dailyNo)} · {placeName(spot)}
-      </p>
-      <div className="absolute inset-x-0 bottom-0 px-6 pb-[max(24px,env(safe-area-inset-bottom))]">
-        <button type="button" onClick={onClose} className="pressable mx-auto block h-14 w-full max-w-md rounded-[16px] bg-white text-[17px] font-extrabold text-ink">
-          Done
+        <p className="mt-2 font-mono text-[20px] font-bold tracking-wider">{spot.token}</p>
+        {spot.pickupCode && (
+          <p className="mt-6 rounded-[18px] bg-white px-6 py-3 font-mono text-[44px] font-extrabold leading-none tracking-[0.12em] text-ink">
+            <span className="mb-1 block font-sans text-[14px] font-bold tracking-normal text-ink-2">{t('Pickup code')}</span>
+            {spot.pickupCode}
+          </p>
+        )}
+        {spot.displayName && <p className="mt-5 text-[17px]">{spot.displayName}</p>}
+        <button ref={doneRef} type="button" onClick={onClose} className="pressable mt-8 min-h-14 w-full max-w-md rounded-[16px] bg-white text-[17px] font-extrabold text-ink">
+          {t('Close')}
         </button>
       </div>
     </div>,

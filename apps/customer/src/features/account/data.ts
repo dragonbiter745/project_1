@@ -1,3 +1,4 @@
+import { t } from '../../lib/i18n';
 import { createContext, useContext } from 'react';
 import type { InboxMessage, Order, UserProfile } from '@foodcourt/shared';
 import { useAuth } from '../../lib/authStore';
@@ -6,7 +7,7 @@ import { notify, notifyError } from '../../lib/toast';
 import { useCart } from '../cart/cartStore';
 import { useOrderHistory } from '../history/orderHistory';
 import { planReorder } from '../history/reorder';
-import type { TableSession } from '../session/useTableSession';
+import type { PickupSession } from '../session/session';
 import { useUi } from '../ui/uiStore';
 
 export type Route =
@@ -22,11 +23,12 @@ export type Route =
   | { name: 'notifications' }
   | { name: 'profile' }
   | { name: 'help' }
+  | { name: 'look' }
   | { name: 'privacy' };
 
 export interface Hub {
   /** Null on the website before a pickup session exists. */
-  session: TableSession | null;
+  session: PickupSession | null;
   push: (route: Route) => void;
   back: () => void;
   closeHub: () => void;
@@ -37,14 +39,17 @@ export const useHub = (): Hub => useContext(HubContext)!;
 
 const HIDDEN = new Set(['FAILED', 'EXPIRED', 'CREATED']);
 
-/** Orders by this diner (their account, or this phone as a guest), newest first. */
+/**
+ * Orders by this diner (their account, or this phone as a guest), newest first. Unpaid orders are left out, except one
+ * whose payment came late: that money is being sent back, and the diner has to be able to see it.
+ */
 export function useMyOrders(): Order[] {
   const uid = useAuth((s) => s.user?.uid);
   const historyIds = useOrderHistory((s) => s.orderIds);
   return useLocal((s) => {
     const ids = new Set(historyIds);
     return Object.values(s.orders)
-      .filter((o) => (o.uid === uid || ids.has(o.id)) && !HIDDEN.has(o.status))
+      .filter((o) => (o.uid === uid || ids.has(o.id)) && (!HIDDEN.has(o.status) || Boolean(o.lateRefund)))
       .sort((a, b) => b.createdAt - a.createdAt);
   }, jsonEqual);
 }
@@ -66,19 +71,19 @@ export function useVendorNames(): Record<string, string> {
 }
 
 export const shopsOf = (order: Order, names: Record<string, string>) =>
-  [...new Set(order.items.map((i) => i.vendorId))].map((id) => names[id] ?? 'A shop').join(' · ');
+  [...new Set(order.items.map((i) => i.vendorId))].map((id) => names[id] ?? t('A shop')).join(' · ');
 
 /** Puts an old order back in the cart at today's prices, leaving out anything unavailable. */
 export function reorder(order: Order, onDone?: () => void): void {
   const { lines, skipped } = planReorder(order, liveStore.getState());
   if (lines.length === 0) {
-    notifyError("Couldn't reorder", { description: 'None of these dishes are available right now.' });
+    notifyError(t("Couldn't reorder"), { description: t('None of these dishes are available right now.') });
     return;
   }
   useCart.getState().addMany(lines);
   onDone?.();
   useUi.getState().show('cart');
-  if (skipped.length > 0) notify('Some dishes were left out', { description: `Not available now: ${skipped.join(', ')}` });
+  if (skipped.length > 0) notify(t('Some dishes were left out'), { description: `${t('Not available now')}: ${skipped.join(', ')}` });
 }
 
 /** One of this phone's orders by id, for the tab bar's "Reorder my last order" shortcut. */

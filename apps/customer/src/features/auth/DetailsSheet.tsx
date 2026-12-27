@@ -1,11 +1,12 @@
 import { useEffect, useId, useState, type FormEvent } from 'react';
 import { useAuth } from '../../lib/authStore';
 import { cx } from '../../lib/format';
+import { said, t } from '../../lib/i18n';
 import { notify, notifyError } from '../../lib/toast';
-import type { TableSession } from '../session/useTableSession';
+import type { PickupSession } from '../session/session';
 import { useUi } from '../ui/uiStore';
 import { accountCall, rememberDetails, type AccountProfile } from './account';
-import { renameTableSession } from '../session/useTableSession';
+import { renameSession } from '../session/session';
 import { useProfile } from './profileStore';
 import { Button, Sheet } from '@foodcourt/ui';
 import { LegalLink } from '../ui/LegalLinks';
@@ -18,7 +19,7 @@ const fieldClass =
  * Opens once straight after a sign-in that left them missing, and at checkout if the number is still missing.
  * Guests keep these on this phone; signed-in diners save them to their account.
  */
-export function DetailsSheet({ session }: { session: TableSession | null }) {
+export function DetailsSheet({ session }: { session: PickupSession | null }) {
   const open = useUi((s) => s.open.details);
   const welcome = useUi((s) => s.detailsMode === 'welcome');
   const hide = useUi((s) => s.hide);
@@ -46,8 +47,8 @@ export function DetailsSheet({ session }: { session: TableSession | null }) {
     e.preventDefault();
     const badName = member && name.trim().length < 2;
     const badPhone = !/^[6-9]\d{9}$/.test(phone);
-    setNameError(badName ? 'Enter your name, at least 2 letters.' : '');
-    setError(badPhone ? 'Enter a 10-digit mobile number.' : '');
+    setNameError(badName ? t('Enter your name, at least 2 letters.') : '');
+    setError(badPhone ? t('Enter a 10-digit mobile number.') : '');
     if (badName || badPhone) return;
     const displayName = name.trim().length >= 2 ? name.trim() : saved?.name || `Diner ${phone.slice(-4)}`;
     setPending(true);
@@ -55,15 +56,15 @@ export function DetailsSheet({ session }: { session: TableSession | null }) {
       if (member) {
         const { profile } = await accountCall<{ profile: AccountProfile }>({ action: 'UPDATE_PROFILE', ...(session ? { sessionId: session.id } : {}), phone, name: displayName });
         rememberDetails(profile);
-        renameTableSession(profile.name);
+        renameSession(profile.name);
       } else {
         useProfile.getState().signIn({ name: displayName, phone, studentId: saved?.studentId });
       }
       close();
-      if (welcome) notify(`You're all set, ${displayName.split(' ')[0]}`, { description: 'Coupons you get will show up in your account.' });
-      else notify('Details saved', { description: 'Tap Pay to finish your order.' });
+      if (welcome) notify(t("You're in, {name}", { name: displayName.split(' ')[0]! }), { description: t('Coupons you get will show up in your account.') });
+      else notify(t('Details saved'), { description: t('Tap Pay to finish your order.') });
     } catch (err) {
-      notifyError("Couldn't save your details", { description: (err as Error).message || 'Try again.' });
+      notifyError(t("Couldn't save your details"), { description: said((err as Error).message) || t('Try again.') });
     } finally {
       setPending(false);
     }
@@ -73,15 +74,15 @@ export function DetailsSheet({ session }: { session: TableSession | null }) {
     <Sheet
       open={open}
       onClose={close}
-      title={welcome ? 'One last step' : 'Your details'}
-      description={welcome ? 'Check your name and add your mobile number.' : 'For your payment receipt and the counter call-out.'}
+      title={welcome ? t('One last step') : t('Your details')}
+      description={welcome ? t('Check your name and add your mobile number.') : t('For your payment receipt and the counter call-out.')}
       footer={
         <div className="space-y-1">
           <button type="submit" form={ids.form} disabled={pending} className="pressable h-[54px] w-full rounded-[14px] bg-accent text-[16px] font-extrabold text-ink disabled:opacity-60">
-            {pending ? 'Saving…' : welcome ? 'Done' : 'Save and continue'}
+            {pending ? t('Saving…') : welcome ? t('Done') : t('Save and continue')}
           </button>
           <Button variant="ghost" block onClick={close}>
-            {welcome ? 'Later' : 'Cancel'}
+            {welcome ? t('Later') : t('Cancel')}
           </Button>
         </div>
       }
@@ -89,7 +90,7 @@ export function DetailsSheet({ session }: { session: TableSession | null }) {
       <form id={ids.form} onSubmit={(e) => void submit(e)} noValidate className="space-y-5">
         <div className="space-y-2">
           <label htmlFor={ids.name} className="block text-sm font-medium text-ink">
-            Name on your food token {!member && <span className="font-normal text-ink-3">(optional)</span>}
+            {t('Name on your food token')} {!member && <span className="font-normal text-ink-3">{t('(optional)')}</span>}
           </label>
           <input
             id={ids.name}
@@ -103,16 +104,16 @@ export function DetailsSheet({ session }: { session: TableSession | null }) {
             }}
             aria-invalid={Boolean(nameError)}
             aria-describedby={ids.nameHelp}
-            placeholder="Ananya"
+            placeholder={t('Ananya')}
             className={cx(fieldClass, nameError && 'ring-2 ring-danger/60 focus:ring-danger/60')}
           />
           <p id={ids.nameHelp} role={nameError ? 'alert' : undefined} className={cx('text-sm', nameError ? 'text-danger' : 'text-ink-3')}>
-            {nameError || 'Shown on your food tokens at the counter.'}
+            {nameError || t('Shown on your food tokens at the counter.')}
           </p>
         </div>
         <div className="space-y-2">
           <label htmlFor={ids.phone} className="block text-sm font-medium text-ink">
-            Mobile number
+            {t('Mobile number')}
           </label>
           <div
             className={cx(
@@ -147,12 +148,12 @@ export function DetailsSheet({ session }: { session: TableSession | null }) {
             </p>
           ) : (
             <p id={ids.phoneHelp} className="text-sm text-ink-3">
-              The payment gateway sends your receipt to it. We don't call or text you.
+              {t("The payment gateway sends your receipt to it. We don't call or text you.")}
             </p>
           )}
         </div>
         <p className="text-xs text-ink-3">
-          How we use and protect these details: <LegalLink page="privacy" />.
+          {t('How we use and protect these details:')}{' '}<LegalLink page="privacy" />.
         </p>
       </form>
     </Sheet>

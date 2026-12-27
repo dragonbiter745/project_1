@@ -2,6 +2,7 @@ import { useEffect } from 'react';
 import { keepCatalogFresh } from '@foodcourt/firebase-client/rest';
 import { selectMember, useAuth } from '../../lib/authStore';
 import { ensureAnonymousUser } from '../../lib/firebase';
+import { useVeg } from '../../lib/veg';
 import { jsonEqual, useLocal } from '../../lib/store';
 import { rememberDetails } from '../auth/account';
 import { useOrderHistory } from '../history/orderHistory';
@@ -56,6 +57,14 @@ export function useProfileSync() {
   useEffect(() => {
     if (profile) rememberDetails(profile);
   }, [profile]);
+  // "Veg only" saved on the account applies on this phone too, until the diner touches the switch here.
+  const veg = useLocal((s) => {
+    const uid = useAuth.getState().user?.uid;
+    return uid ? s.users[uid]?.prefs?.vegOnly : undefined;
+  });
+  useEffect(() => {
+    if (veg !== undefined) useVeg.getState().fromAccount(veg);
+  }, [veg]);
 }
 
 /** Live status of the order being tracked. */

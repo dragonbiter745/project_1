@@ -3,14 +3,14 @@ import { notify, notifyError as toastError } from '../../lib/toast';
 import { getIstDateKey, type CartItem, type Order, type OrderTotals } from '@foodcourt/shared';
 import { useAuth } from '../../lib/authStore';
 import { ensureAnonymousUser, getCallable } from '../../lib/firebase';
+import { said, t } from '../../lib/i18n';
 import { liveStore } from '../../lib/store';
 import { useProfile } from '../auth/profileStore';
 import { useCart } from '../cart/cartStore';
 import { useCoupon } from '../coupons/couponStore';
 import { useOrderHistory } from '../history/orderHistory';
-import { isWebMode } from '../session/orderMode';
 import { ensurePickupSession } from '../session/usePickupSession';
-import type { TableSession } from '../session/useTableSession';
+import type { PickupSession } from '../session/session';
 import { useUi } from '../ui/uiStore';
 
 interface RazorpaySuccess {
@@ -205,6 +205,7 @@ function finalize(a: Attempt, orderId: string, status: string): void {
   ui.show('tracking');
 }
 
+/* @translated */
 const AFTER_FAILURE = 'If your bank shows a debit, this order updates by itself, or the money is refunded automatically.';
 
 let recovering = false;
@@ -222,7 +223,7 @@ async function recoverAttempt(): Promise<'paid' | 'open' | 'closed' | 'none'> {
     const { data } = await createCheckout(a.request);
     if (data.status === 'PAID' || data.status === 'COMPLETED' || data.status === 'PARTIALLY_REFUNDED' || data.status === 'REFUNDED') {
       finalize(a, data.orderId, 'PAID');
-      notify('Your payment went through', { description: 'Your order is with the kitchen.' });
+      notify(t('Your payment went through'), { description: t('Your order is with the kitchen.') });
       return 'paid';
     }
     return 'open';
@@ -264,36 +265,55 @@ export function useCheckoutRecovery(): void {
   }, []);
 }
 
-/** On the website `tableSession` is null; checkout opens the signed-in diner's pickup session itself. */
-export function useCheckout(tableSession: TableSession | null) {
+interface CheckoutError {
+  code?: string;
+  message?: string;
+  details?: { unavailable?: Array<{ vendorId: string; itemId: string }>; shop?: string } | null;
+}
+
+/** The server knows about a sold-out dish or a shop that just paused before this phone does: mark it in the cart now. */
+function markFromServer(details: CheckoutError['details']): boolean {
+  const gone = details?.unavailable ?? [];
+  if (gone.length === 0 && !details?.shop) return false;
+  liveStore.patch((draft) => {
+    for (const { vendorId, itemId } of gone) {
+      const stock = draft.availability[vendorId] ?? { vendorId, unavailable: {}, updatedAt: 0 };
+      draft.availability[vendorId] = { ...stock, unavailable: { ...stock.unavailable, [itemId]: true } };
+    }
+    if (details?.shop) draft.vendors = draft.vendors.map((v) => (v.id === details.shop ? { ...v, acceptingOrders: false } : v));
+  });
+  useUi.getState().show('cart');
+  return true;
+}
+
+/** Checkout opens the diner's pickup session itself; an account is optional. */
+export function useCheckout() {
   const [pending, setPending] = useState(false);
 
   const checkout = async (items: CartItem[], totals: OrderTotals, couponCode?: string, opts: { allowRepeat?: boolean } = {}): Promise<void> => {
     if (items.length === 0 || pending) return;
     const paymentsOn = liveStore.getState().config.flags.paymentsEnabled;
     // Website orders are paid online (the server checks again). An account is optional: guests order too.
-    if (isWebMode && !paymentsOn) {
-      notifyError('Online orders are paused', { description: 'Please order at the shop counter for now.' });
+    if (!paymentsOn) {
+      notifyError(t('Online orders are paused right now. Please order at the shop counter.'));
       return;
     }
     const phone = useProfile.getState().profile?.phone;
     // Guests pay without a number (Razorpay's window asks for one itself); only signed-in website diners are asked.
-    if (isWebMode && paymentsOn && useAuth.getState().user?.member && !phone) {
+    if (useAuth.getState().user?.member && !phone) {
       useUi.getState().showDetails('checkout');
-      notify('Add your mobile number to pay', { description: 'Your payment receipt is sent to it.' });
+      notify(t('Add your mobile number to pay'), { description: t('Your payment receipt is sent to it.') });
       return;
     }
 
     setPending(true);
-    let session: TableSession;
+    let session: PickupSession;
     try {
-      const opened = isWebMode ? await ensurePickupSession(true) : tableSession;
-      if (!opened) throw new Error('No session');
-      session = opened;
+      session = await ensurePickupSession(true);
     } catch (err) {
       console.error('Could not open the order session', err);
       setPending(false);
-      notifyError("Couldn't start your order", { description: navigator.onLine ? 'Please try again.' : 'Check your connection. Your cart is saved.' });
+      notifyError(t("Couldn't start your order"), { description: t('Check your internet. On campus Wi-Fi you may have to log in to the Wi-Fi again. Your cart is saved and nothing was paid.') });
       return;
     }
 
@@ -339,12 +359,12 @@ export function useCheckout(tableSession: TableSession | null) {
 
       if (data.alreadyPaid) {
         finalize(attempt, data.orderId, 'PAID');
-        notify('Your earlier payment went through', {
+        notify(t('Your earlier payment went through'), {
           duration: Infinity,
           closeButton: true,
-          description: 'That order is with the kitchen now, and you were not charged again. Still want this one too?',
+          description: t('That order is with the kitchen now, and you were not charged again. Still want this one too?'),
           action: {
-            label: 'Order again',
+            label: t('Order again'),
             onClick: () => {
               useCart.getState().restore(items);
               void checkout(items, totals, couponCode, { allowRepeat: true });
@@ -370,14 +390,14 @@ export function useCheckout(tableSession: TableSession | null) {
 
       const Razorpay = await loadRazorpay();
       if (!Razorpay) {
-        notifyError("Couldn't open the payment window", { description: 'Check your connection and tap Pay again. You have not paid yet.' });
+        notifyError(t("Couldn't open the payment window"), { description: t('Check your internet and tap Pay again. You have not paid yet.') });
         return;
       }
       // Close the window a minute before the server stops accepting this order, so a payment cannot start too late.
       const secondsLeft = data.expiresAt ? Math.floor((data.expiresAt - Date.now()) / 1000) - 60 : 0;
       if (data.expiresAt && secondsLeft < 60) {
         clearAttempt();
-        notifyError('That payment attempt has almost closed', { description: 'Tap Pay to start a new one.' });
+        notifyError(t('That payment took too long'), { description: t('Tap Pay to start a new one. You have not paid yet.') });
         return;
       }
       const outcome = await openRazorpay(Razorpay, {
@@ -394,8 +414,8 @@ export function useCheckout(tableSession: TableSession | null) {
       if (!outcome.paid) {
         // A UPI approval can still complete after the window closes. The attempt stays saved: if it does
         // complete, the order appears by itself; if not, the next Pay press reopens this same order.
-        if (outcome.failed) notifyError("Payment didn't go through", { description: `${outcome.message ? `${outcome.message}. ` : ''}Tap Pay to try again. ${AFTER_FAILURE}` });
-        else notify('Payment not finished', { duration: Infinity, closeButton: true, description: `Your cart is saved. Tap Pay when you are ready. ${AFTER_FAILURE}` });
+        if (outcome.failed) notifyError(t("Payment didn't go through"), { description: `${outcome.message ? `${outcome.message.replace(/\.$/, '')}. ` : ''}${t('Tap Pay to try again.')} ${t(AFTER_FAILURE)}` });
+        else notify(t('Payment not finished'), { duration: Infinity, closeButton: true, description: `${t('Your cart is saved. Tap Pay when you are ready.')} ${t(AFTER_FAILURE)}` });
         void recoverAttempt();
         return;
       }
@@ -410,11 +430,11 @@ export function useCheckout(tableSession: TableSession | null) {
         if (e?.code === 'functions/failed-precondition') {
           // The payment arrived after the order closed, or for the wrong amount: it is being refunded in full.
           clearAttempt();
-          notifyError('This order could not be placed', { description: e.message });
+          notifyError(t('This order could not be placed'), { description: said(e.message ?? '') });
           return;
         }
         if (e?.code === 'functions/invalid-argument') {
-          notifyError('Payment could not be verified', { description: `${AFTER_FAILURE} Please check your order history before paying again.` });
+          notifyError(t('Payment could not be checked'), { description: `${t(AFTER_FAILURE)} ${t('Look at Your orders before you pay again.')}` });
           return;
         }
         console.warn('verifyPayment unavailable; waiting for the webhook', err);
@@ -422,15 +442,15 @@ export function useCheckout(tableSession: TableSession | null) {
       finalize(attempt, data.orderId, data.status);
     } catch (err: unknown) {
       console.error('Checkout failed:', err);
-      const e = err as { code?: string; message?: string };
+      const e = err as CheckoutError;
       const offline = !navigator.onLine;
-      const known = ['functions/failed-precondition', 'functions/invalid-argument', 'functions/not-found', 'functions/resource-exhausted', 'functions/aborted', 'functions/unavailable'].includes(e?.code ?? '');
+      const known = ['functions/failed-precondition', 'functions/invalid-argument', 'functions/not-found', 'functions/resource-exhausted', 'functions/aborted', 'functions/unavailable', 'functions/permission-denied'].includes(e?.code ?? '');
       // The coupon no longer applies (used up, expired, already used): offer to pay without it.
       if (couponCode && /coupon/i.test(e?.message ?? '')) {
-        notifyError("The coupon didn't go through", {
-          description: e.message,
+        notifyError(t("The coupon didn't go through"), {
+          description: said(e.message ?? ''),
           action: {
-            label: 'Pay without it',
+            label: t('Pay without it'),
             onClick: () => {
               useCoupon.getState().clear();
               void checkout(items, { ...totals, totalPaise: totals.totalPaise + (totals.discountPaise ?? 0), discountPaise: undefined });
@@ -439,10 +459,14 @@ export function useCheckout(tableSession: TableSession | null) {
         });
         return;
       }
+      if (markFromServer(e.details)) {
+        notifyError(t('Something in your cart just ran out'), { description: said(e.message ?? '') });
+        return;
+      }
       // No payment window opened on any of these paths, so the diner has not paid for this attempt.
-      notifyError("Couldn't place the order", {
-        description: offline ? 'Check your connection. Your cart is saved.' : known && e.message ? e.message : 'Your cart is saved. You have not paid yet.',
-        action: known && e?.code !== 'functions/unavailable' ? undefined : { label: 'Try again', onClick: () => void checkout(items, totals, couponCode) },
+      notifyError(t("Couldn't place the order"), {
+        description: offline ? t("You're offline. Your cart is saved.") : known && e.message ? said(e.message) : t('Your cart is saved. You have not paid yet.'),
+        action: known && e?.code !== 'functions/unavailable' ? undefined : { label: t('Try again'), onClick: () => void checkout(items, totals, couponCode) },
       });
     } finally {
       setPending(false);

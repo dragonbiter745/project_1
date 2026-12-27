@@ -3,26 +3,25 @@ import { create } from 'zustand';
 import { getIstDateKey } from '@foodcourt/shared';
 import { useAuth } from '../../lib/authStore';
 import { getCallable } from '../../lib/firebase';
-import type { TableSession } from './useTableSession';
+import type { PickupSession } from './session';
 
 interface StartSessionResult {
   sessionId: string;
   tableId: string;
   tableLabel: string;
   displayName: string;
-  dailyNo: number;
 }
 
 // The website's session: no table, collected at the counter. Signed-in diners and guests both get one.
-const usePickup = create<{ session: TableSession | null }>()(() => ({ session: null }));
+const usePickup = create<{ session: PickupSession | null }>()(() => ({ session: null }));
 
 const cacheKey = (uid: string) => `fc_pickup_${uid}_${getIstDateKey()}`;
-let inflight: { uid: string; promise: Promise<TableSession> } | null = null;
+let inflight: { uid: string; promise: Promise<PickupSession> } | null = null;
 
-function readCache(uid: string): TableSession | null {
+function readCache(uid: string): PickupSession | null {
   try {
     const raw = sessionStorage.getItem(cacheKey(uid));
-    return raw ? (JSON.parse(raw) as TableSession) : null;
+    return raw ? (JSON.parse(raw) as PickupSession) : null;
   } catch {
     return null;
   }
@@ -32,7 +31,7 @@ function readCache(uid: string): TableSession | null {
  * Opens (or resumes) today's pickup session for the signed-in diner. `refresh` asks the server even
  * when one is cached, which also keeps the session from expiring (checkout always refreshes).
  */
-export function ensurePickupSession(refresh = false): Promise<TableSession> {
+export function ensurePickupSession(refresh = false): Promise<PickupSession> {
   const user = useAuth.getState().user;
   // Guests (anonymous accounts) order for pickup too; they get a generated name from the server.
   if (!user) return Promise.reject(Object.assign(new Error('Still connecting. Try again in a moment.'), { code: 'no-user' }));
@@ -42,13 +41,11 @@ export function ensurePickupSession(refresh = false): Promise<TableSession> {
   const promise = getCallable<{ mode: 'pickup' }, StartSessionResult>('startSession')
     .then((fn) => fn({ mode: 'pickup' }))
     .then(({ data }) => {
-      const session: TableSession = {
+      const session: PickupSession = {
         id: data.sessionId,
         tableId: data.tableId,
         tableLabel: data.tableLabel,
         displayName: data.displayName,
-        dailyNo: data.dailyNo,
-        kind: 'pickup',
       };
       try {
         sessionStorage.setItem(cacheKey(user.uid), JSON.stringify(session));
@@ -70,7 +67,7 @@ export function ensurePickupSession(refresh = false): Promise<TableSession> {
  * when they check out (so merely browsing writes nothing), and it is restored on reload so their order stays
  * trackable.
  */
-export function usePickupSession(): TableSession | null {
+export function usePickupSession(): PickupSession | null {
   const uid = useAuth((s) => s.user?.uid ?? null);
   const member = useAuth((s) => Boolean(s.user?.member));
   const session = usePickup((s) => s.session);

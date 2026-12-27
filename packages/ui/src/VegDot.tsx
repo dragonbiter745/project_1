@@ -14,7 +14,7 @@ export const VegDot: React.FC<VegDotProps> = ({ veg, size = 'md', className = ''
   const fillColor = veg ? 'bg-emerald-600' : 'bg-red-600';
 
   return (
-    <div
+    <span
       role="img"
       aria-label={veg ? 'Vegetarian' : 'Non-Vegetarian'}
       title={veg ? 'Vegetarian' : 'Non-Vegetarian'}
@@ -27,6 +27,6 @@ export const VegDot: React.FC<VegDotProps> = ({ veg, size = 'md', className = ''
           className={`w-0 h-0 border-l-[4px] border-l-transparent border-r-[4px] border-r-transparent border-b-[7px] border-b-red-600`}
         />
       )}
-    </div>
+    </span>
   );
 };

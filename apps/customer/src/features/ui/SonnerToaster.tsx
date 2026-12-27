@@ -15,13 +15,13 @@ export default function SonnerToaster() {
       visibleToasts={3}
       mobileOffset={{ top: 'max(12px, env(safe-area-inset-top))' }}
       toastOptions={{
-        duration: 4000,
+        duration: 6000,
         style: { fontFamily: 'inherit' },
         classNames: {
           toast: '!rounded-card !border-line !bg-surface !text-ink !shadow-float !gap-3 !px-4 !py-3.5',
           title: '!text-base !font-semibold !leading-snug',
           description: '!text-sm !text-ink-3',
-          actionButton: '!h-9 !rounded-full !bg-ink !px-3.5 !text-sm !font-semibold !text-white',
+          actionButton: '!h-11 !rounded-full !bg-ink !px-3.5 !text-sm !font-semibold !text-white',
           error: '[&_[data-icon]]:!text-danger',
           success: '[&_[data-icon]]:!text-ready',
         },

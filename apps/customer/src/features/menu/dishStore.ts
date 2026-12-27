@@ -7,7 +7,6 @@ export interface DishTarget {
   vendorId: string;
   section: string;
   tone: Tone;
-  blocked: boolean;
 }
 
 /** Which dish the dish sheet shows. Kept apart from the sheet so opening one never loads the sheet's code up front. */

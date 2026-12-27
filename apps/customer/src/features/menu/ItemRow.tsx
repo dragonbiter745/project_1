@@ -1,16 +1,18 @@
-import { memo, useEffect, useRef, useState } from 'react';
-import { Heart, Minus, Plus } from 'lucide-react';
+import { memo, useState } from 'react';
+import { Heart } from 'lucide-react';
 import { favouriteKey, formatPaise, isFavourite, thumbUrlOf, type MenuItem } from '@foodcourt/shared';
 import { VegDot } from '@foodcourt/ui';
 import { useAuth } from '../../lib/authStore';
 import { cx, prefersReducedMotion } from '../../lib/format';
+import { said, t } from '../../lib/i18n';
+import type { ShopState } from '../../lib/shop';
 import { useLocal } from '../../lib/store';
 import { notifyError } from '../../lib/toast';
 import { toggleFavourite } from '../auth/account';
-import { useCart } from '../cart/cartStore';
+import { qtyOf, useCart } from '../cart/cartStore';
 import { useUi } from '../ui/uiStore';
+import { AddControl, dishLabel, whyNot } from './AddControl';
 import { openDish } from './dishStore';
-import { buzz, flyToCart } from './flyToCart';
 import { Glyph, toneStyle, type Tone } from './tones';
 
 // One Set per favourites array, shared by every row, so a menu of hundreds of rows stays cheap.
@@ -55,7 +57,7 @@ export function FavouriteButton({ vendorId, itemId, name }: { vendorId: string; 
 
   const toggle = (e: React.MouseEvent<HTMLButtonElement>) => {
     if (!member) {
-      showLogin('Sign in to save your favourite dishes.');
+      showLogin(t('Sign in to save your favourite dishes.'));
       return;
     }
     if (!saved && !prefersReducedMotion()) {
@@ -65,7 +67,7 @@ export function FavouriteButton({ vendorId, itemId, name }: { vendorId: string; 
       });
     }
     toggleFavourite(vendorId, itemId, !saved).catch((err: unknown) =>
-      notifyError("Couldn't update favourites", { description: (err as Error).message || 'Try again.' })
+      notifyError(t("Couldn't save that"), { description: said((err as Error).message) || t('Try again.') })
     );
   };
 
@@ -74,11 +76,11 @@ export function FavouriteButton({ vendorId, itemId, name }: { vendorId: string; 
       type="button"
       onClick={toggle}
       aria-pressed={saved}
-      aria-label={saved ? `Remove ${name} from favourites` : `Save ${name} to favourites`}
-      className="-my-2 grid h-10 w-10 place-items-center rounded-full"
+      aria-label={saved ? t('Remove {dish} from favourites', { dish: name }) : t('Save {dish} to favourites', { dish: name })}
+      className="-my-1 grid h-11 w-11 shrink-0 place-items-center rounded-full"
     >
       <Heart
-        className={cx('h-[18px] w-[18px] transition-colors duration-200', saved ? 'fill-accent text-accent' : 'text-ink-3')}
+        className={cx('h-[18px] w-[18px] transition-colors duration-200', saved ? 'fill-accent text-accent' : 'text-ink-2')}
         strokeWidth={1.75}
       />
     </button>
@@ -89,7 +91,7 @@ interface ItemRowProps {
   item: MenuItem;
   vendorId: string;
   soldOut: boolean;
-  paused: boolean;
+  state: ShopState;
   tone: Tone;
   section: string;
 }
@@ -105,34 +107,8 @@ const initials = (name: string): string =>
     .join('');
 
 // Each card subscribes to its own cart quantity, so adding one item re-renders one card.
-export const ItemRow = memo(function ItemRow({ item, vendorId, soldOut, paused, tone, section }: ItemRowProps) {
-  const qty = useCart((s) => s.items[item.id]?.qty ?? 0);
-  const add = useCart((s) => s.add);
-  const decrement = useCart((s) => s.decrement);
-  const inCart = qty > 0;
-  const qtyRef = useRef<HTMLSpanElement>(null);
-  const shown = useRef(qty);
-  // The stepper mounts on first add (then stays for the crossfade), keeping hidden nodes out of a full menu.
-  const [stepperMounted, setStepperMounted] = useState(inCart);
-  if (inCart && !stepperMounted) setStepperMounted(true);
-
-  // The number rolls up on more and down on fewer.
-  useEffect(() => {
-    const dir = qty > shown.current ? 1 : -1;
-    if (qty > 0 && shown.current > 0 && qty !== shown.current && !prefersReducedMotion()) {
-      qtyRef.current?.animate([{ transform: `translateY(${dir * 70}%)`, opacity: 0 }, { transform: 'none', opacity: 1 }], { duration: 220, easing: 'cubic-bezier(0.23, 1, 0.32, 1)' });
-    }
-    shown.current = qty;
-  }, [qty]);
-
-  const addOne = (e: React.MouseEvent<HTMLButtonElement>) => {
-    e.stopPropagation();
-    const first = Object.keys(useCart.getState().items).length === 0;
-    add(item, vendorId);
-    buzz();
-    flyToCart(e.currentTarget.getBoundingClientRect(), tone.c, first);
-  };
-  const open = () => openDish({ item, vendorId, section, tone, blocked: paused || soldOut });
+export const ItemRow = memo(function ItemRow({ item, vendorId, soldOut, state, tone, section }: ItemRowProps) {
+  const inCart = useCart(qtyOf(item.id)) > 0;
   // No photo yet: a painted tile in the section's colour, with the dish's initials stamped on it.
   const tile = (
     <span className="dish-tile" aria-hidden>
@@ -142,64 +118,27 @@ export const ItemRow = memo(function ItemRow({ item, vendorId, soldOut, paused, 
   );
 
   return (
-    <li
-      className={cx('dish-card', inCart && 'is-in', soldOut && 'is-out')}
-      style={toneStyle(tone)}
-      onClick={open}
-      onKeyDown={(e) => {
-        if ((e.key === 'Enter' || e.key === ' ') && e.target === e.currentTarget) {
-          e.preventDefault();
-          open();
-        }
-      }}
-      tabIndex={0}
-      aria-label={`${item.name}, ${formatPaise(item.pricePaise)}. Open for details`}
-    >
+    <li className={cx('dish-card relative', inCart && 'is-in', soldOut && 'is-out')} style={toneStyle(tone)}>
       <span className="relative shrink-0">
         {item.imageUrl ? <DishPhoto key={item.imageUrl} url={item.imageUrl} soldOut={soldOut} fallback={tile} /> : tile}
-        {isFavourite(item) && <span className="absolute left-1 top-1 rounded-md bg-[rgb(var(--plum))] px-1.5 py-0.5 text-[10px] font-extrabold tracking-wide text-[#FFD9B8]">FAV</span>}
+        {isFavourite(item) && <span className="absolute left-1 top-1 rounded-md bg-[rgb(var(--plum))] px-1.5 py-0.5 text-[12px] font-extrabold text-[#FFD9B8]">{t('Fav')}</span>}
       </span>
       <div className="min-w-0 flex-1">
-        <div className="flex items-start gap-2">
-          {!item.veg && <VegDot veg={false} size="sm" className="mt-[5px] shrink-0" />}
-          <h3 className={cx('text-[16px] font-extrabold leading-snug [overflow-wrap:anywhere]', soldOut ? 'text-ink-3' : 'text-ink')}>{item.name}</h3>
-        </div>
-        {item.desc && <p className="mt-0.5 line-clamp-2 text-[13px] leading-snug text-ink-3">{item.desc}</p>}
-        <p className={cx('mt-1 font-display text-[20px] font-extrabold tabular-nums', soldOut ? 'text-ink-3' : 'text-ink')}>{formatPaise(item.pricePaise)}</p>
-      </div>
-
-      {soldOut ? (
-        <span className="shrink-0 rounded-[10px] bg-surface-2 px-3 py-2 text-[12.5px] font-bold text-ink-3">Sold out today</span>
-      ) : (
-        <div className="relative h-11 w-[100px] shrink-0" onClick={(e) => e.stopPropagation()}>
-          <button
-            type="button"
-            className="dish-add-btn pressable absolute inset-0"
-            data-active={!inCart}
-            inert={inCart}
-            disabled={paused}
-            onClick={addOne}
-            aria-label={`Add ${item.name}`}
-          >
-            Add
+        <h3 className={cx('text-[16px] font-extrabold leading-snug [overflow-wrap:anywhere]', soldOut ? 'text-ink-2' : 'text-ink')}>
+          {/* The button's area is stretched over the whole card; Add sits above it. */}
+          <button type="button" onClick={() => openDish({ item, vendorId, section, tone })} aria-label={dishLabel(item, whyNot(state, soldOut))} className="text-left after:absolute after:inset-0 after:rounded-[20px] focus-visible:outline-none focus-visible:after:outline focus-visible:after:outline-[3px] focus-visible:after:outline-ink">
+            {item.name}
           </button>
-          {stepperMounted && (
-            <div className="dish-stepper absolute inset-0" data-active={inCart} inert={!inCart}>
-              <button type="button" className="pressable grid h-11 place-items-center" onClick={() => decrement(item.id)} aria-label={`One less ${item.name}`}>
-                <Minus className="h-4 w-4" strokeWidth={2.75} />
-              </button>
-              <span className="overflow-hidden text-center">
-                <span ref={qtyRef} className="block tabular-nums" aria-live="polite">
-                  {Math.max(qty, 1)}
-                </span>
-              </span>
-              <button type="button" className="pressable grid h-11 place-items-center" onClick={addOne} aria-label={`One more ${item.name}`}>
-                <Plus className="h-4 w-4" strokeWidth={2.75} />
-              </button>
-            </div>
-          )}
-        </div>
-      )}
+        </h3>
+        {item.desc && <p className="mt-0.5 line-clamp-2 text-[13.5px] leading-snug text-ink-3">{item.desc}</p>}
+        <p className="mt-1 flex flex-wrap items-center gap-x-2.5 gap-y-0.5">
+          <span className={cx('font-display text-[20px] font-extrabold tabular-nums', soldOut ? 'text-ink-2' : 'text-ink')}>{formatPaise(item.pricePaise)}</span>
+          <span className="inline-flex items-center gap-1.5 text-[13px] text-ink-2" aria-hidden>
+            <VegDot veg={item.veg} size="sm" /> {item.veg ? t('Veg') : t('Non-veg')}
+          </span>
+        </p>
+      </div>
+      <AddControl item={item} vendorId={vendorId} state={state} soldOut={soldOut} colour={tone.c} className="z-[1] w-[116px] shrink-0" />
     </li>
   );
 });

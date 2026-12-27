@@ -1,3 +1,4 @@
+import { t } from '../../lib/i18n';
 import { useId, useState, type InputHTMLAttributes, type ReactNode } from 'react';
 import { Eye, EyeOff } from 'lucide-react';
 import { cx } from '../../lib/format';
@@ -49,7 +50,7 @@ export function TextField({ label, value, onChange, error, help, prefix, type = 
           <button
             type="button"
             onClick={() => setReveal((r) => !r)}
-            aria-label={reveal ? 'Hide password' : 'Show password'}
+            aria-label={reveal ? t('Hide password') : t('Show password')}
             aria-pressed={reveal}
             className="pressable grid h-11 w-11 shrink-0 place-items-center text-ink-3 hover:text-ink"
           >

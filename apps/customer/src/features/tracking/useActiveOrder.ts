@@ -1,6 +1,8 @@
 import { useEffect } from 'react';
 import type { SubOrder, SubOrderStatus } from '@foodcourt/shared';
 import { prefersReducedMotion } from '../../lib/format';
+import { t } from '../../lib/i18n';
+import { announce, titleNews } from '../../lib/announce';
 import { jsonEqual, useLocal } from '../../lib/store';
 import { useCart } from '../cart/cartStore';
 import { useUi } from '../ui/uiStore';
@@ -22,31 +24,24 @@ export function useActiveOrder() {
   return { orderId, order, subOrders };
 }
 
-export const STEP_LABELS = ['Accepted', 'Preparing', 'Ready', 'Collected'] as const;
-
-const STEP_INDEX: Partial<Record<SubOrderStatus, number>> = {
-  NEW: -1,
-  ACCEPTED: 0,
-  PREPARING: 1,
-  READY: 2,
-  COLLECTED: 3,
-};
-export const stepIndex = (status: SubOrderStatus): number => STEP_INDEX[status] ?? -1;
+/** "BA-014" → "14": the number people call out. */
+export const tokenNumber = (token: string): string => String(Number.parseInt(token.split('-').pop() ?? '', 10) || token);
 
 export const isClosedWithRefund = (status: SubOrderStatus): boolean =>
   status === 'REJECTED' || status === 'TIMED_OUT' || status === 'CANCELLED';
 
+/* @translated */
 const SHORT_STATUS: Partial<Record<SubOrderStatus, string>> = {
   NEW: 'Waiting',
-  ACCEPTED: 'Accepted',
-  PREPARING: 'Preparing',
+  ACCEPTED: 'Cooking',
+  PREPARING: 'Cooking',
   READY: 'Ready',
   COLLECTED: 'Collected',
-  REJECTED: 'Declined',
-  TIMED_OUT: 'Not accepted',
-  CANCELLED: 'Cancelled',
+  REJECTED: 'Not coming',
+  TIMED_OUT: 'Not coming',
+  CANCELLED: 'Not coming',
 };
-export const shortStatus = (status: SubOrderStatus): string => SHORT_STATUS[status] ?? status;
+export const shortStatus = (status: SubOrderStatus): string => t(SHORT_STATUS[status] ?? status);
 
 const ALERTED_KEY = 'fc_ready_alerted';
 
@@ -87,6 +82,14 @@ function useOpenTickets(): SubOrder[] {
   return useLocal((s) => (ids.length ? Object.values(s.subOrders).filter((t) => ids.includes(t.orderId)) : NO_SUB_ORDERS), jsonEqual);
 }
 
+/** One sentence with the shop and the token in it, so nobody has to guess which counter it is about. */
+function newsLine(s: SubOrder): string {
+  const vars = { shop: s.vendorName ?? t('The shop'), token: s.token };
+  if (s.status === 'READY') return `${t('{shop}: token {token} is ready. Go to the counter.', vars)}${s.pickupCode ? ` ${t('Pickup code')} ${s.pickupCode.split('').join(' ')}.` : ''}`;
+  if (s.status === 'NEW') return t('{shop} has not answered token {token} yet.', vars);
+  return t('{shop} is not making token {token}. Your money goes back to you.', vars);
+}
+
 const isOver = (s: SubOrder) => s.status === 'COLLECTED' || isClosedWithRefund(s.status);
 
 /**
@@ -97,19 +100,22 @@ export function useOrderAlerts() {
   const tickets = useOpenTickets();
   const orders = useLocal((s) => useCart.getState().openOrderIds.map((id) => ({ id, status: s.orders[id]?.status })), jsonEqual);
   useEffect(() => {
-    const news = tickets.filter((t) => t.status === 'READY' || isClosedWithRefund(t.status));
+    const news = tickets.filter((s) => s.status === 'READY' || isClosedWithRefund(s.status) || (s.status === 'NEW' && s.slowNoticeAt));
     const alerted = readAlerted();
-    const key = (t: SubOrder) => (t.status === 'READY' ? t.id : `${t.id}:${t.status}`);
-    const fresh = news.filter((t) => !alerted.includes(key(t)));
+    // Taken back and made ready again (or a second wait) is news again.
+    const key = (s: SubOrder) => `${s.id}:${s.status}:${s.status === 'READY' ? (s.ts.ready ?? 0) : (s.reopenedAt ?? 0)}`;
+    const fresh = news.filter((s) => !alerted.includes(key(s)));
     if (fresh.length > 0) {
       try {
         sessionStorage.setItem(ALERTED_KEY, JSON.stringify([...alerted, ...fresh.map(key)]));
       } catch {
         // ignore
       }
-      const ready = fresh.find((t) => t.status === 'READY');
+      const ready = fresh.find((s) => s.status === 'READY');
       useCart.getState().setActiveOrder((ready ?? fresh[0]!).orderId);
       useUi.getState().show('tracking');
+      announce(fresh.map(newsLine).join(' '));
+      titleNews(ready ? `${ready.token} ${t('Ready')}` : fresh[0]!.status === 'NEW' ? null : `${fresh[0]!.token} ${t('Not coming')}`);
       navigator.vibrate?.([180, 80, 180]);
       playChime();
       if (ready && !prefersReducedMotion()) {
@@ -127,7 +133,7 @@ export function useOrderAlerts() {
     }
     // Stop listening to orders with nothing left to wait for.
     for (const o of orders) {
-      const mine = tickets.filter((t) => t.orderId === o.id);
+      const mine = tickets.filter((s) => s.orderId === o.id);
       if ((mine.length > 0 && mine.every(isOver)) || o.status === 'FAILED' || o.status === 'EXPIRED' || o.status === 'CANCELLED') useCart.getState().closeOrder(o.id);
     }
   }, [tickets, orders]);

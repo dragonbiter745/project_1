@@ -1,7 +1,7 @@
 import { create } from 'zustand';
 
 /** `account` is the full-screen account hub; the rest are bottom sheets. */
-export type SheetName = 'cart' | 'tracking' | 'login' | 'details' | 'account' | 'coupons' | 'search';
+export type SheetName = 'cart' | 'tracking' | 'login' | 'details' | 'account' | 'coupons' | 'search' | 'look';
 
 /** `choose` lists every way in; `signup` and `login` are the email forms. */
 export type LoginMode = 'choose' | 'signup' | 'login';
@@ -33,7 +33,7 @@ interface UiState {
 }
 
 export const useUi = create<UiState>()((set) => ({
-  open: { cart: false, tracking: false, login: false, details: false, account: false, coupons: false, search: false },
+  open: { cart: false, tracking: false, login: false, details: false, account: false, coupons: false, search: false, look: false },
   loginReason: null,
   loginMode: 'choose',
   loginRequired: false,

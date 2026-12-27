@@ -1,8 +1,9 @@
+import { t } from '../../lib/i18n';
 import type { AccountActionInput, UserPrefs } from '@foodcourt/shared';
 import { useAuth } from '../../lib/authStore';
 import { ensureAnonymousUser, getCallable } from '../../lib/firebase';
 import { liveStore } from '../../lib/store';
-import { renameTableSession } from '../session/useTableSession';
+import { renameSession } from '../session/session';
 import type { Acceptance } from './ConsentCheck';
 import { useProfile } from './profileStore';
 
@@ -39,16 +40,16 @@ const CANCELLED = new Set(['auth/popup-closed-by-user', 'auth/cancelled-popup-re
 
 export function signInErrorMessage(err: unknown): string {
   const code = (err as { code?: string })?.code ?? '';
-  if (code === 'auth/popup-blocked') return 'Your browser blocked the Google window. Allow pop-ups for this site and try again.';
-  if (code === 'auth/network-request-failed') return "You're offline. Reconnect and try again.";
+  if (code === 'auth/popup-blocked') return t('Your browser blocked the Google window. Allow pop-ups for this site and try again.');
+  if (code === 'auth/network-request-failed') return t("You're offline. Reconnect and try again.");
   if (code === 'auth/invalid-credential' || code === 'auth/wrong-password' || code === 'auth/user-not-found' || code === 'auth/invalid-login-credentials')
-    return "That email and password don't match. Check them or reset your password.";
-  if (code === 'auth/email-already-in-use' || code === 'auth/credential-already-in-use') return 'This email already has an account. Log in instead.';
-  if (code === 'auth/weak-password') return 'Choose a stronger password, at least 8 characters.';
-  if (code === 'auth/invalid-email') return 'That email address looks wrong.';
-  if (code === 'auth/unauthorized-domain' || code === 'auth/operation-not-allowed') return 'This sign-in method is not switched on for this site yet. Try another one.';
-  if (code === 'auth/too-many-requests') return 'Too many tries. Wait a minute and try again.';
-  return "Couldn't sign you in. Please try again.";
+    return t("That email and password don't match. Check them or reset your password.");
+  if (code === 'auth/email-already-in-use' || code === 'auth/credential-already-in-use') return t('This email already has an account. Log in instead.');
+  if (code === 'auth/weak-password') return t('Choose a stronger password, at least 8 characters.');
+  if (code === 'auth/invalid-email') return t('That email address looks wrong.');
+  if (code === 'auth/unauthorized-domain' || code === 'auth/operation-not-allowed') return t('This sign-in method is not switched on for this site yet. Try another one.');
+  if (code === 'auth/too-many-requests') return t('Too many tries. Wait a minute and try again.');
+  return t("Couldn't sign you in. Please try again.");
 }
 
 export interface SignInResult {
@@ -72,7 +73,7 @@ async function finishSignIn(auth: ReturnType<AuthModule['getAuthClient']>, accep
     ...(guestToken ? { guestToken } : {}),
   });
   rememberDetails(result.profile);
-  renameTableSession(result.profile.name);
+  renameSession(result.profile.name);
   return result;
 }
 
@@ -133,7 +134,7 @@ export async function signUpWithEmail(details: SignUpDetails, accept: Acceptance
   await finishSignIn(auth, accept, sessionId);
   const { profile } = await accountCall<{ profile: AccountProfile }>({ action: 'UPDATE_PROFILE', name, phone: details.phone, ...(sessionId ? { sessionId } : {}) });
   rememberDetails(profile);
-  renameTableSession(profile.name);
+  renameSession(profile.name);
   return { firstSignIn: true, merged: 0, profile };
 }
 
@@ -159,15 +160,17 @@ export async function sendPasswordReset(email: string): Promise<void> {
   }
 }
 
-const LOCAL_KEYS = ['fc_customer_profile', 'fc_order_history_v1', 'fc_cart_v1'];
+const LOCAL_KEYS = ['fc_customer_profile', 'fc_order_history_v1', 'fc_cart_v1', 'fc_coupon_v1', 'fc_recent_searches_v1', 'qrave.checkoutAttempt', 'qrave.veg'];
 
 /** Signs out and starts over as a fresh guest: the page reloads into a new anonymous session. */
 export async function signOutToGuest(): Promise<void> {
+  // This phone stops getting the last person's alerts too.
+  await import('../notifications/push').then((m) => m.disablePush()).catch(() => undefined);
   const { getAuthClient, signOut } = await import('@foodcourt/firebase-client/auth');
   await signOut(getAuthClient());
   try {
     for (const key of LOCAL_KEYS) localStorage.removeItem(key);
-    for (const key of Object.keys(sessionStorage)) if (key.startsWith('fc_session_')) sessionStorage.removeItem(key);
+    for (const key of Object.keys(sessionStorage)) if (key.startsWith('fc_')) sessionStorage.removeItem(key);
   } catch {
     // storage blocked: the reload still starts a new guest
   }

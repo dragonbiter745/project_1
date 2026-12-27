@@ -68,7 +68,7 @@ export const PauseVendorOrdersSchema = z.object({
 
 export type PauseVendorOrdersInput = z.infer<typeof PauseVendorOrdersSchema>;
 
-export const ISSUE_REASONS = ['missing_item', 'wrong_item', 'quality', 'wait', 'payment', 'other'] as const;
+export const ISSUE_REASONS = ['missing_item', 'wrong_item', 'quality', 'wait', 'payment', 'allergy', 'access', 'other'] as const;
 
 export const ReportIssueSchema = z.object({
   orderId: z.string().min(1).max(200),
@@ -85,6 +85,8 @@ export const ISSUE_REASON_LABELS: Record<IssueReason, string> = {
   quality: 'Food quality',
   wait: 'Taking too long',
   payment: 'Payment problem',
+  allergy: 'Allergy or food safety',
+  access: 'Needs help to collect or use Qrave',
   other: 'Something else',
 };
 
