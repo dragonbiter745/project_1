@@ -21,6 +21,8 @@ interface UiState {
   sceneReady: boolean;
   /** WebGL is unavailable or the 3D scene crashed; the hero falls back to a static backdrop. */
   sceneFailed: boolean;
+  /** Slow network or data saver: the 3D downloads only when someone asks for it. */
+  sceneOnTap: boolean;
   /** 0..1 while the 3D scene loads and the opening crowd settles in. */
   sceneProgress: number;
   quality: Quality;
@@ -39,7 +41,7 @@ interface UiState {
   orderOpen: boolean;
   dataOpen: boolean;
   controlsOpen: boolean;
-  /** Table from a QR deep link (?table=T12). */
+  /** Table picked in the 3D view before ordering. */
   presetTable: string | null;
   orderShop: string;
   snapshot: Snapshot | null;
@@ -59,11 +61,19 @@ function initialQuality(): Quality {
   return (navigator.hardwareConcurrency ?? 8) <= 4 ? 'medium' : 'high';
 }
 
+/** Data saver on, or a 2G/3G-speed link. Browsers without this information load the 3D as usual. */
+function thriftyNetwork(): boolean {
+  if (typeof navigator === 'undefined') return false;
+  const net = (navigator as { connection?: { saveData?: boolean; effectiveType?: string } }).connection;
+  return Boolean(net?.saveData) || ['slow-2g', '2g', '3g'].includes(net?.effectiveType ?? '');
+}
+
 export const useUi = create<UiState>((set) => ({
   explore: false,
   heroVisible: true,
   sceneReady: false,
   sceneFailed: false,
+  sceneOnTap: thriftyNetwork(),
   sceneProgress: 0,
   quality: initialQuality(),
   autoQuality: true,

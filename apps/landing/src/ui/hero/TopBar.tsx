@@ -27,7 +27,7 @@ export function TopBar() {
       <div className="pointer-events-auto flex min-w-0 items-center gap-2">
         <div className="glass flex h-11 items-center gap-2.5 rounded-full pl-1.5 pr-4">
           <img src="/qrave-wordmark.png" alt="Qrave" width="420" height="149" className="block ml-2.5 h-7 w-auto select-none" draggable={false} />
-          <span title="A simulated lunch service; diners, orders and timings are illustrative." className="hidden items-center gap-1.5 rounded-full bg-accent-tint px-2 py-0.5 text-[11px] font-semibold text-accent-ink md:inline-flex">
+          <span title="A simulated lunch service; diners, orders and timings are illustrative." className="hidden items-center gap-1.5 rounded-full bg-accent-tint px-2 py-0.5 text-[0.75rem] font-semibold text-accent-ink md:inline-flex">
             <span className="live-dot h-1.5 w-1.5 rounded-full bg-accent" />
             Demo
           </span>
@@ -52,7 +52,7 @@ export function TopBar() {
           <ShoppingBag className="h-4 w-4" strokeWidth={2} />
           <span className="hidden sm:inline">Order</span>
           {count > 0 && (
-            <span key={count} className="tick grid h-5 min-w-5 place-items-center rounded-full bg-accent px-1 text-[11px] tabular-nums">
+            <span key={count} className="tick grid h-5 min-w-5 place-items-center rounded-full bg-accent px-1 text-[0.75rem] tabular-nums">
               {count}
             </span>
           )}
@@ -77,7 +77,7 @@ function ClockSpeed({ clock }: { clock: string }) {
           aria-pressed={speed === v}
           onClick={() => useUi.getState().set({ speed: v })}
           className={cx(
-            'h-9 rounded-full px-2.5 text-[13px] font-semibold tabular-nums transition-colors',
+            'h-11 min-w-11 rounded-full px-2.5 text-[0.8125rem] font-semibold tabular-nums transition-colors',
             speed === v ? 'bg-ink text-white' : 'text-ink-3 hover:bg-white/80 hover:text-ink'
           )}
         >
@@ -113,7 +113,7 @@ function AreaMenu() {
                   s.flyTo(a.position, a.target);
                   close();
                 }}
-                className="flex h-10 w-full items-center rounded-[12px] px-3 text-left text-sm font-medium text-ink-2 transition-colors hover:bg-white hover:text-ink"
+                className="flex h-11 w-full items-center rounded-[12px] px-3 text-left text-sm font-medium text-ink-2 transition-colors hover:bg-white hover:text-ink"
               >
                 {a.label}
               </button>

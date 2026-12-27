@@ -62,7 +62,7 @@ export function Segmented<T extends string | number>({ value, options, onChange,
           disabled={o.disabled}
           onClick={() => onChange(o.value)}
           className={cx(
-            'h-8 flex-1 rounded-full px-3 text-[13px] font-semibold transition-[background-color,color,box-shadow] duration-200 disabled:opacity-40',
+            'h-11 flex-1 rounded-full px-3 text-[0.8125rem] font-semibold transition-[background-color,color,box-shadow] duration-200 disabled:opacity-40',
             o.value === value ? 'bg-white text-ink shadow-thumb' : 'text-ink-3 hover:text-ink'
           )}
         >

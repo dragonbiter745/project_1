@@ -43,7 +43,7 @@ export function OrderOnline() {
         <ol className="mt-14 grid gap-8 border-t-2 border-ink pt-8 md:grid-cols-3 md:gap-10">
           {STEPS.map(({ verb, text }) => (
             <li key={verb}>
-              <p className="font-display text-[44px] font-extrabold leading-none text-ink">{verb}</p>
+              <h3 className="font-display text-[2.75rem] font-extrabold leading-none text-ink">{verb}</h3>
               <p className="mt-3 max-w-[28ch] text-base text-ink-2">{text}</p>
             </li>
           ))}
@@ -66,7 +66,7 @@ export function OrderOnline() {
                 <div>
                   <p className="text-base font-semibold">
                     {title}
-                    {soon && <span className="ml-1.5 inline-flex h-5 items-center rounded-full bg-accent px-2 align-middle text-[11px] font-semibold text-on-accent">Coming soon</span>}
+                    {soon && <span className="ml-1.5 inline-flex h-5 items-center rounded-full bg-accent px-2 align-middle text-[0.75rem] font-semibold text-on-accent">Coming soon</span>}
                   </p>
                   <p className="mt-1 text-sm text-white/70">{text}</p>
                 </div>
@@ -76,7 +76,7 @@ export function OrderOnline() {
         </div>
 
         <p className="mt-8 flex items-start gap-3 text-base text-ink-2">
-          <QrCode className="mt-0.5 h-6 w-6 shrink-0 text-ink" strokeWidth={1.5} />
+          <QrCode className="mt-0.5 h-6 w-6 shrink-0 text-ink" strokeWidth={1.5} aria-hidden />
           <span>
             <span className="font-semibold text-ink">Already at the court?</span> Order on your phone and collect at the shop's counter. Guests can order
             without an account.

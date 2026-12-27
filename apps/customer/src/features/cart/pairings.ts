@@ -1,3 +1,4 @@
+import { t } from '../../lib/i18n';
 import type { CartItem, MenuItem } from '@foodcourt/shared';
 
 type Kind = 'drink' | 'sweet' | 'side' | 'main';
@@ -71,21 +72,21 @@ export function pairingsFor({ cart, menus, openVendors, unavailable, popular, li
         seen.add(item.name);
         const kind = kindOf(cat.name, item.name);
         let score = ((sales?.[item.id] ?? 0) / top) * 3;
-        let reason = 'Popular here';
+        let reason = t('Popular here');
         if (kind === 'drink' && !have.has('drink')) {
           score += 8;
-          reason = 'Add a drink';
+          reason = t('Add a drink');
         } else if (kind === 'sweet' && !have.has('sweet') && hasMain) {
           score += 5;
-          reason = 'Something sweet';
+          reason = t('Something sweet');
         } else if (kind === 'side' && !have.has('side') && hasMain) {
           score += 4;
-          reason = 'Goes well with it';
+          reason = t('Goes well with it');
         } else if (kind === 'main' && haveCats.has(cat.id)) {
           score -= 1;
         } else if (kind === 'main') {
           score += 1;
-          reason = 'You may also like';
+          reason = t('You may also like');
         }
         scored.push({ item, vendorId, reason, score });
       }

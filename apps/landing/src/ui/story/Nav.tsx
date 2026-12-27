@@ -28,8 +28,11 @@ export function Nav() {
           scrolled ? 'glass-strong' : 'glass-strong md:border-transparent md:bg-transparent md:shadow-none md:backdrop-blur-none'
         )}
       >
-        <a href="#live" aria-label="Qrave, back to the top" className="flex min-w-0 items-center rounded-full pl-2.5 pr-3">
-          <img src="/qrave-wordmark.png" alt="Qrave" width="420" height="149" className="block h-8 w-auto select-none" draggable={false} />
+        <a href="#live" aria-label="Qrave, back to the top" className="flex min-h-11 min-w-0 items-center rounded-full pl-2.5 pr-3">
+          <picture>
+            <source srcSet="/qrave-wordmark.webp" type="image/webp" />
+            <img src="/qrave-wordmark.png" alt="Qrave" width="420" height="149" className="block h-8 w-auto select-none" draggable={false} />
+          </picture>
         </a>
         <ul className="hidden items-center gap-1 md:flex">
           {LINKS.map((l) => (
@@ -40,7 +43,7 @@ export function Nav() {
             </li>
           ))}
         </ul>
-        <a href={orderOnline()} className="pressable inline-flex h-10 shrink-0 items-center gap-1.5 rounded-full bg-accent px-4 text-sm font-semibold text-on-accent transition-colors hover:bg-accent-ink">
+        <a href={orderOnline()} className="pressable inline-flex h-11 shrink-0 items-center gap-1.5 rounded-full bg-accent px-4 text-sm font-semibold text-on-accent transition-colors hover:bg-accent-ink">
           Order online
           <ArrowUpRight className="h-4 w-4" strokeWidth={2.25} />
         </a>

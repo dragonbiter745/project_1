@@ -68,7 +68,7 @@ function ConsoleSketch() {
               <li key={s.id} className="flex items-center gap-2 py-1.5 text-xs font-medium text-ink-2">
                 <span className={cx('h-2 w-2 shrink-0 rounded-full', s.id === PAUSED ? 'bg-prep' : 'bg-ready')} />
                 <span className="truncate">{s.name}</span>
-                {s.id === PAUSED && <span className="ml-auto text-[11px] font-semibold text-prep">Paused</span>}
+                {s.id === PAUSED && <span className="ml-auto text-[0.75rem] font-semibold text-prep">Paused</span>}
               </li>
             ))}
           </ul>
@@ -81,7 +81,7 @@ function ConsoleSketch() {
                 <span className="flex h-20 items-end">
                   <span className={cx('w-full rounded-t-[4px]', h > 75 ? 'bg-accent' : 'bg-accent/40')} style={{ height: `${h}%` }} />
                 </span>
-                <span className="mt-1.5 block text-[11px] tabular-nums text-ink-3">{hour}</span>
+                <span className="mt-1.5 block text-[0.75rem] tabular-nums text-ink-3">{hour}</span>
               </span>
             ))}
           </div>
@@ -99,7 +99,7 @@ export function Managers() {
         <div className="grid gap-4 md:grid-cols-[1.1fr_1fr] md:items-end">
           <div>
             <p className="text-sm font-semibold text-accent-ink">For the court</p>
-            <RevealWords text="Every shop, every order, one screen." accent={['one']} className="mt-2 text-[34px] font-semibold leading-[1.04] tracking-[-0.03em] text-ink md:text-6xl" />
+            <RevealWords text="Every shop, every order, one screen." accent={['one']} className="mt-2 text-[2.125rem] font-semibold leading-[1.04] tracking-[-0.03em] text-ink md:text-6xl" />
           </div>
           <p className="max-w-[46ch] text-base leading-relaxed text-ink-2 md:text-lg">
             The operations console gives the court manager the whole hall in one place: orders, complaints, kitchens and the switches that affect them all.

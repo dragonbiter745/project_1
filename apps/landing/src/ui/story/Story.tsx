@@ -89,10 +89,20 @@ export function Story() {
               How it works
             </h2>
 
-            <ol className="story-steps">
+            {/* The moving copy shows one step at a time; here all of them are in order, as plain text. */}
+            <ol className="sr-only">
+              {STEPS.map((s) => (
+                <li key={s.kicker}>
+                  <h3>{s.title}</h3>
+                  <p>{s.body}</p>
+                </li>
+              ))}
+            </ol>
+
+            <div role="group" aria-label="Jump to a step" className="story-steps">
               {STEPS.map((s, i) => (
-                <li key={s.kicker} className="flex-1">
-                  <button type="button" onClick={() => goTo(i)} aria-label={`Step ${i + 1}: ${s.kicker}`} aria-current={i === active ? 'step' : undefined} className="block w-full py-3 text-left">
+                <div key={s.kicker} className="flex-1">
+                  <button type="button" onClick={() => goTo(i)} aria-label={`Step ${i + 1}: ${s.kicker}`} aria-current={i === active ? 'step' : undefined} className="flex min-h-11 w-full flex-col justify-center text-left">
                     <span className={cx('hidden items-center gap-2 text-xs font-semibold transition-colors sm:flex', i <= active ? 'text-ink' : 'text-ink-3')}>
                       <s.icon className="h-3.5 w-3.5" strokeWidth={2.25} />
                       {s.kicker}
@@ -104,18 +114,18 @@ export function Story() {
                       />
                     </span>
                   </button>
-                </li>
+                </div>
               ))}
-            </ol>
+            </div>
 
             {/* Every step sits in the same grid cell: the tallest sets the height and nothing below ever moves. */}
-            <div className="story-copy grid">
+            <div aria-hidden className="story-copy grid">
               {STEPS.map((s, i) => (
                 <div key={s.kicker} className="story-text" data-pos={stepPos(i, active)}>
                   <p className="font-mono text-sm font-semibold text-ink-3">
                     0{i + 1} / 0{STEPS.length} · {s.kicker}
                   </p>
-                  <h3 className="story-title mt-2 max-w-[14ch] font-semibold tracking-[-0.035em] text-ink">{s.title}</h3>
+                  <p className="story-title mt-2 max-w-[14ch] font-semibold tracking-[-0.035em] text-ink">{s.title}</p>
                   <p className="story-body mt-3 max-w-[44ch] text-ink-2 md:mt-4">{s.body}</p>
                 </div>
               ))}

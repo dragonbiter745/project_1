@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { notify } from '../../lib/toast';
 import { ArrowRight, ChevronRight, Gift, ShoppingBag, TicketPercent, Trash2, Wallet, X } from 'lucide-react';
 import { LegalLink } from '../ui/LegalLinks';
-import { calculatePointsEarned, computeOrderTotals, formatPaise, thumbUrlOf, withDiscount, type CartItem } from '@foodcourt/shared';
+import { calculatePointsEarned, computeOrderTotals, formatPaise, withDiscount, type CartItem } from '@foodcourt/shared';
 import { couponLines, previewSaving, useCoupon } from '../coupons/couponStore';
 import { Button, ConfirmSheet, QtyStepper, Sheet, VegDot } from '@foodcourt/ui';
 import { cx } from '../../lib/format';
@@ -16,7 +16,8 @@ import { selectMember, useAuth } from '../../lib/authStore';
 import { preloadCheckout, useCheckout } from '../checkout/useCheckout';
 import { pairingsFor } from './pairings';
 import { openDish } from '../menu/dishStore';
-import { toneOfItem } from '../menu/tones';
+import { DishPhoto } from '../home/DishPhoto';
+import { toneOfItem, type Tone } from '../menu/tones';
 import { useNav } from '../nav/navStore';
 import { useUi } from '../ui/uiStore';
 import { selectCartCount, useCart } from './cartStore';
@@ -62,10 +63,7 @@ export function CartSheet() {
   const points = calculatePointsEarned(totals.subtotalPaise, config.pointsPerRupee);
   const popular = useLocal((s) => s.popular, jsonEqual);
   const go = useNav((s) => s.go);
-  const photoOf = (vendorId: string, itemId: string) => {
-    const url = menus[vendorId]?.categories.flatMap((c) => c.items).find((i) => i.id === itemId)?.imageUrl;
-    return url ? (thumbUrlOf(url) ?? url) : null;
-  };
+  const photoOf = (vendorId: string, itemId: string) => menus[vendorId]?.categories.flatMap((c) => c.items).find((i) => i.id === itemId)?.imageUrl;
   // Dishes that go with what is in the cart (a drink, something sweet, a side), then the shop's best sellers.
   const suggestions = useMemo(
     () =>
@@ -152,7 +150,7 @@ export function CartSheet() {
                 type="button"
                 disabled={payBlocker !== null || pending}
                 onClick={() => checkout(list, payable, discountPaise > 0 ? coupon?.coupon.code : undefined)}
-                className="pressable flex min-h-[60px] w-full items-center justify-between gap-3 rounded-[18px] bg-accent px-5 py-2 text-[1.0625rem] font-extrabold text-ink shadow-[0_4px_0_rgb(var(--ink))] disabled:opacity-60"
+                className="pressable flex min-h-[60px] w-full flex-wrap items-center justify-between gap-x-3 rounded-[18px] bg-accent px-5 py-2 text-[1.0625rem] font-extrabold text-ink shadow-[0_4px_0_rgb(var(--ink))] disabled:opacity-60"
               >
                 <span>
                   {t('Pay')} <Money p={payable.totalPaise} />
@@ -162,7 +160,7 @@ export function CartSheet() {
                     </s>
                   )}
                 </span>
-                <span className="flex shrink-0 items-center gap-1.5">
+                <span className="flex items-center gap-1.5">
                   {pending ? t('Opening…') : t('UPI or card')} <ArrowRight className="h-5 w-5" strokeWidth={2.6} />
                 </span>
               </button>
@@ -229,6 +227,7 @@ export function CartSheet() {
                           key={item.id}
                           item={item}
                           photo={photoOf(item.vendorId, item.itemId)}
+                          tone={toneOfItem(menus[item.vendorId]?.categories, item.itemId).tone}
                           blocked={blockedReason(item)}
                           onAdd={() => step(item.id, 1)}
                           onRemove={() => removeOne(item)}
@@ -330,7 +329,7 @@ export function CartSheet() {
             {suggestions.length > 0 && (
               <section aria-label={t('Goes well with this')} className="mt-6">
                 <h3 className="mb-3 text-[1.125rem] font-extrabold text-ink">{t('Goes well with this')}</h3>
-                <ul className="-mx-4 flex snap-x gap-3 overflow-x-auto px-4 pb-2">
+                <ul className="-mx-4 flex snap-x scroll-px-4 gap-3 overflow-x-auto px-4 pb-2">
                   {suggestions.map(({ item, vendorId, reason }) => (
                     <li key={item.id} className="flex w-[9.25rem] shrink-0 snap-start flex-col overflow-hidden rounded-[18px] border border-line bg-surface">
                       <button
@@ -345,7 +344,7 @@ export function CartSheet() {
                         className="block w-full flex-1 text-left"
                       >
                         <div className="relative h-[104px] bg-surface-2">
-                          {item.imageUrl && <img src={thumbUrlOf(item.imageUrl) ?? item.imageUrl} alt="" loading="lazy" className="h-full w-full object-cover" />}
+                          <DishPhoto url={item.imageUrl} tone={toneOfItem(menus[vendorId]?.categories, item.id).tone} className="h-full w-full" />
                           <span className="absolute left-2 top-2 rounded-full bg-white/90 px-2 py-0.5 text-[0.75rem] font-extrabold text-ink">{said(reason)}</span>
                         </div>
                         <p className="px-3 pt-2.5 text-[0.875rem] font-bold leading-tight text-ink [overflow-wrap:anywhere]">
@@ -358,7 +357,7 @@ export function CartSheet() {
                           <Money p={item.pricePaise} />
                         </b>
                         <button type="button" aria-label={t('Add {dish}', { dish: item.name })} onClick={() => add(item, vendorId)} className="pressable min-h-11 rounded-[10px] border-[1.5px] border-[#C2410C] bg-accent-tint px-4 text-[0.8125rem] font-extrabold tracking-wide text-accent-ink">
-                          {t('ADD')}
+                          {t('Add')}
                         </button>
                       </div>
                     </li>
@@ -402,7 +401,8 @@ function CouponRow({ code, discountPaise, reason, onOpen, onRemove }: { code: st
 
 interface CartLineProps {
   item: CartItem;
-  photo: string | null;
+  photo?: string;
+  tone: Tone;
   blocked: Blocked | null;
   onAdd: () => void;
   onRemove: () => void;
@@ -411,12 +411,12 @@ interface CartLineProps {
   onSplit: () => void;
 }
 
-function CartLine({ item, photo, blocked, onAdd, onRemove, onRemoveAll, onNote, onSplit }: CartLineProps) {
+function CartLine({ item, photo, tone, blocked, onAdd, onRemove, onRemoveAll, onNote, onSplit }: CartLineProps) {
   const [editing, setEditing] = useState(false);
   const noteOpen = editing || item.note !== undefined;
   return (
     <li className="flex flex-wrap items-start gap-3 py-3.5">
-      {photo ? <img src={photo} alt="" loading="lazy" width={56} height={56} className={cx('h-14 w-14 shrink-0 rounded-[12px] object-cover', blocked && 'opacity-50 grayscale')} /> : <span aria-hidden className="h-14 w-14 shrink-0 rounded-[12px] bg-surface-2" />}
+      <DishPhoto url={photo} tone={tone} className={cx('h-14 w-14 shrink-0 rounded-[12px]', blocked && 'opacity-50 grayscale')} />
       <div className="min-w-[8.5rem] flex-1">
         <p className={cx('text-[1rem] font-extrabold leading-snug [overflow-wrap:break-word]', blocked ? 'text-ink-2' : 'text-ink')}>
           <VegDot veg={item.veg} size="sm" className="mr-1.5 align-[-2px]" />
@@ -435,7 +435,7 @@ function CartLine({ item, photo, blocked, onAdd, onRemove, onRemoveAll, onNote, 
           {t('Remove')}
         </Button>
       ) : (
-        <div className="ml-auto flex shrink-0 flex-col items-end gap-1.5">
+        <div className="flex w-full items-center justify-between gap-3">
           <QtyStepper tone="outline" trashAtOne className="min-w-[7rem]" qty={item.qty} itemName={item.name} onIncrement={onAdd} onDecrement={onRemove} />
           <b className="font-display text-[1.0625rem] text-ink">
             <Money p={item.pricePaise * item.qty} />

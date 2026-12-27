@@ -27,7 +27,7 @@ export function Split() {
         <div className="relative lg:flex lg:h-[100svh] lg:items-center">
         <div className="relative mx-auto w-full max-w-[1240px] px-5 py-16 md:px-10 md:py-24 lg:pb-0 lg:pt-14">
           <div className="grid gap-4 md:grid-cols-[1.15fr_1fr] md:items-end">
-            <RevealWords text="One payment in. A clean ticket for every kitchen out." accent={['ticket']} className="text-[34px] font-semibold leading-[1.04] tracking-[-0.03em] text-ink md:text-6xl" />
+            <RevealWords text="One payment in. A clean ticket for every kitchen out." accent={['ticket']} className="text-[2.125rem] font-semibold leading-[1.04] tracking-[-0.03em] text-ink md:text-6xl" />
             <p className="max-w-[44ch] text-base leading-relaxed text-ink-2 md:text-lg">
               The court takes a single UPI payment and splits it to the paisa. Each shop sees only its own ticket, its own items and its own takings.
             </p>
@@ -51,7 +51,7 @@ export function Split() {
                   />
                 ))}
               </div>
-              <p className="mt-2 text-xs text-ink-3">Scroll to split it across three kitchens</p>
+              <p className="mt-2 text-xs text-ink-3">One payment, three kitchens in this example</p>
             </div>
 
             <ul className="grid grid-cols-3 gap-2.5 md:gap-4">
@@ -68,7 +68,7 @@ export function Split() {
                     }}
                   >
                     <span className="block h-1.5 w-10 rounded-full" style={{ background: shop.color }} />
-                    <p className="mt-3 truncate text-[11px] font-semibold text-ink-3 md:text-xs">{shop.name}</p>
+                    <p className="mt-3 truncate text-[0.75rem] font-semibold text-ink-3 md:text-xs">{shop.name}</p>
                     <p className="mt-1 font-mono text-lg font-semibold tracking-tight text-ink md:text-3xl">{t.token}</p>
                     <ul className="mt-2 hidden space-y-1 text-sm text-ink-2 md:block">
                       {t.items.map((l) => (

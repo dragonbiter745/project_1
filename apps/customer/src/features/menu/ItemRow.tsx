@@ -131,14 +131,16 @@ export const ItemRow = memo(function ItemRow({ item, vendorId, soldOut, state, t
           </button>
         </h3>
         {item.desc && <p className="mt-0.5 line-clamp-2 text-[0.8438rem] leading-snug text-ink-3">{item.desc}</p>}
-        <p className="mt-1 flex flex-wrap items-center gap-x-2.5 gap-y-0.5">
+        <div className="mt-1.5 flex flex-wrap items-center justify-between gap-x-3 gap-y-1.5">
+        <p className="flex flex-wrap items-center gap-x-2.5 gap-y-0.5">
           <span className={cx('font-display text-[1.25rem] font-extrabold tabular-nums', soldOut ? 'text-ink-2' : 'text-ink')}>{formatPaise(item.pricePaise)}</span>
           <span className="inline-flex items-center gap-1.5 text-[0.8125rem] text-ink-2" aria-hidden>
             <VegDot veg={item.veg} size="sm" /> {item.veg ? t('Veg') : t('Non-veg')}
           </span>
         </p>
+        <AddControl item={item} vendorId={vendorId} state={state} soldOut={soldOut} colour={tone.c} className="z-[1] w-[104px] shrink-0" />
+        </div>
       </div>
-      <AddControl item={item} vendorId={vendorId} state={state} soldOut={soldOut} colour={tone.c} className="z-[1] w-[116px] shrink-0" />
     </li>
   );
 });

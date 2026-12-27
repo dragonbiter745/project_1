@@ -32,13 +32,13 @@ export function LiveData() {
               type="button"
               aria-selected={tab === t}
               onClick={() => setTab(t)}
-              className={cx('h-8 rounded-full px-3.5 text-[13px] font-semibold capitalize transition-colors', tab === t ? 'bg-white text-ink shadow-thumb' : 'text-ink-3 hover:text-ink')}
+              className={cx('h-11 rounded-full px-3.5 text-[0.8125rem] font-semibold capitalize transition-colors', tab === t ? 'bg-white text-ink shadow-thumb' : 'text-ink-3 hover:text-ink')}
             >
               {t}
             </button>
           ))}
         </div>
-        <button type="button" aria-label="Close live data" onClick={() => useUi.getState().set({ dataOpen: false })} className="pressable grid h-9 w-9 place-items-center rounded-full bg-surface-2 text-ink-2">
+        <button type="button" aria-label="Close live data" onClick={() => useUi.getState().set({ dataOpen: false })} className="pressable grid h-11 w-11 place-items-center rounded-full bg-surface-2 text-ink-2">
           <X className="h-4 w-4" />
         </button>
       </div>
@@ -80,7 +80,7 @@ export function LiveData() {
                       <span className="flex items-center gap-2 font-semibold text-ink">
                         <span className="w-4 text-xs tabular-nums text-ink-3">{i + 1}</span>
                         {s.name}
-                        {s.rush && <span className="rounded-full bg-danger-tint px-2 py-0.5 text-[11px] font-semibold text-danger">Rush</span>}
+                        {s.rush && <span className="rounded-full bg-danger-tint px-2 py-0.5 text-[0.75rem] font-semibold text-danger">Rush</span>}
                       </span>
                       <span className="tabular-nums text-ink-2">
                         {s.queue} in line · {s.etaMin} min
@@ -107,7 +107,7 @@ export function LiveData() {
                     className={cx('pressable flex h-12 w-full flex-col items-center justify-center rounded-[12px] text-xs font-semibold', TABLE_TONE[st])}
                   >
                     {t.label}
-                    <span className="text-[10px] font-medium opacity-80">{TABLE_LABEL[st]}</span>
+                    <span className="text-[0.75rem] font-medium opacity-80">{TABLE_LABEL[st]}</span>
                   </button>
                 </li>
               );

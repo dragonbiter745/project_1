@@ -18,7 +18,7 @@ export function HeroOverlay() {
             <span className="h-2 w-2 rounded-full bg-accent" aria-hidden />
             {failed ? 'REVA Food Court' : 'Interactive 3D preview of the court'}
           </p>
-          <h1 className="enter-up mt-5 text-[40px] font-semibold leading-[1.02] tracking-[-0.035em] text-ink sm:text-6xl lg:text-[76px]" style={{ ['--i' as string]: 1 }}>
+          <h1 className="enter-up mt-5 text-[2.5rem] font-semibold leading-[1.02] tracking-[-0.035em] text-ink sm:text-6xl lg:text-[4.75rem]" style={{ ['--i' as string]: 1 }}>
             Every kitchen.
             <br />
             One QR.
@@ -26,12 +26,13 @@ export function HeroOverlay() {
             <span className="text-gradient">One payment.</span>
           </h1>
           <p className="enter-up mt-6 max-w-[52ch] text-lg leading-relaxed text-ink-2" style={{ ['--i' as string]: 2 }}>
-            At REVA Food Court you order from every shop in a single cart, pay once by UPI and follow every token live on your phone. No queue, nothing to install.
+            At REVA Food Court you order from every shop in a single cart, pay once by UPI and collect at each counter when your phone says it is ready. Nothing to install.
           </p>
           <div className="enter-up pointer-events-auto mt-8 flex flex-wrap gap-3" style={{ ['--i' as string]: 3 }}>
             {!failed && (
             <button
               type="button"
+              data-opens3d="explore"
               onClick={() => enter(false)}
               className="pressable group inline-flex h-14 items-center gap-2.5 rounded-full bg-ink pl-6 pr-5 text-base font-semibold text-white shadow-float transition-[background-color,box-shadow] hover:bg-ink/90"
             >
@@ -60,18 +61,19 @@ export function HeroOverlay() {
       <div className={failed ? 'hidden' : 'pointer-events-auto absolute bottom-24 right-5 hidden max-w-[300px] md:right-10 lg:block'}>
         <button
           type="button"
+          data-opens3d="order"
           onClick={() => enter(true)}
           className="glass spot lift float-y w-full rounded-[24px] p-5 text-left"
         >
           <p className="text-xs font-semibold uppercase tracking-[0.12em] text-accent-ink">Try it</p>
-          <p className="mt-1.5 text-base font-semibold leading-snug text-ink">Place a demo order and watch every kitchen cook it, live.</p>
+          <p className="mt-1.5 text-base font-semibold leading-snug text-ink">Place a demo order and watch the kitchens cook it.</p>
           <span className="mt-3 inline-flex items-center gap-1.5 text-sm font-semibold text-accent-ink">
             Order in 3D <ArrowRight className="h-4 w-4" />
           </span>
         </button>
       </div>
 
-      <a href="#story" className="pointer-events-auto absolute bottom-6 left-1/2 flex -translate-x-1/2 flex-col items-center gap-1 text-xs font-medium text-ink-3">
+      <a href="#story" className="pointer-events-auto absolute bottom-4 left-1/2 flex min-h-11 -translate-x-1/2 justify-end flex-col items-center gap-1 text-xs font-medium text-ink-3">
         How it works
         <ArrowDown className="scroll-cue h-4 w-4" />
       </a>

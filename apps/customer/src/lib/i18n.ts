@@ -48,10 +48,17 @@ export async function setLang(lang: Lang, remember = true): Promise<void> {
   useLang.setState({ lang });
 }
 
+/** Set once letters are about 20% larger than usual, whoever asked for it: tight rows then stack (`big:` in classes). */
+function markBigText(): void {
+  const root = document.documentElement;
+  root.toggleAttribute('data-big', parseFloat(getComputedStyle(root).fontSize) >= 19);
+}
+
 export function setTextSize(size: TextSize): void {
   save(SIZE_KEY, String(size));
   // A percentage keeps the phone's or browser's own text size as the base.
   document.documentElement.style.fontSize = size === 100 ? '' : `${size}%`;
+  markBigText();
   useLang.setState({ size });
 }
 
@@ -59,6 +66,7 @@ export function setTextSize(size: TextSize): void {
 export async function restoreLook(): Promise<void> {
   const size = Number(read(SIZE_KEY));
   if (size === 115 || size === 130) setTextSize(size);
+  else markBigText();
   const lang = read(LANG_KEY);
   if (lang !== 'kn' && lang !== 'hi') return;
   // A slow or missing chunk must not hold the menu back: after a moment the page starts in English and changes over.

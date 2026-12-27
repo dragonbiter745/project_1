@@ -20,7 +20,7 @@ export function Kpis() {
             </span>
             {label}
           </dt>
-          <dd className="mt-1.5 text-[22px] font-semibold leading-none tabular-nums tracking-tight text-ink">{value}</dd>
+          <dd className="mt-1.5 text-[1.375rem] font-semibold leading-none tabular-nums tracking-tight text-ink">{value}</dd>
         </div>
       ))}
     </dl>

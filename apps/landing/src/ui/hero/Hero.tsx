@@ -1,5 +1,4 @@
 import { Component, Suspense, lazy, useEffect, useRef, type ReactNode } from 'react';
-import { TABLE_BY_ID } from '../../data/layout';
 import { useUi } from '../../store/ui';
 import { HeroOverlay } from './HeroOverlay';
 import { Hud } from './Hud';
@@ -51,7 +50,10 @@ export function Hero() {
   const explore = useUi((s) => s.explore);
   const ready = useUi((s) => s.sceneReady);
   const failed = useUi((s) => s.sceneFailed);
+  const onTap = useUi((s) => s.sceneOnTap);
   const section = useRef<HTMLElement>(null);
+  const pane = useRef<HTMLDivElement>(null);
+  const load = !failed && (!onTap || explore);
 
   useEffect(() => {
     if (!webglAvailable()) useUi.setState({ sceneFailed: true });
@@ -66,14 +68,21 @@ export function Hero() {
     return () => io.disconnect();
   }, []);
 
-  // QR plates link here as ?table=T12: open the court ready to order for that table.
+  // Once asked for, it stays: leaving the 3D view does not throw the download away.
   useEffect(() => {
-    const table = new URLSearchParams(window.location.search).get('table')?.toUpperCase();
-    if (table && TABLE_BY_ID[table]) {
-      useUi.setState({ explore: true, orderOpen: true, presetTable: table, cameraMode: 'orbit' });
-      useUi.getState().select({ kind: 'table', id: table });
-    }
-  }, []);
+    if (explore) useUi.setState({ sceneOnTap: false });
+  }, [explore]);
+
+  // The 3D view covers the page, so keyboard and screen reader move into it and come back out after.
+  useEffect(() => {
+    if (!explore) return;
+    // The button that opened it is gone by now and comes back with the headline, so remember which one it was.
+    const opener = useUi.getState().orderOpen ? 'order' : 'explore';
+    pane.current?.focus({ preventScroll: true });
+    return () => {
+      requestAnimationFrame(() => document.querySelector<HTMLElement>(`[data-opens3d="${opener}"]`)?.focus({ preventScroll: true }));
+    };
+  }, [explore]);
 
   useEffect(() => {
     if (!explore) return;
@@ -93,12 +102,18 @@ export function Hero() {
   }, [explore]);
 
   return (
-    <section ref={section} id="live" aria-label="Live 3D food court" className="relative h-[100svh] min-h-[600px] w-full">
-      <div className={explore ? 'fixed inset-0 z-50 bg-[#d6dee4]' : 'absolute inset-0 overflow-hidden bg-[#d6dee4]'}>
-        {failed ? (
+    <section ref={section} id="live" aria-label="Welcome" className="relative h-[100svh] min-h-[600px] w-full">
+      <div
+        ref={pane}
+        tabIndex={-1}
+        {...(explore ? { role: 'dialog', 'aria-modal': true, 'aria-label': '3D preview of the food court. Drag to look around, or use the Order and Live data panels.' } : {})}
+        className={explore ? 'fixed inset-0 z-50 bg-[#d6dee4]' : 'absolute inset-0 overflow-hidden bg-[#d6dee4]'}
+        style={{ outline: 'none' }}
+      >
+        {!load ? (
           <Backdrop />
         ) : (
-          <div className="absolute inset-0">
+          <div role="img" aria-label="Moving 3D picture of the food court: shop counters, tables and people. It is a demo, not live orders." className="absolute inset-0">
             <SceneBoundary>
               <Suspense fallback={null}>
                 <World />
@@ -106,7 +121,7 @@ export function Hero() {
             </SceneBoundary>
           </div>
         )}
-        {!ready && !failed && (
+        {load && !ready && (
           <>
             <Backdrop />
             <Loader />

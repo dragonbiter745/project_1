@@ -16,7 +16,7 @@ export async function pickShop(page: Page, name: string) {
 }
 
 /** A dish shows on more than one shelf ("Most ordered" and its own section); either card will do. */
-export const dishCard = (page: Page, name: string) => page.locator(`li[aria-label^="${name}, "]`).first();
+export const dishCard = (page: Page, name: string) => page.locator('li').filter({ has: page.getByRole('button', { name: new RegExp(`^${name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}, `) }) }).first();
 
 export async function addDish(page: Page, name: string) {
   await dishCard(page, name).getByRole('button', { name: `Add ${name}`, exact: true }).click();

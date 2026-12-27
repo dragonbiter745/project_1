@@ -136,7 +136,7 @@ export default function MenuScreen({ target }: MenuScreenProps) {
             <DishPhoto url={heroItem.imageUrl} tone={heroTone} className="absolute -right-10 top-2 h-[190px] w-[190px] rounded-full ring-4 ring-white/10" />
           )}
           {vendor ? (
-            <div className="relative mt-5 max-w-[70%]">
+            <div className={cx('relative mt-5', heroItem?.imageUrl && 'max-w-[70%]')}>
               {vendor.logoUrl ? (
                 <img src={thumbUrlOf(vendor.logoUrl) ?? vendor.logoUrl} alt="" width={52} height={52} className="h-[52px] w-[52px] rounded-full object-cover" />
               ) : (

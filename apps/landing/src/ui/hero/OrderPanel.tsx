@@ -51,7 +51,7 @@ function PanelHeader({ title, sub, onBack }: { title: string; sub?: string; onBa
   return (
     <header className="flex shrink-0 items-center gap-3 px-5 pb-3 pt-4">
       {onBack && (
-        <button type="button" aria-label="Back" onClick={onBack} className="pressable grid h-9 w-9 place-items-center rounded-full bg-surface-2 text-ink-2">
+        <button type="button" aria-label="Back" onClick={onBack} className="pressable grid h-11 w-11 place-items-center rounded-full bg-surface-2 text-ink-2">
           <ArrowLeft className="h-4 w-4" strokeWidth={2.25} />
         </button>
       )}
@@ -59,7 +59,7 @@ function PanelHeader({ title, sub, onBack }: { title: string; sub?: string; onBa
         <h2 className="text-lg font-semibold tracking-tight text-ink">{title}</h2>
         {sub && <p className="truncate text-xs text-ink-3">{sub}</p>}
       </div>
-      <button type="button" aria-label="Close order" onClick={() => useUi.getState().set({ orderOpen: false })} className="pressable grid h-9 w-9 place-items-center rounded-full bg-surface-2 text-ink-2">
+      <button type="button" aria-label="Close order" onClick={() => useUi.getState().set({ orderOpen: false })} className="pressable grid h-11 w-11 place-items-center rounded-full bg-surface-2 text-ink-2">
         <X className="h-4 w-4" strokeWidth={2.25} />
       </button>
     </header>
@@ -117,7 +117,7 @@ function MenuStep({ onCheckout }: { onCheckout: () => void }) {
               ['quick', 'Under 10 min'],
             ] as const
           ).map(([f, label]) => (
-            <button key={f} type="button" aria-pressed={filters.has(f)} onClick={() => toggle(f)} className="chip h-8 bg-white/70 px-3 text-[13px]">
+            <button key={f} type="button" aria-pressed={filters.has(f)} onClick={() => toggle(f)} className="chip h-8 bg-white/70 px-3 text-[0.8125rem]">
               {label}
             </button>
           ))}
@@ -139,11 +139,11 @@ function MenuStep({ onCheckout }: { onCheckout: () => void }) {
                 useUi.getState().select({ kind: 'shop', id: s.id });
               }}
               className={cx(
-                'pressable flex h-10 shrink-0 snap-start items-center gap-2 whitespace-nowrap rounded-full pl-1.5 pr-3.5 text-sm font-semibold transition-[background-color,color,box-shadow]',
+                'pressable flex h-11 shrink-0 snap-start items-center gap-2 whitespace-nowrap rounded-full pl-1.5 pr-3.5 text-sm font-semibold transition-[background-color,color,box-shadow]',
                 s.id === shopId ? 'bg-ink text-white shadow-thumb' : 'bg-white/70 text-ink-2 hover:bg-white'
               )}
             >
-              <span className="grid h-7 w-7 place-items-center rounded-full font-mono text-[11px] text-white" style={{ background: s.color }}>
+              <span className="grid h-7 w-7 place-items-center rounded-full font-mono text-[0.75rem] text-white" style={{ background: s.color }}>
                 {s.code}
               </span>
               {s.name}
@@ -163,7 +163,7 @@ function MenuStep({ onCheckout }: { onCheckout: () => void }) {
                 <VegDot veg={m.veg} />
               </span>
               <div className="min-w-0 flex-1">
-                <p className="truncate text-[15px] font-semibold text-ink">{m.name}</p>
+                <p className="truncate text-[0.9375rem] font-semibold text-ink">{m.name}</p>
                 <p className="text-xs text-ink-3">
                   {q ? `${shop.name} · ` : ''}
                   {m.prepMin} min · {formatPaise(m.pricePaise)}
@@ -172,18 +172,18 @@ function MenuStep({ onCheckout }: { onCheckout: () => void }) {
               {out ? (
                 <span className="text-xs font-semibold text-danger">Sold out</span>
               ) : qty === 0 ? (
-                <button type="button" aria-label={`Add ${m.name}`} onClick={() => add(shop.id, m.id, 1)} className="pressable h-10 rounded-full bg-white px-4 text-sm font-semibold text-accent-ink shadow-thumb ring-1 ring-inset ring-accent-line">
+                <button type="button" aria-label={`Add ${m.name}`} onClick={() => add(shop.id, m.id, 1)} className="pressable h-11 rounded-full bg-white px-4 text-sm font-semibold text-accent-ink shadow-thumb ring-1 ring-inset ring-accent-line">
                   Add
                 </button>
               ) : (
-                <span className="flex h-10 items-center rounded-full bg-white shadow-thumb ring-1 ring-inset ring-accent-line">
-                  <button type="button" aria-label={`Remove one ${m.name}`} onClick={() => add(shop.id, m.id, -1)} className="pressable grid h-10 w-10 place-items-center text-accent-ink">
+                <span className="flex h-11 items-center rounded-full bg-white shadow-thumb ring-1 ring-inset ring-accent-line">
+                  <button type="button" aria-label={`Remove one ${m.name}`} onClick={() => add(shop.id, m.id, -1)} className="pressable grid h-11 w-11 place-items-center text-accent-ink">
                     <Minus className="h-4 w-4" strokeWidth={2.5} />
                   </button>
                   <span key={qty} className="tick w-5 text-center text-sm font-semibold tabular-nums">
                     {qty}
                   </span>
-                  <button type="button" aria-label={`Add one more ${m.name}`} onClick={() => add(shop.id, m.id, 1)} className="pressable grid h-10 w-10 place-items-center text-accent-ink">
+                  <button type="button" aria-label={`Add one more ${m.name}`} onClick={() => add(shop.id, m.id, 1)} className="pressable grid h-11 w-11 place-items-center text-accent-ink">
                     <Plus className="h-4 w-4" strokeWidth={2.5} />
                   </button>
                 </span>
@@ -318,21 +318,22 @@ function PayStep({ onBack, onPlaced }: { onBack: () => void; onPlaced: () => voi
         </ul>
 
         <div>
-          <p className="mb-1.5 text-xs font-semibold text-ink-3">Deliver to</p>
+          <p className="mb-1.5 text-xs font-semibold text-ink-3">Your table in the demo</p>
           <select
+            aria-label="Your table in the demo"
             value={table}
             onChange={(e) => setTable(e.target.value)}
             className="h-11 w-full rounded-[14px] bg-white/80 px-3 text-sm font-medium text-ink ring-1 ring-inset ring-line/70 outline-none focus:ring-2 focus:ring-accent/40"
           >
             <option value="auto">Any free table ({freeTables.length} free)</option>
-            {preset && !freeTables.some((t) => t.id === preset) && <option value={preset}>{preset} (scanned)</option>}
+            {preset && !freeTables.some((t) => t.id === preset) && <option value={preset}>{preset} (chosen)</option>}
             {freeTables.map((t) => (
               <option key={t.id} value={t.id}>
                 {t.label} · {t.kind === 'four' ? '4 seats' : t.kind === 'bench' ? 'bench, 6 seats' : 'window bar'}
               </option>
             ))}
           </select>
-          <p className="mt-1.5 text-xs text-ink-3">A runner brings every tray to your table.</p>
+          <p className="mt-1.5 text-xs text-ink-3">In this demo a runner brings your tray. At the real court you collect it at each shop's counter.</p>
         </div>
 
         <div>
@@ -411,7 +412,7 @@ function TrackStep({ onAgain }: { onAgain: () => void }) {
       <>
         <PanelHeader title="Thanks for eating with us" />
         <div className="px-5 pb-5">
-          <p className="text-sm text-ink-2">Your table was wiped and handed to the next diners. That is the whole loop, from QR to clean table.</p>
+          <p className="text-sm text-ink-2">Your table was wiped and handed to the next diners. That is the whole loop, from order to clean table.</p>
           <div className="mt-4 grid gap-2">
             <button type="button" onClick={onAgain} className="pressable h-12 rounded-full bg-ink text-sm font-semibold text-white">
               Place another demo order
@@ -481,8 +482,8 @@ function Ticket({ order }: { order: YouOrder }) {
             <span className={cx('step-dot grid h-6 w-6 place-items-center rounded-full bg-surface-2 transition-colors duration-500')} data-done={s.at !== null} data-now={i === nowIndex}>
               {s.at !== null && <Check className="h-3.5 w-3.5 text-white" strokeWidth={3} />}
             </span>
-            <span className="mt-1 text-[10px] font-semibold leading-tight text-ink-2">{s.label}</span>
-            <span className="text-[10px] tabular-nums text-ink-3">{s.at !== null ? formatClock(s.at).replace(/ (am|pm)/, '') : ''}</span>
+            <span className="mt-1 text-[0.75rem] font-semibold leading-tight text-ink-2">{s.label}</span>
+            <span className="text-[0.75rem] tabular-nums text-ink-3">{s.at !== null ? formatClock(s.at).replace(/ (am|pm)/, '') : ''}</span>
           </li>
         ))}
       </ol>

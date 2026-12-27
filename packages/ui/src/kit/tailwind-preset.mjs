@@ -66,4 +66,6 @@ export default {
       },
     },
   },
+  // `big:` applies once the reader has turned text up a lot (the app sets data-big on <html>), so tight rows can stack.
+  plugins: [({ addVariant }) => addVariant('big', 'html[data-big] &')],
 };

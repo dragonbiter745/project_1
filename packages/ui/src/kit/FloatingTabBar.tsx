@@ -167,7 +167,7 @@ export function FloatingTabBar({ tabs, active, onSelect, label, hideOnScroll = t
                   play(e.currentTarget, tab.motion);
                   onSelect(tab.key);
                 }}
-                className={cx('pressable relative z-10 flex h-full min-w-0 flex-1 flex-col items-center justify-center gap-0.5 rounded-full text-[0.75rem] font-extrabold tracking-wide transition-colors duration-200', on ? 'text-white' : 'text-ink-2')}
+                className={cx('pressable relative z-10 flex h-full min-w-0 flex-1 flex-col items-center justify-center gap-0.5 whitespace-nowrap rounded-full text-[min(0.75rem,3.5vw)] font-extrabold transition-colors duration-200', on ? 'text-white' : 'text-ink-2')}
               >
                 <span data-icon className="relative">
                   <span data-ring aria-hidden className="pointer-events-none absolute left-1/2 top-1/2 -ml-[17px] -mt-[17px] h-[34px] w-[34px] rounded-full bg-accent opacity-0" />

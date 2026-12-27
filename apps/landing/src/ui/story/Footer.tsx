@@ -13,20 +13,20 @@ export function Footer() {
           <span className="hidden sm:inline">Every kitchen, one QR, one payment</span>
         </p>
         <nav aria-label="Footer" className="flex flex-wrap gap-5">
-          <a href="#story" className="hover:text-ink">
+          <a href="#story" className="inline-flex min-h-11 items-center hover:text-ink">
             How it works
           </a>
-          <a href="#live" className="hover:text-ink">
+          <a href="#live" className="inline-flex min-h-11 items-center hover:text-ink">
             3D preview
           </a>
-          <a href={orderOnline()} className="hover:text-ink">
+          <a href={orderOnline()} className="inline-flex min-h-11 items-center hover:text-ink">
             Order online
           </a>
         </nav>
       </div>
       <nav aria-label="Legal" className="mx-auto mt-6 flex max-w-[1240px] flex-wrap gap-x-5 gap-y-2 text-sm text-ink-2">
         {LEGAL_PAGES.map((page) => (
-          <a key={page} href={`/${page}`} className="underline-offset-4 hover:text-ink hover:underline">
+          <a key={page} href={`/${page}`} className="inline-flex min-h-11 items-center underline-offset-4 hover:text-ink hover:underline">
             {LEGAL_LABELS[page]}
           </a>
         ))}

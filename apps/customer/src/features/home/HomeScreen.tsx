@@ -135,11 +135,11 @@ function TopBar() {
   const name = (member ? profile?.name || user?.name : null) ?? t('Guest');
   const unread = useLocal((s) => Object.values(s.inbox).filter((m) => m.uid === user?.uid && !m.readAt).length);
   return (
-    <div className="flex items-center justify-between gap-2 px-4 pb-2 pt-3.5 lg:hidden">
-      <a href={LANDING_URL} aria-label={t('About Qrave')} className="flex min-h-11 items-center">
+    <div className="flex flex-wrap items-center justify-between gap-2 px-4 pb-2 pt-3.5 lg:hidden">
+      <a href={LANDING_URL} aria-label={t('About Qrave')} className="flex min-h-11 shrink-0 items-center">
         <img src="/qrave-wordmark.png" alt="Qrave" width="420" height="149" className="block h-[26px] w-auto select-none" draggable={false} />
       </a>
-      <div className="flex items-center gap-2">
+      <div className="flex flex-wrap items-center gap-2">
         <button type="button" onClick={() => show('look')} aria-label={t('Language and text size')} className="pressable flex h-11 items-center gap-1 rounded-full border border-line-strong bg-surface px-3 text-[0.875rem] font-bold text-ink">
           {LANGS.map((l) => (
             <span key={l.key} lang={l.key} className={l.key === lang ? 'text-ink underline decoration-2 underline-offset-4' : 'text-ink-3'}>
@@ -148,7 +148,7 @@ function TopBar() {
           ))}
         </button>
         {!member && (
-          <button type="button" onClick={() => showLogin()} className="pressable h-11 rounded-full bg-[rgb(var(--plum))] px-4 text-[0.875rem] font-bold text-[#FFD9B8]">
+          <button type="button" onClick={() => showLogin()} className="pressable min-h-11 whitespace-nowrap rounded-full bg-[rgb(var(--plum))] px-4 text-[0.875rem] font-bold text-[#FFD9B8]">
             {t('Sign in')}
           </button>
         )}
@@ -184,7 +184,7 @@ function Hero({ court, open, meal, cats, bubbles }: HeroProps) {
   const chip = 'flex min-h-[30px] items-center rounded-full bg-white/10 px-3 py-1 text-[0.8125rem] font-semibold';
   return (
     <section aria-label={t('Now serving')} className="relative mx-4 overflow-hidden rounded-3xl bg-[rgb(var(--plum))] px-[18px] pb-4 pt-[18px] text-[rgb(var(--plum-ink))]">
-      <div className="absolute -right-[26px] top-[22px] h-[170px] w-[170px]" aria-hidden>
+      <div className="absolute -right-[26px] top-[22px] h-[170px] w-[170px] big:hidden" aria-hidden>
         {a && <DishPhoto url={a.url} tone={a.tone} className="absolute right-[30px] top-0 h-[118px] w-[118px] -rotate-6 rounded-full border-4 border-[rgb(var(--plum))]" />}
         {b && <DishPhoto url={b.url} tone={b.tone} className="absolute right-0 top-[86px] h-[92px] w-[92px] rounded-full border-4 border-[rgb(var(--plum))]" />}
       </div>
@@ -193,7 +193,7 @@ function Hero({ court, open, meal, cats, bubbles }: HeroProps) {
           <span className={cx('h-2 w-2 rounded-full', open.length ? 'bg-[#3DDC84] shadow-[0_0_0_4px_rgba(61,220,132,0.2)]' : 'bg-[#FFB27A]')} aria-hidden />
           {open.length ? t('Now serving') : t('Menu')} · {meal === 'favourites' ? t('Favourites') : t(MEAL_LABELS[meal])}
         </p>
-        <h1 className={cx('mt-2.5 max-w-[14rem] font-display font-extrabold leading-[1] tracking-[-0.02em] [overflow-wrap:anywhere]', title.length > 24 ? 'text-[1.875rem]' : 'text-[2.375rem]')}>{title}</h1>
+        <h1 className={cx('mt-2.5 max-w-[14rem] big:max-w-none font-display font-extrabold leading-[1] tracking-[-0.02em] [overflow-wrap:anywhere]', title.length > 24 ? 'text-[1.875rem]' : 'text-[2.375rem]')}>{title}</h1>
         {court.length > 0 && (
           <p className="mt-2.5 max-w-[13rem] text-[0.875rem] leading-[1.4] text-[#E9D6CC]">
             {only ? `${only.vendor.name}. ${shopLine(only.vendor, only.state === 'paused' && only.vendor.acceptingOrders)}.` : open.length ? t('{n} of {total} shops open now.', { n: open.length, total: court.length }) : t('No shop is open right now. You can still look around.')}

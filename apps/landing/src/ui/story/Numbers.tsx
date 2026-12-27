@@ -21,7 +21,7 @@ export function Numbers() {
         </p>
       </div>
       <div className="relative mx-auto mt-6 max-w-[1240px] px-5 md:mt-10 md:px-10">
-        <RevealWords text="Built for the lunch rush, not the quiet afternoon." accent={['rush,']} className="max-w-[18ch] text-[34px] font-semibold leading-[1.04] tracking-[-0.03em] text-ink md:text-6xl" />
+        <RevealWords text="Built for the lunch rush, not the quiet afternoon." accent={['rush,']} className="max-w-[18ch] text-[2.125rem] font-semibold leading-[1.04] tracking-[-0.03em] text-ink md:text-6xl" />
         <ul ref={ref} className="mt-10 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
           {POINTS.map((p, i) => (
             <li key={p.title} className="reveal glass spot lift rounded-[24px] p-6" style={{ ['--i' as string]: i }} onPointerMove={spotlight}>
@@ -29,7 +29,7 @@ export function Numbers() {
                 <p.icon className="h-5 w-5" strokeWidth={2} />
               </span>
               <h3 className="mt-5 text-lg font-semibold tracking-tight text-ink">{p.title}</h3>
-              <p className="mt-1.5 text-[15px] leading-relaxed text-ink-2">{p.body}</p>
+              <p className="mt-1.5 text-[0.9375rem] leading-relaxed text-ink-2">{p.body}</p>
             </li>
           ))}
         </ul>

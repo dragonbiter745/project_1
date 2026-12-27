@@ -29,7 +29,7 @@ export function DetailPanel() {
           type="button"
           aria-label="Close"
           onClick={() => ui.select(null)}
-          className="pressable grid h-9 w-9 shrink-0 place-items-center rounded-full bg-surface-2 text-ink-2 transition-colors hover:bg-line"
+          className="pressable grid h-11 w-11 shrink-0 place-items-center rounded-full bg-surface-2 text-ink-2 transition-colors hover:bg-line"
         >
           <X className="h-4 w-4" strokeWidth={2.25} />
         </button>
@@ -39,14 +39,14 @@ export function DetailPanel() {
         <dl className="mt-3 grid grid-cols-2 gap-1.5">
           {detail.stats.map((s) => (
             <div key={s.label} className="rounded-[12px] bg-white/70 px-3 py-2 ring-1 ring-inset ring-line/60">
-              <dt className="text-[11px] text-ink-3">{s.label}</dt>
-              <dd className="text-[15px] font-semibold tabular-nums text-ink">{s.value}</dd>
+              <dt className="text-[0.75rem] text-ink-3">{s.label}</dt>
+              <dd className="text-[0.9375rem] font-semibold tabular-nums text-ink">{s.value}</dd>
             </div>
           ))}
         </dl>
       )}
       {detail.lines.length > 0 && (
-        <ul className="mt-3 space-y-1 text-[13px] leading-snug text-ink-2">
+        <ul className="mt-3 space-y-1 text-[0.8125rem] leading-snug text-ink-2">
           {detail.lines.map((l) => (
             <li key={l}>{l}</li>
           ))}

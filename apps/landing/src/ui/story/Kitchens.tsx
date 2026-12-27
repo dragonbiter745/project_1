@@ -7,16 +7,16 @@ const FEATURES = [
   { icon: BellRing, title: 'Rings until accepted', body: 'A new ticket chimes every few seconds until someone taps Accept. No order sits unseen.', tone: '#9E4B2F' },
   { icon: Clock3, title: 'Colour that escalates', body: 'Tickets warm up at 2, 5 and 10 minutes, so the oldest order is always the loudest.', tone: '#343A36' },
   { icon: PackageX, title: 'Sold out in one tap', body: 'Out of mutton? Toggle it and every diner’s menu updates before the next order.', tone: '#69745B' },
-  { icon: PauseCircle, title: 'Pause when slammed', body: 'Stop new orders for a while; diners can still browse, and orders resume on their own.', tone: '#9E4B2F' },
+  { icon: PauseCircle, title: 'Pause when slammed', body: 'Stop online orders for a while. The till keeps working, and online orders resume on their own.', tone: '#9E4B2F' },
   { icon: Undo2, title: 'Mistakes undo', body: 'Marked ready by accident? There is a 30 second undo, and collection waits 10 seconds.', tone: '#343A36' },
   { icon: Smartphone, title: 'Any tablet, any phone', body: 'A three-column board on the counter tablet, a one-handed swipe board on a cook’s phone.', tone: '#69745B' },
 ];
 
 const TICKETS = [
-  { token: 'DC-042', line: 'T07 · 1 × Masala Dosa', age: '1m', col: 0, tone: 'bg-surface-2 text-ink-2' },
-  { token: 'BH-118', line: 'T15 · 2 × Chicken Biryani', age: '6m', col: 1, tone: 'bg-prep text-white' },
-  { token: 'WM-021', line: 'Pickup · 1 × Veg Momos', age: '3m', col: 1, tone: 'bg-prep-tint text-prep' },
-  { token: 'PS-027', line: 'T22 · 3 × Margherita', age: '9m', col: 2, tone: 'bg-ready-tint text-ready' },
+  { token: 'DC-042', line: 'Asha · 1 × Masala Dosa', age: '1m', col: 0, tone: 'bg-surface-2 text-ink-2' },
+  { token: 'BH-118', line: 'Imran · 2 × Chicken Biryani', age: '6m', col: 1, tone: 'bg-prep text-white' },
+  { token: 'WM-021', line: 'Neha · 1 × Veg Momos', age: '3m', col: 1, tone: 'bg-prep-tint text-prep' },
+  { token: 'PS-027', line: 'Joel · 3 × Margherita', age: '9m', col: 2, tone: 'bg-ready-tint text-ready' },
 ];
 
 /** The swipe bar starts part-filled: the first card is already in view. */
@@ -70,20 +70,24 @@ export function Kitchens() {
           <div className="flex flex-wrap items-end justify-between gap-4">
             <div>
               <p className="text-sm font-semibold text-accent-ink">For kitchens</p>
-              <RevealWords text="A display cooks can read from across the line." accent={['across']} className="mt-2 max-w-[18ch] text-[34px] font-semibold leading-[1.04] tracking-[-0.03em] text-ink md:text-6xl" />
+              <RevealWords text="A display cooks can read from across the line." accent={['across']} className="mt-2 max-w-[18ch] text-[2.125rem] font-semibold leading-[1.04] tracking-[-0.03em] text-ink md:text-6xl" />
             </div>
-            <p className="hidden font-mono text-sm font-semibold text-ink-3 lg:block">Keep scrolling →</p>
+            <p aria-hidden className="hidden font-mono text-sm font-semibold text-ink-3 lg:block">Keep scrolling →</p>
           </div>
         </div>
 
         <div
           ref={viewport}
+          // Swiped by finger on a phone; the arrow keys need it to take focus.
+          tabIndex={wide ? undefined : 0}
+          role="group"
+          aria-label="What the kitchen display does"
           onScroll={swiped}
           className="no-scrollbar mt-2 w-full snap-x snap-mandatory scroll-px-5 overflow-x-auto overscroll-x-contain py-6 md:scroll-px-10 lg:mt-12 lg:snap-none lg:overflow-visible lg:py-0"
         >
           <div ref={track} className="flex w-max gap-4 px-5 lg:will-change-transform md:gap-5 md:px-[max(2.5rem,calc((100vw_-_1240px)/2_+_2.5rem))]">
             {/* Live board mock */}
-            <article className="w-[min(86vw,640px)] snap-start shrink-0 rounded-[30px] bg-white/80 p-4 shadow-card ring-1 ring-inset ring-white md:p-5">
+            <article role="img" aria-label="Example of the kitchen board: new, cooking and ready orders side by side" className="w-[min(86vw,640px)] snap-start shrink-0 rounded-[30px] bg-white/80 p-4 shadow-card ring-1 ring-inset ring-white md:p-5">
               <div className="grid grid-cols-3 gap-2.5">
                 {[
                   ['New', 'bg-accent-tint text-accent-ink'],
@@ -102,9 +106,9 @@ export function Kitchens() {
                       <div key={t.token} className="ticket-in rounded-[12px] bg-white p-2.5 shadow-card ring-1 ring-inset ring-line/70" style={{ animationDelay: `${i * 120}ms` }}>
                         <div className="flex flex-wrap items-center justify-between gap-1">
                           <span className="whitespace-nowrap font-mono text-xs font-semibold text-ink md:text-base">{t.token}</span>
-                          <span className={`rounded-full px-1 py-0.5 font-mono text-[10px] md:px-1.5 font-semibold ${t.tone}`}>{t.age}</span>
+                          <span className={`rounded-full px-1 py-0.5 font-mono text-[0.75rem] md:px-1.5 font-semibold ${t.tone}`}>{t.age}</span>
                         </div>
-                        <p className="mt-1 truncate text-[10px] text-ink-3 md:text-xs">{t.line}</p>
+                        <p className="mt-1 truncate text-[0.75rem] text-ink-3 md:text-xs">{t.line}</p>
                       </div>
                     ))}
                   </div>
@@ -125,7 +129,7 @@ export function Kitchens() {
                     <f.icon className="h-6 w-6" strokeWidth={2} />
                   </span>
                   <h3 className="mt-auto pt-16 text-2xl font-semibold leading-tight tracking-tight text-ink">{f.title}</h3>
-                  <p className="mt-2 text-[15px] leading-relaxed text-ink-2">{f.body}</p>
+                  <p className="mt-2 text-[0.9375rem] leading-relaxed text-ink-2">{f.body}</p>
                 </article>
               );
             })}
