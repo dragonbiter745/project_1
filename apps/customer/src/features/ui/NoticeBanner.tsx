@@ -41,8 +41,8 @@ export function NoticeBanner() {
       {showing && (
         <div className="flex items-start gap-3 bg-ink px-4 py-3 text-white">
           <TriangleAlert className="mt-0.5 h-6 w-6 shrink-0 text-accent" strokeWidth={2.2} aria-hidden />
-          <p className="min-w-0 flex-1 text-[15px] leading-snug [overflow-wrap:anywhere]">
-            <b className="block text-[16px]">{notice.title}</b>
+          <p className="min-w-0 flex-1 text-[0.9375rem] leading-snug [overflow-wrap:anywhere]">
+            <b className="block text-[1rem]">{notice.title}</b>
             {notice.body}
           </p>
           <button type="button" onClick={close} aria-label={t('Close this notice')} className="pressable -my-1 grid h-11 w-11 shrink-0 place-items-center rounded-full">

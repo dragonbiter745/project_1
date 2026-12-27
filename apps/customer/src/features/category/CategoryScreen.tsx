@@ -58,7 +58,7 @@ export default function CategoryScreen({ vendorId, section }: { vendorId: string
   const hero = ranked.find((i) => i.imageUrl) ?? ranked[0];
   // Only dishes people really ordered are called popular; a new shop has none yet.
   const top = new Set(ranked.slice(0, 2).filter((i) => (popular?.[i.id] ?? 0) > 0).map((i) => i.id));
-  const chip = 'pressable flex h-11 shrink-0 items-center gap-2 rounded-full px-4 text-[14px] font-bold ring-1 ring-inset';
+  const chip = 'pressable flex h-11 shrink-0 items-center gap-2 rounded-full px-4 text-[0.875rem] font-bold ring-1 ring-inset';
 
   return (
     <div className="mx-auto max-w-md pb-48 md:max-w-6xl">
@@ -72,10 +72,10 @@ export default function CategoryScreen({ vendorId, section }: { vendorId: string
           </button>
         </div>
         <div className="relative z-10 mt-6 max-w-[62%]">
-          <h1 className="font-display text-[38px] font-extrabold leading-[0.98] tracking-tight" style={{ color: tone.k }}>
+          <h1 className="font-display text-[2.375rem] font-extrabold leading-[0.98] tracking-tight" style={{ color: tone.k }}>
             {label}
           </h1>
-          <p className="mt-3 text-[15px] font-semibold" style={{ color: tone.k }}>
+          <p className="mt-3 text-[0.9375rem] font-semibold" style={{ color: tone.k }}>
             {count(cat.items.length, 'dish', 'dishes')} · {vendor.name}
           </p>
         </div>
@@ -101,7 +101,7 @@ export default function CategoryScreen({ vendorId, section }: { vendorId: string
         </button>
       </div>
 
-      <p role="status" className="border-t border-line/70 px-4 pb-3 pt-3.5 text-[14px] text-ink-3">
+      <p role="status" className="border-t border-line/70 px-4 pb-3 pt-3.5 text-[0.875rem] text-ink-3">
         <b className="text-ink">{count(items.length, 'dish', 'dishes')}</b> · {byPrice ? t('Cheapest first') : t('Most ordered first')}
       </p>
 

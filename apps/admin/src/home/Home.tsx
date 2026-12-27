@@ -59,7 +59,7 @@ export function Home({ vendorId, onOpenMoney, onOpenMenu, onOpenSpecial }: { ven
   const special = vendor?.special && isSpecialLive(vendor.special) ? vendor.special : null;
   const specialItem = special ? dishes.find((d) => d.id === special.itemId) : undefined;
   const pauseBtn = (
-    <button type="button" onClick={() => (open ? setPausing(true) : void resume())} disabled={!vendor || toggling || vendor.managerHold} className="pressable h-11 shrink-0 rounded-[12px] bg-surface px-5 text-[14.5px] font-bold text-ink ring-1 ring-inset ring-ink disabled:opacity-50">
+    <button type="button" onClick={() => (open ? setPausing(true) : void resume())} disabled={!vendor || toggling || vendor.managerHold} className="pressable h-11 shrink-0 rounded-[12px] bg-surface px-5 text-[0.9062rem] font-bold text-ink ring-1 ring-inset ring-ink disabled:opacity-50">
       {open ? 'Pause online orders' : 'Resume online orders'}
     </button>
   );
@@ -89,13 +89,13 @@ export function Home({ vendorId, onOpenMoney, onOpenMenu, onOpenSpecial }: { ven
       />
       <header className="hidden items-end justify-between gap-4 md:flex">
         <div>
-          <p className="text-[13px] font-medium text-ink-3">{dateLong}</p>
-          <h1 className="font-display text-[34px] font-bold leading-[1.1] tracking-tight text-ink">
+          <p className="text-[0.8125rem] font-medium text-ink-3">{dateLong}</p>
+          <h1 className="font-display text-[2.125rem] font-bold leading-[1.1] tracking-tight text-ink">
             {hello}, {vendor?.name ?? 'there'}
           </h1>
         </div>
         <div className="flex items-center gap-3">
-          <span className={cx('inline-flex items-center gap-2 rounded-full px-4 py-2.5 text-[14px] font-bold', open ? 'bg-ready-tint text-ready' : 'bg-prep-tint text-prep')} role="status">
+          <span className={cx('inline-flex items-center gap-2 rounded-full px-4 py-2.5 text-[0.875rem] font-bold', open ? 'bg-ready-tint text-ready' : 'bg-prep-tint text-prep')} role="status">
             <span className={cx('h-2 w-2 rounded-full', open ? 'bg-ready' : 'bg-prep')} aria-hidden />
             {vendor ? (opens ? `Closed now · opens ${opens}` : open ? `Taking orders · ${hoursText}` : pausedText) : 'Loading shop…'}
           </span>
@@ -106,8 +106,8 @@ export function Home({ vendorId, onOpenMoney, onOpenMenu, onOpenSpecial }: { ven
       <header className="flex items-center gap-3 md:hidden">
         {vendor ? <Monogram code={vendor.code} tone="solid" /> : <Skeleton className="h-11 w-11 rounded-full" />}
         <div className="min-w-0">
-          <h1 className="font-display text-[28px] font-bold leading-none tracking-tight text-ink">{hello}</h1>
-          <p className="mt-1 truncate text-[13px] text-ink-3">
+          <h1 className="font-display text-[1.75rem] font-bold leading-none tracking-tight text-ink">{hello}</h1>
+          <p className="mt-1 truncate text-[0.8125rem] text-ink-3">
             {vendor?.name} · {dateShort}
           </p>
         </div>
@@ -115,16 +115,16 @@ export function Home({ vendorId, onOpenMoney, onOpenMenu, onOpenSpecial }: { ven
       <section className={cx('flex items-center gap-3 rounded-[20px] p-4 md:hidden', open ? 'bg-ready-tint' : 'bg-prep-tint')} aria-live="polite">
         <span className={cx('h-2.5 w-2.5 rounded-full', open ? 'bg-ready' : 'bg-prep')} aria-hidden />
         <div>
-          <p className={cx('text-[17px] font-bold leading-tight', open ? 'text-ready' : 'text-prep')}>{vendor ? (opens ? 'Closed now' : open ? 'Taking orders' : 'Online orders paused') : 'Loading shop…'}</p>
-          <p className="text-[13px] text-ink-2">{vendor ? (opens ? `Opens ${opens}` : open ? `Open ${hoursText}` : pausedText) : ' '}</p>
+          <p className={cx('text-[1.0625rem] font-bold leading-tight', open ? 'text-ready' : 'text-prep')}>{vendor ? (opens ? 'Closed now' : open ? 'Taking orders' : 'Online orders paused') : 'Loading shop…'}</p>
+          <p className="text-[0.8125rem] text-ink-2">{vendor ? (opens ? `Opens ${opens}` : open ? `Open ${hoursText}` : pausedText) : ' '}</p>
         </div>
         <span className="ml-auto">{pauseBtn}</span>
       </section>
 
       <section aria-label="Today" className="hidden grid-cols-4 gap-4 md:grid">
         <div className={cx('rounded-[20px] p-5', PLUM)}>
-          <p className="text-[13px] opacity-75">Sold today</p>
-          <p className="mt-2 font-display text-[34px] font-bold leading-none tabular-nums">{soldText}</p>
+          <p className="text-[0.8125rem] opacity-75">Sold today</p>
+          <p className="mt-2 font-display text-[2.125rem] font-bold leading-none tabular-nums">{soldText}</p>
           <Change change={change} className="mt-2" />
         </div>
         <Tile label="Orders" value={today ? orders.toLocaleString('en-IN') : '—'} note={today ? `${today.orders} app · ${today.counterOrders} counter` : ' '} />
@@ -132,8 +132,8 @@ export function Home({ vendorId, onOpenMoney, onOpenMenu, onOpenSpecial }: { ven
         <Tile label="Ready time" value={stats.readyTime ?? '—'} note="accept to ready, median" />
       </section>
       <section aria-label="Today" className={cx('rounded-[24px] p-5 md:hidden', PLUM)}>
-        <p className="text-[13px] opacity-75">Sold today</p>
-        <p className="mt-1 font-display text-[40px] font-bold leading-none tabular-nums">{soldText}</p>
+        <p className="text-[0.8125rem] opacity-75">Sold today</p>
+        <p className="mt-1 font-display text-[2.5rem] font-bold leading-none tabular-nums">{soldText}</p>
         <Change change={change} className="mt-1.5" />
         <div className="mt-4 grid grid-cols-3 gap-2">
           <Mini label="Orders" value={today ? orders.toLocaleString('en-IN') : '—'} />
@@ -155,10 +155,10 @@ export function Home({ vendorId, onOpenMoney, onOpenMenu, onOpenSpecial }: { ven
                 <ol>
                   {stats.best.map((b, i) => (
                     <li key={b.id} className="flex items-center gap-3 border-b border-line/70 py-2.5 last:border-b-0">
-                      <span className="w-4 text-[15px] font-bold text-accent-ink">{i + 1}</span>
+                      <span className="w-4 text-[0.9375rem] font-bold text-accent-ink">{i + 1}</span>
                       <Thumb name={b.name} url={b.imageUrl} />
-                      <span className="min-w-0 flex-1 truncate text-[15px] font-semibold text-ink">{b.name}</span>
-                      <span className="text-[15px] font-bold tabular-nums text-ink">
+                      <span className="min-w-0 flex-1 truncate text-[0.9375rem] font-semibold text-ink">{b.name}</span>
+                      <span className="text-[0.9375rem] font-bold tabular-nums text-ink">
                         {b.qty}
                         <span className="hidden md:inline"> sold</span>
                       </span>
@@ -181,17 +181,17 @@ export function Home({ vendorId, onOpenMoney, onOpenMenu, onOpenSpecial }: { ven
 
           {special && specialItem ? (
             <section aria-label="Today's special" className="overflow-hidden rounded-[20px] ring-2 ring-ink">
-              <div className="flex items-center justify-between bg-accent px-4 py-2.5 text-[14px] font-extrabold text-ink">
+              <div className="flex items-center justify-between bg-accent px-4 py-2.5 text-[0.875rem] font-extrabold text-ink">
                 <span>★ Today's special</span>
-                <span className="text-[12.5px]">Live on the app</span>
+                <span className="text-[0.7812rem]">Live on the app</span>
               </div>
               <div className="flex items-center gap-3 bg-surface p-3.5">
                 <Thumb name={specialItem.name} url={specialItem.imageUrl ? (thumbUrlOf(specialItem.imageUrl) ?? specialItem.imageUrl) : null} big />
                 <div className="min-w-0 flex-1">
-                  <p className="text-[15.5px] font-extrabold leading-tight text-ink">{specialItem.name}</p>
-                  <p className="text-[12.5px] text-ink-3">{special.until ? `Until ${new Date(special.until).toLocaleTimeString('en-IN', { hour: 'numeric', minute: '2-digit', timeZone: 'Asia/Kolkata' })}` : 'Until you switch it off'}</p>
+                  <p className="text-[0.9688rem] font-extrabold leading-tight text-ink">{specialItem.name}</p>
+                  <p className="text-[0.7812rem] text-ink-3">{special.until ? `Until ${new Date(special.until).toLocaleTimeString('en-IN', { hour: 'numeric', minute: '2-digit', timeZone: 'Asia/Kolkata' })}` : 'Until you switch it off'}</p>
                 </div>
-                <button type="button" onClick={onOpenSpecial} className="pressable h-10 shrink-0 rounded-[12px] border-[1.5px] border-[#C2410C] bg-accent-tint px-4 text-[14px] font-bold text-accent-ink">
+                <button type="button" onClick={onOpenSpecial} className="pressable h-10 shrink-0 rounded-[12px] border-[1.5px] border-[#C2410C] bg-accent-tint px-4 text-[0.875rem] font-bold text-accent-ink">
                   Change
                 </button>
               </div>
@@ -199,10 +199,10 @@ export function Home({ vendorId, onOpenMoney, onOpenMenu, onOpenSpecial }: { ven
           ) : (
             <button type="button" onClick={onOpenSpecial} className="pressable flex w-full items-center justify-between gap-3 rounded-[20px] border-[1.5px] border-dashed border-line-strong bg-surface-2/60 px-5 py-4 text-left">
               <span>
-                <span className="block text-[15px] font-extrabold text-ink">★ Today's special</span>
-                <span className="block text-[13px] text-ink-3">Feature one dish at the top of the customer home page</span>
+                <span className="block text-[0.9375rem] font-extrabold text-ink">★ Today's special</span>
+                <span className="block text-[0.8125rem] text-ink-3">Feature one dish at the top of the customer home page</span>
               </span>
-              <span className="shrink-0 text-[14px] font-bold text-accent-ink">Set one ›</span>
+              <span className="shrink-0 text-[0.875rem] font-bold text-accent-ink">Set one ›</span>
             </button>
           )}
 
@@ -236,7 +236,7 @@ export function Home({ vendorId, onOpenMoney, onOpenMenu, onOpenSpecial }: { ven
                 text="Still owed by the court. See Money."
                 onClick={onOpenMoney}
               />
-              {soldOutNames.length === 0 && issues.length === 0 && <li className="px-1 pt-1 text-[13px] text-ink-3">Every dish is in stock and nothing is waiting on you.</li>}
+              {soldOutNames.length === 0 && issues.length === 0 && <li className="px-1 pt-1 text-[0.8125rem] text-ink-3">Every dish is in stock and nothing is waiting on you.</li>}
             </ul>
           </Card>
         </div>
@@ -253,10 +253,10 @@ function greeting(): string {
 const pctChange = (now: number, before: number): number | null => (before > 0 ? Math.round(((now - before) / before) * 100) : null);
 
 function Change({ change, className }: { change: number | null; className?: string }) {
-  if (change === null) return <p className={cx('text-[12px] opacity-60', className)}>Nothing sold yesterday to compare</p>;
+  if (change === null) return <p className={cx('text-[0.75rem] opacity-60', className)}>Nothing sold yesterday to compare</p>;
   const up = change >= 0;
   return (
-    <p className={cx('text-[12.5px] font-bold', up ? 'text-[#7CF0B0]' : 'text-[#FFB4A8]', className)}>
+    <p className={cx('text-[0.7812rem] font-bold', up ? 'text-[#7CF0B0]' : 'text-[#FFB4A8]', className)}>
       {up ? '▲' : '▼'} {Math.abs(change)}% vs yesterday
     </p>
   );
@@ -322,7 +322,7 @@ function Bars({ bars }: { bars: Bar[] }) {
       {bars.map((b, i) => (
         <div key={i} className="flex h-full flex-1 flex-col items-center justify-end gap-2">
           <div className={cx('w-full rounded-[8px]', b.peak ? 'bg-accent' : 'bg-[#FFC9A3]')} style={{ height: `${(b.n / max) * 88}%`, minHeight: 4 }} title={`${b.n} orders`} />
-          <span className="text-[12px] font-medium text-ink-3">{b.label}</span>
+          <span className="text-[0.75rem] font-medium text-ink-3">{b.label}</span>
         </div>
       ))}
     </div>
@@ -333,10 +333,10 @@ function Card({ title, aside, sub, className, children }: { title: string; aside
   return (
     <section className={cx('rounded-[20px] bg-surface p-5 shadow-card ring-1 ring-inset ring-line/70 md:p-6', className)}>
       <div className="mb-3 flex items-baseline justify-between gap-3">
-        <h2 className="text-[17px] font-bold tracking-tight text-ink">{title}</h2>
-        {aside && <span className="text-[12px] text-ink-3">{aside}</span>}
+        <h2 className="text-[1.0625rem] font-bold tracking-tight text-ink">{title}</h2>
+        {aside && <span className="text-[0.75rem] text-ink-3">{aside}</span>}
       </div>
-      {sub && <p className="-mt-2 mb-3 text-[13px] text-ink-3 md:hidden">{sub}</p>}
+      {sub && <p className="-mt-2 mb-3 text-[0.8125rem] text-ink-3 md:hidden">{sub}</p>}
       {children}
     </section>
   );
@@ -345,9 +345,9 @@ function Card({ title, aside, sub, className, children }: { title: string; aside
 function Tile({ label, value, note }: { label: string; value: string; note: string }) {
   return (
     <div className="rounded-[20px] bg-surface p-5 ring-1 ring-inset ring-line/70">
-      <p className="text-[13px] text-ink-3">{label}</p>
-      <p className="mt-2 font-display text-[34px] font-bold leading-none tabular-nums text-ink">{value}</p>
-      <p className="mt-2 text-[12px] text-ink-3">{note}</p>
+      <p className="text-[0.8125rem] text-ink-3">{label}</p>
+      <p className="mt-2 font-display text-[2.125rem] font-bold leading-none tabular-nums text-ink">{value}</p>
+      <p className="mt-2 text-[0.75rem] text-ink-3">{note}</p>
     </div>
   );
 }
@@ -355,8 +355,8 @@ function Tile({ label, value, note }: { label: string; value: string; note: stri
 function Mini({ label, value }: { label: string; value: string }) {
   return (
     <div className="rounded-[12px] bg-white/10 px-3 py-2.5">
-      <p className="text-[12px] opacity-75">{label}</p>
-      <p className="mt-0.5 text-[17px] font-bold tabular-nums">{value}</p>
+      <p className="text-[0.75rem] opacity-75">{label}</p>
+      <p className="mt-0.5 text-[1.0625rem] font-bold tabular-nums">{value}</p>
     </div>
   );
 }
@@ -364,8 +364,8 @@ function Mini({ label, value }: { label: string; value: string }) {
 function Count({ label, n, cls }: { label: string; n: number; cls: string }) {
   return (
     <div className={cx('rounded-[14px] py-3 text-center', cls)}>
-      <p className="font-display text-[28px] font-bold leading-none tabular-nums">{n}</p>
-      <p className="mt-1 text-[13px] font-semibold">{label}</p>
+      <p className="font-display text-[1.75rem] font-bold leading-none tabular-nums">{n}</p>
+      <p className="mt-1 text-[0.8125rem] font-semibold">{label}</p>
     </div>
   );
 }
@@ -374,10 +374,10 @@ function Alert({ tone, mark, lead, title, text, onClick }: { tone: string; mark:
   return (
     <li>
       <button type="button" onClick={onClick} className={cx('pressable flex w-full items-center gap-3 rounded-[14px] px-3.5 py-3 text-left', tone)}>
-        <span className={cx('w-5 text-center text-[20px] font-bold', mark)}>{lead}</span>
+        <span className={cx('w-5 text-center text-[1.25rem] font-bold', mark)}>{lead}</span>
         <span className="min-w-0">
-          <span className="block text-[14px] font-bold text-ink">{title}</span>
-          <span className="block text-[13px] text-ink-2">{text}</span>
+          <span className="block text-[0.875rem] font-bold text-ink">{title}</span>
+          <span className="block text-[0.8125rem] text-ink-2">{text}</span>
         </span>
       </button>
     </li>
@@ -389,7 +389,7 @@ function Thumb({ name, url, big }: { name: string; url: string | null; big?: boo
   return url ? (
     <img src={url} alt="" width={big ? 56 : 40} height={big ? 56 : 40} loading="lazy" className={cx(size, 'shrink-0 rounded-[10px] object-cover')} />
   ) : (
-    <span aria-hidden className={cx(size, 'grid shrink-0 place-items-center rounded-[10px] bg-accent-tint text-[15px] font-bold text-accent-ink')}>
+    <span aria-hidden className={cx(size, 'grid shrink-0 place-items-center rounded-[10px] bg-accent-tint text-[0.9375rem] font-bold text-accent-ink')}>
       {name.slice(0, 1)}
     </span>
   );

@@ -15,7 +15,7 @@ export function LegalLink({ page, children }: { page: LegalPage; children?: stri
 /** The footer every diner screen carries: all the legal pages. */
 export function LegalLinks({ className }: { className?: string }) {
   return (
-    <nav aria-label={t('Legal')} className={cx('flex flex-wrap justify-center gap-x-4 gap-y-1 text-[13px] [&_a]:inline-flex [&_a]:min-h-11 [&_a]:items-center', className)}>
+    <nav aria-label={t('Legal')} className={cx('flex flex-wrap justify-center gap-x-4 gap-y-1 text-[0.8125rem] [&_a]:inline-flex [&_a]:min-h-11 [&_a]:items-center', className)}>
       {LEGAL_PAGES.map((page) => (
         <LegalLink key={page} page={page} />
       ))}

@@ -238,7 +238,7 @@ export function SearchOverlay({ open, onClose, inputRef, start }: SearchOverlayP
   /* @translated */
   const SORTS = { popular: 'Popular', low: 'Price: low', high: 'Price: high' } as const;
   const nextSort = () => setSort((v) => (v === 'popular' ? 'low' : v === 'low' ? 'high' : 'popular'));
-  const chip = 'pressable inline-flex h-11 shrink-0 items-center rounded-full px-4 text-[14px] font-bold ring-1 ring-inset';
+  const chip = 'pressable inline-flex h-11 shrink-0 items-center rounded-full px-4 text-[0.875rem] font-bold ring-1 ring-inset';
 
   const stateOf = (r: (typeof rows)[number]) => shopState(r.vendor, maintenance);
   const gone = (r: (typeof rows)[number]) => Boolean(availability[r.vendor.id]?.unavailable[r.item.id]);
@@ -277,10 +277,10 @@ export function SearchOverlay({ open, onClose, inputRef, start }: SearchOverlayP
                   setRecent(saveRecent(query));
                   e.currentTarget.blur();
                 }}
-                className="h-[50px] w-full rounded-[16px] bg-surface pl-12 pr-12 text-[16.5px] font-semibold text-ink shadow-[0_3px_0_rgb(var(--ink))] outline-none ring-2 ring-ink transition-shadow duration-200 focus:shadow-[0_5px_0_rgb(var(--ink))]"
+                className="min-h-[3.125rem] w-full rounded-[16px] bg-surface pl-12 pr-12 text-[1.0312rem] font-semibold text-ink shadow-[0_3px_0_rgb(var(--ink))] outline-none ring-2 ring-ink transition-shadow duration-200 focus:shadow-[0_5px_0_rgb(var(--ink))]"
               />
               {!query && (
-                <span aria-hidden className="pointer-events-none absolute inset-y-0 left-12 right-12 flex items-center overflow-hidden text-[16.5px] font-medium text-ink-3">
+                <span aria-hidden className="pointer-events-none absolute inset-y-0 left-12 right-12 flex items-center overflow-hidden text-[1.0312rem] font-medium text-ink-3">
                   <span className="mr-1 shrink-0">{t('Search')}</span>
                   <span key={hint} className="sx-hint truncate">“{HINTS[hint]}”</span>
                 </span>
@@ -322,14 +322,14 @@ export function SearchOverlay({ open, onClose, inputRef, start }: SearchOverlayP
               {recent.length > 0 && (
                 <section aria-label={t('Recent searches')} className="sx-rise mb-5" style={rise(0)}>
                   <div className="flex items-center justify-between">
-                    <h3 className="text-[14px] font-extrabold text-ink-3">{t('Recent')}</h3>
-                    <button type="button" onClick={() => { try { localStorage.removeItem(RECENT_KEY); } catch { /* nothing stored */ } setRecent([]); }} className="pressable h-11 rounded-full px-3 text-[14px] font-bold text-ink-3">
+                    <h3 className="text-[0.875rem] font-extrabold text-ink-3">{t('Recent')}</h3>
+                    <button type="button" onClick={() => { try { localStorage.removeItem(RECENT_KEY); } catch { /* nothing stored */ } setRecent([]); }} className="pressable h-11 rounded-full px-3 text-[0.875rem] font-bold text-ink-3">
                       {t('Clear')}
                     </button>
                   </div>
                   <div className="-mx-4 mt-1 flex gap-2 overflow-x-auto px-4 pb-1 [scrollbar-width:none]">
                     {recent.map((term, i) => (
-                      <button key={term} type="button" onClick={() => setQuery(term)} style={rise(i + 1)} className="sx-pop pressable inline-flex h-11 shrink-0 items-center gap-1.5 rounded-full bg-surface px-3.5 text-[14px] font-semibold text-ink ring-1 ring-inset ring-line">
+                      <button key={term} type="button" onClick={() => setQuery(term)} style={rise(i + 1)} className="sx-pop pressable inline-flex h-11 shrink-0 items-center gap-1.5 rounded-full bg-surface px-3.5 text-[0.875rem] font-semibold text-ink ring-1 ring-inset ring-line">
                         <Clock className="h-3.5 w-3.5 text-ink-3" strokeWidth={2.2} />
                         {term}
                       </button>
@@ -339,10 +339,10 @@ export function SearchOverlay({ open, onClose, inputRef, start }: SearchOverlayP
               )}
 
               <section aria-label={t('Try one of these')} className="sx-rise mb-5" style={rise(1)}>
-                <h3 className="text-[14px] font-extrabold text-ink-3">{t('Try one of these')}</h3>
+                <h3 className="text-[0.875rem] font-extrabold text-ink-3">{t('Try one of these')}</h3>
                 <div className="-mx-4 mt-2 flex gap-2 overflow-x-auto px-4 pb-1 [scrollbar-width:none]">
                   {IDEAS.map((term, i) => (
-                    <button key={term} type="button" onClick={() => setQuery(term)} style={rise(i + 2)} className="sx-pop pressable h-11 shrink-0 rounded-full bg-accent-tint px-4 text-[14px] font-bold text-accent-ink ring-1 ring-inset ring-accent-line">
+                    <button key={term} type="button" onClick={() => setQuery(term)} style={rise(i + 2)} className="sx-pop pressable h-11 shrink-0 rounded-full bg-accent-tint px-4 text-[0.875rem] font-bold text-accent-ink ring-1 ring-inset ring-accent-line">
                       {term}
                     </button>
                   ))}
@@ -351,7 +351,7 @@ export function SearchOverlay({ open, onClose, inputRef, start }: SearchOverlayP
 
               {tiles.length > 0 && (
                 <section aria-label={t('Browse by category')} className="mb-5">
-                  <h3 className="sx-rise text-[14px] font-extrabold text-ink-3" style={rise(2)}>{t('Browse by category')}</h3>
+                  <h3 className="sx-rise text-[0.875rem] font-extrabold text-ink-3" style={rise(2)}>{t('Browse by category')}</h3>
                   <div className="mt-2.5 grid grid-cols-3 gap-2">
                     {tiles.map((x, i) => (
                       <button
@@ -361,8 +361,8 @@ export function SearchOverlay({ open, onClose, inputRef, start }: SearchOverlayP
                         style={{ ...rise(i + 3), background: `rgb(var(${x.colour}))` }}
                         className="sx-pop pressable relative flex min-h-[86px] min-w-0 flex-col items-start justify-start overflow-hidden rounded-[16px] p-2.5 text-left"
                       >
-                        <span className="relative z-[1] line-clamp-2 text-[13px] font-extrabold leading-[1.1] text-ink">{x.name}</span>
-                        <span className="relative z-[1] mt-0.5 text-[12px] font-bold leading-tight text-ink-2">{vendors.length > 1 ? x.vendor.name : count(x.count, 'dish', 'dishes')}</span>
+                        <span className="relative z-[1] line-clamp-2 text-[0.8125rem] font-extrabold leading-[1.1] text-ink">{x.name}</span>
+                        <span className="relative z-[1] mt-0.5 text-[0.75rem] font-bold leading-tight text-ink-2">{vendors.length > 1 ? x.vendor.name : count(x.count, 'dish', 'dishes')}</span>
                         <DishPhoto url={x.photo ? (thumbUrlOf(x.photo) ?? x.photo) : undefined} tone={x.tone} className="absolute -bottom-3 -right-2.5 h-[52px] w-[52px] rounded-full" />
                       </button>
                     ))}
@@ -372,7 +372,7 @@ export function SearchOverlay({ open, onClose, inputRef, start }: SearchOverlayP
 
               {picks.length > 0 && (
                 <section aria-label={t('Popular')} className="mb-2">
-                  <h3 className="sx-rise text-[14px] font-extrabold text-ink-3" style={rise(4)}>{t('Popular')}</h3>
+                  <h3 className="sx-rise text-[0.875rem] font-extrabold text-ink-3" style={rise(4)}>{t('Popular')}</h3>
                   <ul className="mt-2.5 grid grid-cols-[minmax(0,1fr)] gap-2">
                     {picks.map((r, i) => (
                       <li key={`${r.vendor.id}-${r.item.id}`} style={rise(i + 5)} className="sx-rise flex min-w-0 items-center gap-3 rounded-[14px] border border-line bg-surface p-2">
@@ -380,11 +380,11 @@ export function SearchOverlay({ open, onClose, inputRef, start }: SearchOverlayP
                           <DishPhoto url={r.item.imageUrl} tone={r.tone} className="h-[52px] w-[52px] rounded-[10px]" />
                         </button>
                         <div className="min-w-0 flex-1">
-                          <p className="text-[15px] font-extrabold leading-snug text-ink [overflow-wrap:anywhere]">{r.item.name}</p>
-                          <span className="flex flex-wrap items-center gap-x-1.5 text-[13px] leading-snug text-ink-2">
+                          <p className="text-[0.9375rem] font-extrabold leading-snug text-ink [overflow-wrap:anywhere]">{r.item.name}</p>
+                          <span className="flex flex-wrap items-center gap-x-1.5 text-[0.8125rem] leading-snug text-ink-2">
                             <VegDot veg={r.item.veg} size="sm" /> {r.item.veg ? t('Veg') : t('Non-veg')} · {r.vendor.name}
                           </span>
-                          <p className="font-display text-[14px] font-extrabold tabular-nums text-ink">{formatPaise(r.item.pricePaise)}</p>
+                          <p className="font-display text-[0.875rem] font-extrabold tabular-nums text-ink">{formatPaise(r.item.pricePaise)}</p>
                         </div>
                         {addButton(r)}
                       </li>
@@ -401,7 +401,7 @@ export function SearchOverlay({ open, onClose, inputRef, start }: SearchOverlayP
               <p role="status" className="mt-4 text-base font-semibold text-ink">{t('Nothing matches “{words}”', { words: trimmed })}</p>
               <p className="mt-1 text-sm text-ink-3">{intent.askCounter ? t('The menu does not list every ingredient. Please ask at the counter.') : vegOnly ? t('Veg only is on. Turn it off to see every dish.') : t('Check the spelling or try a shorter word.')}</p>
               {mean && (
-                <button type="button" onClick={() => setQuery(mean)} className="pressable mt-4 inline-flex h-11 items-center rounded-full bg-accent-tint px-5 text-[14.5px] font-extrabold text-accent-ink ring-1 ring-inset ring-accent-line">
+                <button type="button" onClick={() => setQuery(mean)} className="pressable mt-4 inline-flex h-11 items-center rounded-full bg-accent-tint px-5 text-[0.9062rem] font-extrabold text-accent-ink ring-1 ring-inset ring-accent-line">
                   {t('Did you mean “{words}”?', { words: mean })}
                 </button>
               )}
@@ -409,13 +409,13 @@ export function SearchOverlay({ open, onClose, inputRef, start }: SearchOverlayP
           ) : (
             <>
               {(intent.askCounter || intent.without.length > 0) && (
-                <p role="note" className="mt-3 rounded-[14px] bg-prep-tint px-3.5 py-3 text-[14px] leading-snug text-ink">
+                <p role="note" className="mt-3 rounded-[14px] bg-prep-tint px-3.5 py-3 text-[0.875rem] leading-snug text-ink">
                   <b>{t('Please ask at the counter before you order.')}</b> {t('The menu does not list every ingredient, so Qrave cannot promise what a dish is free from.')}
                   {intent.without.length > 0 ? ` ${t('We only hid dishes that name it or are marked with it.')}` : ''}
                 </p>
               )}
               {(mean || best.weak) && (
-                <p className="sx-rise mt-3 flex flex-wrap items-center gap-x-1.5 text-[13.5px] leading-snug text-ink-2" aria-live="polite">
+                <p className="sx-rise mt-3 flex flex-wrap items-center gap-x-1.5 text-[0.8438rem] leading-snug text-ink-2" aria-live="polite">
                   {best.weak ? `${t('No exact match for “{words}”.', { words: trimmed })} ${mean ? t('Closest matches for') : t('Showing the closest matches.')}` : t('Showing results for')}
                   {mean && (
                     <button type="button" onClick={() => { setQuery(mean); setSection(null); }} className="pressable font-extrabold text-accent-ink underline decoration-dotted underline-offset-4">
@@ -430,15 +430,15 @@ export function SearchOverlay({ open, onClose, inputRef, start }: SearchOverlayP
                     <DishPhoto url={best.item.imageUrl} tone={best.tone} className="h-[96px] w-[96px] rounded-[16px]" />
                   </button>
                   <div className="min-w-0">
-                    <p className="text-[13px] font-extrabold text-ready">{t('Best match')}</p>
-                    <h2 className="text-[22px] font-extrabold leading-tight tracking-tight text-ink">{best.item.name}</h2>
-                    {best.item.desc && <p className="mt-1 line-clamp-2 text-[13.5px] text-ink-3">{best.item.desc}</p>}
+                    <p className="text-[0.8125rem] font-extrabold text-ready">{t('Best match')}</p>
+                    <h2 className="text-[1.375rem] font-extrabold leading-tight tracking-tight text-ink">{best.item.name}</h2>
+                    {best.item.desc && <p className="mt-1 line-clamp-2 text-[0.8438rem] text-ink-3">{best.item.desc}</p>}
                   </div>
                 </div>
                 <div className="flex items-center justify-between gap-3 border-t border-line px-4 py-3">
-                  <span className="text-[13px] text-ink-3">{best.item.veg ? t('Veg') : t('Non-veg')} · {best.vendor.name} · {stateOf(best) === 'open' ? t('about {n} min', { n: best.item.prepMin ?? best.vendor.defaultPrepMin ?? 10 }) : shopLine(best.vendor, maintenance)}</span>
+                  <span className="text-[0.8125rem] text-ink-3">{best.item.veg ? t('Veg') : t('Non-veg')} · {best.vendor.name} · {stateOf(best) === 'open' ? t('about {n} min', { n: best.item.prepMin ?? best.vendor.defaultPrepMin ?? 10 }) : shopLine(best.vendor, maintenance)}</span>
                   <span className="flex items-center gap-3">
-                    <b className="font-display text-[19px] tabular-nums text-ink">{formatPaise(best.item.pricePaise)}</b>
+                    <b className="font-display text-[1.1875rem] tabular-nums text-ink">{formatPaise(best.item.pricePaise)}</b>
                     {addButton(best)}
                   </span>
                 </div>
@@ -446,7 +446,7 @@ export function SearchOverlay({ open, onClose, inputRef, start }: SearchOverlayP
 
               {rest.length > 0 && (
                 <>
-                  <h3 className="mb-3 mt-6 text-[17px] font-extrabold tracking-tight text-ink" aria-live="polite">
+                  <h3 className="mb-3 mt-6 text-[1.0625rem] font-extrabold tracking-tight text-ink" aria-live="polite">
                     {count(shown.length, 'result', 'results')}{sectionText ? ` · ${sectionText}` : ''}{section ? ` · ${section}` : ''}
                   </h3>
                   <ul className="grid grid-cols-[minmax(0,1fr)] gap-2.5">
@@ -456,11 +456,11 @@ export function SearchOverlay({ open, onClose, inputRef, start }: SearchOverlayP
                           <DishPhoto url={r.item.imageUrl} tone={r.tone} className="h-16 w-16 rounded-[12px]" />
                         </button>
                         <div className="min-w-0 flex-1">
-                          <p className="text-[15px] font-extrabold leading-snug text-ink [overflow-wrap:anywhere]">{r.item.name}</p>
-                          <span className="flex flex-wrap items-center gap-x-1.5 text-[13px] leading-snug text-ink-2">
+                          <p className="text-[0.9375rem] font-extrabold leading-snug text-ink [overflow-wrap:anywhere]">{r.item.name}</p>
+                          <span className="flex flex-wrap items-center gap-x-1.5 text-[0.8125rem] leading-snug text-ink-2">
                             <VegDot veg={r.item.veg} size="sm" /> {r.item.veg ? t('Veg') : t('Non-veg')} · {r.vendor.name}
                           </span>
-                          <p className="font-display text-[15px] font-extrabold tabular-nums text-ink">{formatPaise(r.item.pricePaise)}</p>
+                          <p className="font-display text-[0.9375rem] font-extrabold tabular-nums text-ink">{formatPaise(r.item.pricePaise)}</p>
                         </div>
                         {addButton(r)}
                       </li>

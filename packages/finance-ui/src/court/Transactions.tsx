@@ -200,7 +200,7 @@ export function Transactions({ range }: PageProps) {
                   <tr key={o.id} onClick={() => setOpen(o)} className="cursor-pointer transition-colors duration-150 hover:bg-accent-tint/40">
                     <td className="py-3.5 pl-5 pr-3 tabular-nums text-ink-2">{formatTime(o.createdAt)}</td>
                     <td className="px-3 py-3.5">
-                      <button type="button" className="font-mono text-[13px] font-semibold text-ink hover:text-accent-ink" onClick={() => setOpen(o)}>
+                      <button type="button" className="font-mono text-[0.8125rem] font-semibold text-ink hover:text-accent-ink" onClick={() => setOpen(o)}>
                         {o.id.slice(0, 12)}…
                       </button>
                     </td>

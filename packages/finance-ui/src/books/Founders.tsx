@@ -88,7 +88,7 @@ export function Founders({ range, report: { report }, books }: PageProps) {
                 </div>
               </div>
             </div>
-            <p className={cx('mt-4 text-[30px] font-semibold leading-none tracking-tight tabular-nums', b.balancePaise < 0 ? 'text-danger' : 'text-ink')}>{money(b.balancePaise)}</p>
+            <p className={cx('mt-4 text-[1.875rem] font-semibold leading-none tracking-tight tabular-nums', b.balancePaise < 0 ? 'text-danger' : 'text-ink')}>{money(b.balancePaise)}</p>
             <p className="mt-1 text-xs text-ink-3">Balance: what the startup owes {b.partner.name.split(' ')[0]}</p>
             <dl className="mt-4 divide-y divide-line/80 border-t border-line/80 text-sm">
               <Row label="Invested" value={money(b.capitalPaise)} />

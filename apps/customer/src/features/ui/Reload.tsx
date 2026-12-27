@@ -31,12 +31,12 @@ export function ReloadGate() {
         <path d="M110 130 m0 0 a6 6 0 1 1 12 0 a14 14 0 1 1 -28 0 a22 22 0 1 1 44 0 a30 30 0 1 1 -60 0 a38 38 0 1 1 76 0 a46 46 0 1 1 -92 0" fill="none" stroke="#F4D9A6" strokeWidth="5" strokeLinecap="round" />
         <path d="M82 28c-6 8 6 12 0 20M138 28c-6 8 6 12 0 20" fill="none" stroke="#A89080" strokeWidth="4" strokeLinecap="round" opacity=".7" />
       </svg>
-      <p className="mt-2 font-display text-[30px] font-extrabold tracking-tight text-[#FFF1E6]">Qrave</p>
-      <p className="mt-2 text-[17px] font-bold text-[#FFD9B8]">{t('Heating the tawa…')}</p>
+      <p className="mt-2 font-display text-[1.875rem] font-extrabold tracking-tight text-[#FFF1E6]">Qrave</p>
+      <p className="mt-2 text-[1.0625rem] font-bold text-[#FFD9B8]">{t('Heating the tawa…')}</p>
       <div className="mt-5 h-1.5 w-36 overflow-hidden rounded-full bg-white/15">
         <div className="h-full w-1/3 animate-pulse rounded-full bg-accent" />
       </div>
-      <p className="mt-6 text-[14px] text-white/80">{t('Your cart is safe.')}</p>
+      <p className="mt-6 text-[0.875rem] text-white/80">{t('Your cart is safe.')}</p>
     </div>
   );
 }

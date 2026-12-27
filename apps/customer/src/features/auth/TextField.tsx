@@ -27,7 +27,7 @@ export function TextField({ label, value, onChange, error, help, prefix, type = 
       </label>
       <div
         className={cx(
-          'flex h-[52px] items-center rounded-[14px] bg-surface ring-1 ring-inset transition-[box-shadow] duration-150 focus-within:ring-2',
+          'flex min-h-[3.25rem] items-center rounded-[14px] bg-surface ring-1 ring-inset transition-[box-shadow] duration-150 focus-within:ring-2',
           error ? 'ring-danger/60 focus-within:ring-danger/60' : 'ring-line-strong focus-within:ring-ink/70'
         )}
       >

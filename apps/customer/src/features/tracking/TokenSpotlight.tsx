@@ -53,20 +53,20 @@ export function TokenSpotlight({ spot, onClose }: { spot: Spotlight | null; onCl
       className={`spotlight fixed inset-0 z-spotlight overflow-y-auto px-6 text-center text-white ${spot.ready ? 'bg-[#1E7A46]' : 'bg-[rgb(var(--plum))]'}`}
     >
       <div className="flex min-h-full flex-col items-center justify-center pb-[max(24px,env(safe-area-inset-bottom))] pt-8">
-        <p className="text-[20px] font-extrabold">{spot.vendorName}</p>
-        <p className="mt-1 text-[17px] font-bold">{spot.ready ? t('Ready to collect') : t('Not ready yet')}</p>
+        <p className="text-[1.25rem] font-extrabold">{spot.vendorName}</p>
+        <p className="mt-1 text-[1.0625rem] font-bold">{spot.ready ? t('Ready to collect') : t('Not ready yet')}</p>
         <p className="mt-3 font-display text-[clamp(110px,44vw,190px)] font-extrabold leading-[0.9] tracking-tight" aria-hidden>
           {tokenNumber(spot.token)}
         </p>
-        <p className="mt-2 font-mono text-[20px] font-bold tracking-wider">{spot.token}</p>
+        <p className="mt-2 font-mono text-[1.25rem] font-bold tracking-wider">{spot.token}</p>
         {spot.pickupCode && (
-          <p className="mt-6 rounded-[18px] bg-white px-6 py-3 font-mono text-[44px] font-extrabold leading-none tracking-[0.12em] text-ink">
-            <span className="mb-1 block font-sans text-[14px] font-bold tracking-normal text-ink-2">{t('Pickup code')}</span>
+          <p className="mt-6 rounded-[18px] bg-white px-6 py-3 font-mono text-[2.75rem] font-extrabold leading-none tracking-[0.12em] text-ink">
+            <span className="mb-1 block font-sans text-[0.875rem] font-bold tracking-normal text-ink-2">{t('Pickup code')}</span>
             {spot.pickupCode}
           </p>
         )}
-        {spot.displayName && <p className="mt-5 text-[17px]">{spot.displayName}</p>}
-        <button ref={doneRef} type="button" onClick={onClose} className="pressable mt-8 min-h-14 w-full max-w-md rounded-[16px] bg-white text-[17px] font-extrabold text-ink">
+        {spot.displayName && <p className="mt-5 text-[1.0625rem]">{spot.displayName}</p>}
+        <button ref={doneRef} type="button" onClick={onClose} className="pressable mt-8 min-h-14 w-full max-w-md rounded-[16px] bg-white text-[1.0625rem] font-extrabold text-ink">
           {t('Close')}
         </button>
       </div>

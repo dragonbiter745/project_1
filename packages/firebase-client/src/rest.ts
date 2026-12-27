@@ -1,6 +1,6 @@
 import type { CatalogData, CatalogStatus, GlobalConfig, Vendor, VendorAvailability, VendorMenu } from '@foodcourt/shared';
-import { defaultFirebaseConfig } from './config';
-import { shouldUseEmulators } from './app';
+// Not from ./app: that would put the whole Firebase SDK in the first load.
+import { defaultFirebaseConfig, shouldUseEmulators } from './config';
 import { liveStore, type LiveStore } from './liveStore';
 
 // The diner's catalogue arrives over plain HTTP (no database SDK in the first download). In production it comes

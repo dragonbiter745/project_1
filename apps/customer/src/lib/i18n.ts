@@ -1,4 +1,5 @@
 import { create } from 'zustand';
+import { setUiWords } from '@foodcourt/ui';
 
 /**
  * English is the key, so English costs nothing and a missing line falls back to readable English. Kannada and Hindi
@@ -85,6 +86,8 @@ export function said(text: string): string {
   }
   return text;
 }
+
+setUiWords(t);
 
 /** "1 dish" / "3 dishes", with the number put where the language wants it. */
 export const count = (n: number, one: string, many: string): string => t(n === 1 ? `{n} ${one}` : `{n} ${many}`, { n });

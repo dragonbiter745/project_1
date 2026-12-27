@@ -10,8 +10,8 @@ export function PickupCode({ code, size = 'md', className }: { code?: string; si
   if (!code) return null;
   return (
     <span className={cx('inline-flex items-baseline gap-2 rounded-[10px] bg-ink px-3 py-1.5 text-white', className)} aria-label={`Pickup code ${code.split('').join(' ')}`}>
-      <span className="text-[11px] font-bold uppercase tracking-wider opacity-80">Code</span>
-      <span className={cx('font-mono font-extrabold leading-none tracking-[0.12em]', size === 'lg' ? 'text-[34px]' : 'text-[22px]')}>{code}</span>
+      <span className="text-[0.75rem] font-bold uppercase tracking-wider opacity-80">Code</span>
+      <span className={cx('font-mono font-extrabold leading-none tracking-[0.12em]', size === 'lg' ? 'text-[2.125rem]' : 'text-[1.375rem]')}>{code}</span>
     </span>
   );
 }

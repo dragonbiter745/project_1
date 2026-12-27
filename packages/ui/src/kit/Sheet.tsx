@@ -4,6 +4,7 @@ import { X } from 'lucide-react';
 import { useBackDismiss } from './backStack';
 import { lockScroll, unlockScroll } from './scrollLock';
 import { IconButton } from './IconButton';
+import { word } from './words';
 import { useFocusLayer } from './focusLayer';
 
 interface SheetProps {
@@ -133,7 +134,7 @@ export function Sheet({ open, onClose, title, description, children, footer, dar
               </h2>
               {description && <p className={`mt-0.5 text-sm ${dark ? 'text-white/60' : 'text-ink-3'}`}>{description}</p>}
             </div>
-            <IconButton label="Close" onClick={onClose} tone="quiet">
+            <IconButton label={word('Close')} onClick={onClose} tone="quiet">
               <X className="h-[18px] w-[18px]" strokeWidth={2} />
             </IconButton>
           </div>

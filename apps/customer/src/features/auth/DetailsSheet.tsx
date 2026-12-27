@@ -12,7 +12,7 @@ import { Button, Sheet } from '@foodcourt/ui';
 import { LegalLink } from '../ui/LegalLinks';
 
 const fieldClass =
-  'h-[52px] w-full rounded-[14px] bg-surface px-4 text-md text-ink outline-none ring-1 ring-inset ring-line-strong transition-shadow duration-150 placeholder:text-ink-3 focus:ring-2 focus:ring-accent';
+  'min-h-[3.25rem] w-full rounded-[14px] bg-surface px-4 text-md text-ink outline-none ring-1 ring-inset ring-line-strong transition-shadow duration-150 placeholder:text-ink-3 focus:ring-2 focus:ring-accent';
 
 /**
  * The name called out at the counter and the mobile number for your payment receipt.
@@ -78,7 +78,7 @@ export function DetailsSheet({ session }: { session: PickupSession | null }) {
       description={welcome ? t('Check your name and add your mobile number.') : t('For your payment receipt and the counter call-out.')}
       footer={
         <div className="space-y-1">
-          <button type="submit" form={ids.form} disabled={pending} className="pressable h-[54px] w-full rounded-[14px] bg-accent text-[16px] font-extrabold text-ink disabled:opacity-60">
+          <button type="submit" form={ids.form} disabled={pending} className="pressable min-h-[3.375rem] w-full rounded-[14px] bg-accent text-[1rem] font-extrabold text-ink disabled:opacity-60">
             {pending ? t('Saving…') : welcome ? t('Done') : t('Save and continue')}
           </button>
           <Button variant="ghost" block onClick={close}>
@@ -117,7 +117,7 @@ export function DetailsSheet({ session }: { session: PickupSession | null }) {
           </label>
           <div
             className={cx(
-              'flex h-[52px] items-center rounded-[14px] bg-surface ring-1 ring-inset ring-line-strong transition-shadow duration-150 focus-within:ring-2',
+              'flex min-h-[3.25rem] items-center rounded-[14px] bg-surface ring-1 ring-inset ring-line-strong transition-shadow duration-150 focus-within:ring-2',
               error ? 'ring-2 ring-danger/60 focus-within:ring-danger/60' : 'focus-within:ring-accent'
             )}
           >

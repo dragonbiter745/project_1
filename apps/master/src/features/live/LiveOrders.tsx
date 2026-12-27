@@ -214,7 +214,7 @@ export function LiveOrders() {
                         <div className="flex items-center gap-3">
                           <Monogram code={codeOf[s.vendorId] ?? s.token} size="sm" />
                           <div className="min-w-0">
-                            <p className="font-mono text-[15px] font-semibold text-ink">{s.token}</p>
+                            <p className="font-mono text-[0.9375rem] font-semibold text-ink">{s.token}</p>
                             <p className="truncate text-xs text-ink-3">{s.vendorName}</p>
                           </div>
                         </div>

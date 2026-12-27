@@ -86,7 +86,7 @@ export function StockSheet({ vendorId, open, onClose }: { vendorId: string; open
                           {([true, false] as const).map((back) => {
                             const on = Boolean(today[item.id]) === back;
                             return (
-                              <button key={String(back)} type="button" aria-pressed={on} onClick={() => !on && void run(setItemAvailable(vendorId, item.id, false, back))} className={cx('h-11 rounded-full px-3.5 text-[13px] font-semibold', on ? 'bg-ink text-surface' : 'text-ink-2')}>
+                              <button key={String(back)} type="button" aria-pressed={on} onClick={() => !on && void run(setItemAvailable(vendorId, item.id, false, back))} className={cx('h-11 rounded-full px-3.5 text-[0.8125rem] font-semibold', on ? 'bg-ink text-surface' : 'text-ink-2')}>
                                 {back ? 'Back tomorrow' : 'Stay off'}
                               </button>
                             );

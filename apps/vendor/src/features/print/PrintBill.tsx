@@ -68,20 +68,20 @@ export function PrintBill({ sub, vendor }: { sub: SubOrder | null; vendor: Vendo
       className="hidden bg-white text-black print:block"
       style={{ fontFamily: 'ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace' }}
     >
-      <div className="mx-auto w-full max-w-[78mm] px-2 py-2 text-[11px] leading-snug text-black">
+      <div className="mx-auto w-full max-w-[78mm] px-2 py-2 text-[0.75rem] leading-snug text-black">
         {/* Header */}
         <div className="text-center">
-          <p className="text-[14px] font-bold uppercase tracking-wide">{vendor.name}</p>
-          <p className="text-[10px] uppercase">REVA Food Court · Qrave</p>
-          {vendor.fssai && <p className="text-[9.5px]">FSSAI {vendor.fssai}</p>}
-          {vendor.gstin && <p className="text-[9.5px]">GSTIN {vendor.gstin}</p>}
-          <p className="mt-0.5 text-[11px] font-bold uppercase tracking-wider">{formatPaymentLabel(sub)}</p>
+          <p className="text-[0.875rem] font-bold uppercase tracking-wide">{vendor.name}</p>
+          <p className="text-[0.75rem] uppercase">REVA Food Court · Qrave</p>
+          {vendor.fssai && <p className="text-[0.75rem]">FSSAI {vendor.fssai}</p>}
+          {vendor.gstin && <p className="text-[0.75rem]">GSTIN {vendor.gstin}</p>}
+          <p className="mt-0.5 text-[0.75rem] font-bold uppercase tracking-wider">{formatPaymentLabel(sub)}</p>
         </div>
 
         <Divider />
 
         {/* Metadata Header Row (matching Bill No / Token / Type / Date / Time) */}
-        <div className="grid grid-cols-[1fr_auto_auto_auto] gap-x-2 text-[10px]">
+        <div className="grid grid-cols-[1fr_auto_auto_auto] gap-x-2 text-[0.75rem]">
           <span className="font-bold">Bill No</span>
           <span className="font-bold">Type</span>
           <span className="font-bold">Date</span>
@@ -95,15 +95,15 @@ export function PrintBill({ sub, vendor }: { sub: SubOrder | null; vendor: Vendo
 
         {/* What the kitchen matches the food to: token, pickup code, name. */}
         <div className="mt-1.5 flex items-end justify-between border-2 border-black px-2 py-1">
-          <span className="text-[9px] font-bold uppercase">Token<span className="block text-[18px] font-extrabold leading-tight">{sub.token}</span></span>
-          {sub.pickupCode && <span className="text-right text-[9px] font-bold uppercase">Pickup code<span className="block text-[22px] font-extrabold leading-tight tracking-[0.1em]">{sub.pickupCode}</span></span>}
+          <span className="text-[0.75rem] font-bold uppercase">Token<span className="block text-[1.125rem] font-extrabold leading-tight">{sub.token}</span></span>
+          {sub.pickupCode && <span className="text-right text-[0.75rem] font-bold uppercase">Pickup code<span className="block text-[1.375rem] font-extrabold leading-tight tracking-[0.1em]">{sub.pickupCode}</span></span>}
         </div>
-        {customerOf(sub) && <p className="mt-1 text-[13px] font-bold [overflow-wrap:anywhere]">Name: {customerOf(sub)}</p>}
+        {customerOf(sub) && <p className="mt-1 text-[0.8125rem] font-bold [overflow-wrap:anywhere]">Name: {customerOf(sub)}</p>}
 
         <Divider />
 
         {/* Items Table Header */}
-        <div className="grid grid-cols-[1fr_14mm_9mm_16mm] gap-1 text-[10px] font-bold">
+        <div className="grid grid-cols-[1fr_14mm_9mm_16mm] gap-1 text-[0.75rem] font-bold">
           <span>Item</span>
           <span className="text-right">Price</span>
           <span className="text-right">Qty</span>
@@ -113,7 +113,7 @@ export function PrintBill({ sub, vendor }: { sub: SubOrder | null; vendor: Vendo
         <div className="my-1 border-b border-dashed border-black" />
 
         {/* Items */}
-        <div className="space-y-1 text-[10.5px]">
+        <div className="space-y-1 text-[0.75rem]">
           {sub.items.map((item, idx) => (
             <div key={`${item.id}-${idx}`}>
               <div className="grid grid-cols-[1fr_14mm_9mm_16mm] items-start gap-1">
@@ -123,7 +123,7 @@ export function PrintBill({ sub, vendor }: { sub: SubOrder | null; vendor: Vendo
                 <span className="text-right tabular-nums">{fmtRs(item.pricePaise * item.qty)}</span>
               </div>
               {item.note && (
-                <p className="pl-1 text-[10.5px] font-bold">Customer note: {item.note}</p>
+                <p className="pl-1 text-[0.75rem] font-bold">Customer note: {item.note}</p>
               )}
             </div>
           ))}
@@ -132,7 +132,7 @@ export function PrintBill({ sub, vendor }: { sub: SubOrder | null; vendor: Vendo
         <Divider />
 
         {/* Summary & GST Breakdown */}
-        <div className="space-y-0.5 text-[11px]">
+        <div className="space-y-0.5 text-[0.75rem]">
           <div className="flex justify-between">
             <span>Total Quantity</span>
             <span className="tabular-nums font-semibold">{totalQty}</span>
@@ -154,36 +154,36 @@ export function PrintBill({ sub, vendor }: { sub: SubOrder | null; vendor: Vendo
             </>
           )}
           <div className="my-1 border-b border-dashed border-black" />
-          <div className="flex justify-between text-[13px] font-extrabold">
+          <div className="flex justify-between text-[0.8125rem] font-extrabold">
             <span>Net Amount</span>
             <span className="tabular-nums">Rs {fmtRs(netPaise)}</span>
           </div>
           {gstPct > 0 && taxInclusive && (
-            <p className="text-right text-[9.5px]">(Inclusive of {gstPct}% GST)</p>
+            <p className="text-right text-[0.75rem]">(Inclusive of {gstPct}% GST)</p>
           )}
         </div>
 
-        <p className="mt-2 text-center text-[10.5px] font-semibold">
+        <p className="mt-2 text-center text-[0.75rem] font-semibold">
           Thank you! Visit again!
         </p>
 
         {/* Tear-off Pickup Coupon Stub */}
-        <div className="my-3 flex items-center gap-1 text-center text-[9px] font-semibold uppercase tracking-widest">
+        <div className="my-3 flex items-center gap-1 text-center text-[0.75rem] font-semibold uppercase tracking-widest">
           <span className="flex-1 border-b border-dashed border-black" />
           <span>✂ Tear Coupon</span>
           <span className="flex-1 border-b border-dashed border-black" />
         </div>
 
         <div className="border border-dashed border-black p-2 text-center">
-          <p className="text-[10px] font-bold uppercase tracking-[0.14em]">Pickup Coupon</p>
-          <p className="mt-0.5 text-[11px] font-bold uppercase">{vendor.name}</p>
-          <p className="my-1 text-[24px] font-extrabold leading-none">{sub.token}</p>
-          {sub.pickupCode && <p className="my-1 text-[20px] font-extrabold leading-none tracking-[0.1em]">Code {sub.pickupCode}</p>}
-          {customerOf(sub) && <p className="text-[11px] font-bold [overflow-wrap:anywhere]">{customerOf(sub)}</p>}
-          <p className="text-[10.5px] font-semibold tabular-nums">
+          <p className="text-[0.75rem] font-bold uppercase tracking-[0.14em]">Pickup Coupon</p>
+          <p className="mt-0.5 text-[0.75rem] font-bold uppercase">{vendor.name}</p>
+          <p className="my-1 text-[1.5rem] font-extrabold leading-none">{sub.token}</p>
+          {sub.pickupCode && <p className="my-1 text-[1.25rem] font-extrabold leading-none tracking-[0.1em]">Code {sub.pickupCode}</p>}
+          {customerOf(sub) && <p className="text-[0.75rem] font-bold [overflow-wrap:anywhere]">{customerOf(sub)}</p>}
+          <p className="text-[0.75rem] font-semibold tabular-nums">
             {totalQty} {totalQty === 1 ? 'item' : 'items'} · Rs {fmtRs(netPaise)}
           </p>
-          <p className="mt-1 text-[9.5px]">Show this coupon at the counter</p>
+          <p className="mt-1 text-[0.75rem]">Show this coupon at the counter</p>
         </div>
       </div>
     </div>,

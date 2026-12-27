@@ -40,7 +40,7 @@ export function TodaySheet({ vendor, pins, open, onClose, onPrint }: { vendor: V
       </dl>
 
       <section aria-labelledby="till-title" className="mt-3 rounded-[18px] border border-line bg-surface p-4">
-        <h3 id="till-title" className="text-[15px] font-extrabold text-ink">
+        <h3 id="till-title" className="text-[0.9375rem] font-extrabold text-ink">
           Money today
         </h3>
         <dl className="mt-1 divide-y divide-line">
@@ -52,14 +52,14 @@ export function TodaySheet({ vendor, pins, open, onClose, onPrint }: { vendor: V
       </section>
 
       <section aria-labelledby="source-split-title" className="mt-3 rounded-[18px] border border-line bg-surface p-4">
-        <h3 id="source-split-title" className="text-[15px] font-extrabold text-ink">
+        <h3 id="source-split-title" className="text-[0.9375rem] font-extrabold text-ink">
           App vs counter
         </h3>
         <div className="mt-2.5 flex h-3.5 overflow-hidden rounded-full bg-surface-2" aria-hidden>
           <div className="bg-accent" style={{ width: `${stats.appOrders + stats.counterOrders ? (stats.appOrders / (stats.appOrders + stats.counterOrders)) * 100 : 0}%` }} />
           <div className="bg-[#1E7A45]" style={{ width: `${stats.appOrders + stats.counterOrders ? (stats.counterOrders / (stats.appOrders + stats.counterOrders)) * 100 : 0}%` }} />
         </div>
-        <p className="mt-2 flex justify-between text-[13px] text-ink-3">
+        <p className="mt-2 flex justify-between text-[0.8125rem] text-ink-3">
           <span><b className="text-ink">{stats.appOrders}</b> app orders</span>
           <span><b className="text-ink">{stats.counterOrders}</b> counter orders</span>
         </p>
@@ -102,14 +102,14 @@ export function TodaySheet({ vendor, pins, open, onClose, onPrint }: { vendor: V
 function Money({ label, m, hint }: { label: string; m: { orders: number; paise: number }; hint?: string }) {
   return (
     <div className="flex items-baseline justify-between gap-3 py-2.5">
-      <dt className="min-w-0 text-[15px] text-ink">
+      <dt className="min-w-0 text-[0.9375rem] text-ink">
         {label}
-        <span className="block text-[13px] text-ink-3">
+        <span className="block text-[0.8125rem] text-ink-3">
           {m.orders} {m.orders === 1 ? 'order' : 'orders'}
           {hint && ` · ${hint}`}
         </span>
       </dt>
-      <dd className="font-mono text-[18px] font-extrabold tabular-nums text-ink">{formatPaise(m.paise)}</dd>
+      <dd className="font-mono text-[1.125rem] font-extrabold tabular-nums text-ink">{formatPaise(m.paise)}</dd>
     </div>
   );
 }
@@ -117,11 +117,11 @@ function Money({ label, m, hint }: { label: string; m: { orders: number; paise: 
 function Stat({ label, value, muted, warn }: { label: string; value: string; muted?: boolean; warn?: boolean }) {
   return (
     <div className={cx('rounded-[18px] border p-4', warn ? 'border-[#F4B6B2] bg-[#FDE2E2]' : 'border-line bg-surface')}>
-      <dt className={cx('text-[13px]', warn ? 'text-[#8A1C16]' : 'text-ink-3')}>{label}</dt>
+      <dt className={cx('text-[0.8125rem]', warn ? 'text-[#8A1C16]' : 'text-ink-3')}>{label}</dt>
       <dd
         className={cx(
           'mt-1 font-mono font-extrabold tabular-nums tracking-tight',
-          muted ? 'text-base text-ink-3' : 'text-[34px] leading-tight',
+          muted ? 'text-base text-ink-3' : 'text-[2.125rem] leading-tight',
           warn ? 'text-[#B3261E]' : !muted && 'text-ink'
         )}
       >
@@ -171,7 +171,7 @@ function FinishedRow({ sub, pins, onPrint }: { sub: SubOrder; pins: boolean; onP
         <div className="flex items-center gap-1.5">
           <p className="font-mono text-base font-semibold text-ink">{sub.token}</p>
           {sub.source === 'counter' && (
-            <span className="rounded bg-prep-tint px-1 py-0.5 text-[10px] font-semibold text-prep ring-1 ring-inset ring-prep/20">
+            <span className="rounded bg-prep-tint px-1 py-0.5 text-[0.75rem] font-semibold text-prep ring-1 ring-inset ring-prep/20">
               Counter
             </span>
           )}

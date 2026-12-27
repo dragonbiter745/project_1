@@ -61,7 +61,7 @@ export function TopBar(props: TopBarProps) {
           )}
         </div>
 
-        <p className="pointer-events-none absolute left-1/2 hidden -translate-x-1/2 font-mono text-[28px] font-semibold tabular-nums tracking-tight text-ink min-[1700px]:block" aria-label="Current time">
+        <p className="pointer-events-none absolute left-1/2 hidden -translate-x-1/2 font-mono text-[1.75rem] font-semibold tabular-nums tracking-tight text-ink min-[1700px]:block" aria-label="Current time">
           {timeFormat.format(now)}
         </p>
 
@@ -77,7 +77,7 @@ export function TopBar(props: TopBarProps) {
           </IconButton>
           {!phone && (
           <>
-          <button type="button" onClick={props.onOpenCounterOrder} className="pressable inline-flex h-12 items-center gap-1.5 rounded-[14px] bg-accent px-5 text-[15px] font-extrabold text-ink">
+          <button type="button" onClick={props.onOpenCounterOrder} className="pressable inline-flex h-12 items-center gap-1.5 rounded-[14px] bg-accent px-5 text-[0.9375rem] font-extrabold text-ink">
             <PlusCircle className="h-4 w-4" strokeWidth={2.4} /> New order
           </button>
           <div className="flex items-center gap-1 rounded-full bg-surface-2 p-1">
@@ -86,12 +86,12 @@ export function TopBar(props: TopBarProps) {
             </Button>
             <Button variant="ghost" onClick={props.onOpenComplaints} icon={<MessageSquareWarning className="h-4 w-4" strokeWidth={2} />} className="hover:bg-surface">
               Complaints
-              {props.complaintCount > 0 && <span className="ml-0.5 inline-flex h-6 items-center rounded-full bg-[#B3261E] px-2 text-[12px] font-bold text-white">{props.complaintCount}</span>}
+              {props.complaintCount > 0 && <span className="ml-0.5 inline-flex h-6 items-center rounded-full bg-[#B3261E] px-2 text-[0.75rem] font-bold text-white">{props.complaintCount}</span>}
             </Button>
             <Button variant="ghost" onClick={props.onOpenStock} icon={<PackageX className="h-4 w-4" strokeWidth={2} />} className="hover:bg-surface">
               Stock
               {soldOutCount > 0 && (
-                <span className="ml-0.5 inline-flex h-6 items-center rounded-full bg-[#B3261E] px-2 text-[12px] font-bold text-white">
+                <span className="ml-0.5 inline-flex h-6 items-center rounded-full bg-[#B3261E] px-2 text-[0.75rem] font-bold text-white">
                   {soldOutCount} out
                 </span>
               )}
@@ -115,8 +115,8 @@ export function TopBar(props: TopBarProps) {
         <div role="alert" className="flex shrink-0 items-center gap-3 bg-[#B3261E] px-5 py-3 text-white">
           <Loader2 className="spinner h-5 w-5 shrink-0" strokeWidth={2.5} aria-hidden />
           <div>
-            <p className="text-[17px] font-extrabold">No internet. New orders are not showing here.</p>
-            <p className="text-[14px]">Check the Wi-Fi now. Paid orders appear as soon as it is back; any not accepted in time are refunded.</p>
+            <p className="text-[1.0625rem] font-extrabold">No internet. New orders are not showing here.</p>
+            <p className="text-[0.875rem]">Check the Wi-Fi now. Paid orders appear as soon as it is back; any not accepted in time are refunded.</p>
           </div>
         </div>
       )}
@@ -124,8 +124,8 @@ export function TopBar(props: TopBarProps) {
         <button type="button" onClick={props.onOpenSound} className="flex w-full shrink-0 items-center gap-3 bg-[#B3261E] px-5 py-3 text-left text-white">
           <VolumeX className="h-5 w-5 shrink-0" strokeWidth={2.5} aria-hidden />
           <span role="alert">
-            <b className="block text-[17px]">Sound is off on this screen. Tap here to turn it on.</b>
-            <span className="text-[14px]">The browser keeps a page silent until someone touches it. New orders won't ring until then.</span>
+            <b className="block text-[1.0625rem]">Sound is off on this screen. Tap here to turn it on.</b>
+            <span className="text-[0.875rem]">The browser keeps a page silent until someone touches it. New orders won't ring until then.</span>
           </span>
         </button>
       )}

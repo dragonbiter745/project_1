@@ -66,7 +66,7 @@ function SectionForm({ category, onDone }: { category: MenuCategory | null; onDo
               aria-pressed={meals.includes(m)}
               onClick={() => toggle(m)}
               className={cx(
-                'pressable h-10 rounded-full px-4 text-[14px] font-bold ring-1 ring-inset transition-colors',
+                'pressable h-10 rounded-full px-4 text-[0.875rem] font-bold ring-1 ring-inset transition-colors',
                 meals.includes(m) ? 'bg-ink text-white ring-ink' : 'bg-surface text-ink ring-line-strong'
               )}
             >

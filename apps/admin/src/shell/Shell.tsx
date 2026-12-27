@@ -63,7 +63,7 @@ export function Shell({ staff, vendorId }: { staff: StaffUser; vendorId: string 
   else if (tab === 'complaints')
     page = (
       <div>
-        <h1 className="font-display text-[28px] font-bold tracking-tight text-ink">Complaints and refunds</h1>
+        <h1 className="font-display text-[1.75rem] font-bold tracking-tight text-ink">Complaints and refunds</h1>
         <p className="mb-5 mt-1 text-sm text-ink-2">Check what went wrong, then reply or refund. Refunds come off your payout.</p>
         <Complaints vendorId={vendorId} />
       </div>
@@ -92,7 +92,7 @@ export function Shell({ staff, vendorId }: { staff: StaffUser; vendorId: string 
           ))}
         </nav>
         <div className="mt-auto space-y-4 pt-6">
-          <p className="rounded-card bg-surface-2 p-3.5 text-[13px] leading-snug text-ink-2">
+          <p className="rounded-card bg-surface-2 p-3.5 text-[0.8125rem] leading-snug text-ink-2">
             <b className="text-ink">Orders are handled in the kitchen app</b>, a separate site with its own login. Set its password in Settings.
           </p>
           <PoweredBy className="border-t border-line/70 pt-4" />
@@ -146,13 +146,13 @@ export function Shell({ staff, vendorId }: { staff: StaffUser; vendorId: string 
 
 /** How many complaints nobody has answered yet. */
 function Waiting({ n, className }: { n: number; className?: string }) {
-  return <span className={cx('inline-flex h-5 min-w-5 items-center justify-center rounded-full bg-[#B3261E] px-1.5 text-[11px] font-bold text-white', className)}>{n}</span>;
+  return <span className={cx('inline-flex h-5 min-w-5 items-center justify-center rounded-full bg-[#B3261E] px-1.5 text-[0.75rem] font-bold text-white', className)}>{n}</span>;
 }
 
 /** The Qrave mark on every shop-admin screen: "Shop admin by Qrave". */
 function PoweredBy({ className }: { className?: string }) {
   return (
-    <div className={cx('flex items-center gap-2 text-[12px] font-semibold text-ink-3', className)}>
+    <div className={cx('flex items-center gap-2 text-[0.75rem] font-semibold text-ink-3', className)}>
       Shop admin by
       <img src="/qrave-wordmark.png" alt="Qrave" width="420" height="149" className="h-6 w-auto select-none" draggable={false} />
     </div>

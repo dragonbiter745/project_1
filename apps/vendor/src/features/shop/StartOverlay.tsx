@@ -12,7 +12,7 @@ export function StartOverlay({ shopName, onStart }: { shopName: string; onStart:
     <div role="dialog" aria-modal="true" aria-labelledby="start-title" className="ambient fixed inset-0 z-spotlight grid place-items-center bg-bg/95 px-6 backdrop-blur-md">
       <div className="spotlight w-full max-w-md rounded-[28px] bg-surface p-8 text-center shadow-float ring-1 ring-inset ring-line/70">
         <BrandMark size="lg" className="mx-auto" />
-        <h1 id="start-title" className="mt-6 font-display text-[34px] font-extrabold leading-tight tracking-tight text-ink">
+        <h1 id="start-title" className="mt-6 font-display text-[2.125rem] font-extrabold leading-tight tracking-tight text-ink">
           {shopName} kitchen
         </h1>
         <p className="mt-2 text-base text-ink-3">One tap to start service.</p>
@@ -26,7 +26,7 @@ export function StartOverlay({ shopName, onStart }: { shopName: string; onStart:
             </li>
           ))}
         </ul>
-        <button type="button" onClick={onStart} autoFocus className="pressable mt-7 h-[64px] w-full rounded-[18px] bg-accent text-[19px] font-extrabold text-ink">
+        <button type="button" onClick={onStart} autoFocus className="pressable mt-7 h-[64px] w-full rounded-[18px] bg-accent text-[1.1875rem] font-extrabold text-ink">
           Start service
         </button>
       </div>

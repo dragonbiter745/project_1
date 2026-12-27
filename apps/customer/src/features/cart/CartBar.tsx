@@ -54,7 +54,7 @@ export function CartBar() {
           className="cart-bar pressable flex min-h-[60px] w-full items-center justify-between rounded-[18px] pl-4 pr-2 text-left"
         >
           <span id={CART_TARGET_ID} className="min-w-0">
-            <span className="block text-[15px] font-bold leading-tight text-white">
+            <span className="block text-[0.9375rem] font-bold leading-tight text-white">
               <span key={`n${dishes}`} className="tick inline-block">
                 {count(dishes, 'item', 'items')}
               </span>{' '}
@@ -63,7 +63,7 @@ export function CartBar() {
                 {formatPaise(total)}
               </span>
             </span>
-            <span className="block truncate text-[13px] text-[#E3D8CF]">{shopLine}</span>
+            <span className="block truncate text-[0.8125rem] text-[#E3D8CF]">{shopLine}</span>
           </span>
           <span className="flex h-11 shrink-0 items-center gap-1.5 rounded-xl bg-accent px-4 font-extrabold text-ink">
             {t('View cart')}{' '}<ArrowRight className="h-4 w-4" strokeWidth={2.6} />

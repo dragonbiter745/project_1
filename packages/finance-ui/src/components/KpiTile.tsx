@@ -43,7 +43,7 @@ export function KpiTile({ label, value, icon: Icon, tone = 'neutral', hint, mute
       <dd
         className={cx(
           'mt-4 font-semibold leading-none tracking-tight tabular-nums',
-          muted ? 'text-lg text-ink-3' : feature ? 'text-[40px]' : 'text-[32px]',
+          muted ? 'text-lg text-ink-3' : feature ? 'text-[2.5rem]' : 'text-[2rem]',
           alert ? 'text-danger' : !muted && 'text-ink'
         )}
       >

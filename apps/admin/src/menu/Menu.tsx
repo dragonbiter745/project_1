@@ -56,12 +56,12 @@ export function Menu({ vendorId }: { vendorId: string }) {
     return (
       <div className="mx-auto max-w-[720px] space-y-4">
         <header className="flex items-center justify-between gap-3">
-          <h1 className="font-display text-[28px] font-bold leading-none tracking-tight text-ink md:text-[34px]">Order sections</h1>
-          <button type="button" onClick={() => openSection(null)} className="pressable inline-flex h-12 shrink-0 items-center justify-center rounded-[14px] bg-accent px-5 text-[15px] font-bold text-ink">
+          <h1 className="font-display text-[1.75rem] font-bold leading-none tracking-tight text-ink md:text-[2.125rem]">Order sections</h1>
+          <button type="button" onClick={() => openSection(null)} className="pressable inline-flex h-12 shrink-0 items-center justify-center rounded-[14px] bg-accent px-5 text-[0.9375rem] font-bold text-ink">
             + Add section
           </button>
         </header>
-        <p className="text-[14px] text-ink-3">What diners see. Changes show up right away. Move sections to change their order on the menu.</p>
+        <p className="text-[0.875rem] text-ink-3">What diners see. Changes show up right away. Move sections to change their order on the menu.</p>
         <ul className="space-y-3">
           {categories.map((c, ci) => (
             <li key={c.id} className="flex items-center gap-3 rounded-[20px] bg-surface p-3 shadow-card ring-1 ring-inset ring-line/70">
@@ -74,18 +74,18 @@ export function Menu({ vendorId }: { vendorId: string }) {
                 </button>
               </span>
               <span className="min-w-0 flex-1">
-                <span className="block text-[17px] font-bold leading-tight text-ink">{c.name}</span>
-                <span className="block text-[13px] text-ink-3">
+                <span className="block text-[1.0625rem] font-bold leading-tight text-ink">{c.name}</span>
+                <span className="block text-[0.8125rem] text-ink-3">
                   {mealsOf(c).length ? `Shows under ${mealsOf(c).map((m) => MEAL_LABELS[m]).join(', ')}` : 'Shows under All only'} · {c.items.length} {c.items.length === 1 ? 'dish' : 'dishes'}
                 </span>
               </span>
-              <button type="button" onClick={() => openSection(c)} aria-label={`Edit section ${c.name}`} className="pressable inline-flex h-10 shrink-0 items-center rounded-[12px] bg-surface px-5 text-[14px] font-bold text-ink ring-1 ring-inset ring-line-strong">
+              <button type="button" onClick={() => openSection(c)} aria-label={`Edit section ${c.name}`} className="pressable inline-flex h-10 shrink-0 items-center rounded-[12px] bg-surface px-5 text-[0.875rem] font-bold text-ink ring-1 ring-inset ring-line-strong">
                 Edit
               </button>
             </li>
           ))}
         </ul>
-        <button type="button" onClick={() => setOrdering(null)} className="pressable inline-flex h-12 w-full items-center justify-center rounded-[14px] bg-ink text-[15px] font-bold text-white">
+        <button type="button" onClick={() => setOrdering(null)} className="pressable inline-flex h-12 w-full items-center justify-center rounded-[14px] bg-ink text-[0.9375rem] font-bold text-white">
           Done ordering
         </button>
         <SectionSheet open={section.open} onClose={() => setSection((x) => ({ ...x, open: false }))} target={section.target} />
@@ -99,8 +99,8 @@ export function Menu({ vendorId }: { vendorId: string }) {
         <div className="flex min-w-0 items-center gap-3">
           {vendor && <Monogram code={vendor.code} tone="solid" className="md:hidden" />}
           <div className="min-w-0">
-            <h1 className="font-display text-[28px] font-bold leading-none tracking-tight text-ink md:text-[34px]">Menu</h1>
-            <p className="mt-1 text-[13px] text-ink-3">
+            <h1 className="font-display text-[1.75rem] font-bold leading-none tracking-tight text-ink md:text-[2.125rem]">Menu</h1>
+            <p className="mt-1 text-[0.8125rem] text-ink-3">
               {total} {total === 1 ? 'dish' : 'dishes'}
               <span className="hidden md:inline"> in {categories.length} {categories.length === 1 ? 'section' : 'sections'} · changes go live on the app within a minute</span>
               <span className="md:hidden"> · tap a dish to edit</span>
@@ -109,13 +109,13 @@ export function Menu({ vendorId }: { vendorId: string }) {
         </div>
         <div className="ml-auto hidden items-center gap-3 md:flex">
           <SearchBox query={query} onQuery={setQuery} className="w-[266px]" />
-          <button type="button" onClick={() => openSection(null)} className="pressable inline-flex h-12 shrink-0 items-center justify-center rounded-[14px] bg-surface px-5 text-[15px] font-bold text-ink ring-1 ring-inset ring-ink">+ Section</button>
-          <button type="button" onClick={() => addDish()} className="pressable inline-flex h-12 shrink-0 items-center justify-center rounded-[14px] bg-accent px-5 text-[15px] font-bold text-ink">+ Add dish</button>
+          <button type="button" onClick={() => openSection(null)} className="pressable inline-flex h-12 shrink-0 items-center justify-center rounded-[14px] bg-surface px-5 text-[0.9375rem] font-bold text-ink ring-1 ring-inset ring-ink">+ Section</button>
+          <button type="button" onClick={() => addDish()} className="pressable inline-flex h-12 shrink-0 items-center justify-center rounded-[14px] bg-accent px-5 text-[0.9375rem] font-bold text-ink">+ Add dish</button>
         </div>
       </header>
       <div className="flex gap-2.5 md:hidden">
         <SearchBox query={query} onQuery={setQuery} className="flex-1" />
-        <button type="button" onClick={() => addDish()} className="pressable inline-flex h-12 shrink-0 items-center justify-center rounded-[14px] bg-accent px-5 text-[15px] font-bold text-ink">+ Dish</button>
+        <button type="button" onClick={() => addDish()} className="pressable inline-flex h-12 shrink-0 items-center justify-center rounded-[14px] bg-accent px-5 text-[0.9375rem] font-bold text-ink">+ Dish</button>
       </div>
 
       {categories.length === 0 ? (
@@ -141,7 +141,7 @@ export function Menu({ vendorId }: { vendorId: string }) {
                     }}
                     aria-pressed={on}
                     className={cx(
-                      'pressable h-11 shrink-0 rounded-full px-4 text-[14.5px] font-bold ring-1 ring-inset',
+                      'pressable h-11 shrink-0 rounded-full px-4 text-[0.9062rem] font-bold ring-1 ring-inset',
                       on ? 'bg-ink text-white ring-ink' : 'bg-surface text-ink ring-line-strong'
                     )}
                   >
@@ -154,7 +154,7 @@ export function Menu({ vendorId }: { vendorId: string }) {
 
           <section className="overflow-hidden rounded-[20px] bg-surface shadow-card ring-1 ring-inset ring-line/70" aria-label={needle ? 'Search results' : current?.name}>
             <header className="flex items-center gap-2 border-b border-line/70 bg-surface-2/50 px-4 py-3 md:px-5">
-              <h2 className="min-w-0 flex-1 truncate text-[12px] font-bold uppercase tracking-wider text-ink-3">
+              <h2 className="min-w-0 flex-1 truncate text-[0.75rem] font-bold uppercase tracking-wider text-ink-3">
                 {needle ? `Search · ${rows.length} ${rows.length === 1 ? 'dish' : 'dishes'}` : `${current?.name} · ${rows.length} ${rows.length === 1 ? 'dish' : 'dishes'}`}
                 {!needle && current && (
                   <span className="ml-2 hidden font-medium normal-case tracking-normal md:inline">
@@ -177,7 +177,7 @@ export function Menu({ vendorId }: { vendorId: string }) {
             </header>
 
             {rows.length > 0 && !itemOrdering && (
-              <div aria-hidden className="hidden grid-cols-[minmax(0,1fr)_110px_120px_76px] gap-4 border-b border-line/60 px-5 py-2 text-[11px] font-bold uppercase tracking-wider text-ink-3 md:grid">
+              <div aria-hidden className="hidden grid-cols-[minmax(0,1fr)_110px_120px_76px] gap-4 border-b border-line/60 px-5 py-2 text-[0.75rem] font-bold uppercase tracking-wider text-ink-3 md:grid">
                 <span>Dish</span>
                 <span>Price</span>
                 <span>Stock</span>
@@ -195,23 +195,23 @@ export function Menu({ vendorId }: { vendorId: string }) {
                     )}
                     <button type="button" disabled={itemOrdering} onClick={() => editDish(dish, categoryId)} className="pressable flex min-w-0 flex-1 items-center gap-3.5 text-left md:grid md:grid-cols-[minmax(0,1fr)_110px] md:gap-4">
                       <span className="flex min-w-0 items-center gap-3.5">
-                        <span className="grid h-[52px] w-[52px] shrink-0 place-items-center overflow-hidden rounded-[12px] bg-surface-2 text-center text-[10.5px] font-bold leading-tight text-ink-3">
+                        <span className="grid h-[52px] w-[52px] shrink-0 place-items-center overflow-hidden rounded-[12px] bg-surface-2 text-center text-[0.75rem] font-bold leading-tight text-ink-3">
                           {photo ? <img src={photo} alt="" loading="lazy" className="h-full w-full object-cover" /> : <>Add<br />photo</>}
                         </span>
                         <span className="min-w-0">
                           <span className="flex flex-wrap items-center gap-x-2 gap-y-1">
                             <VegDot veg={dish.veg} size="sm" className="shrink-0" />
-                            <span className={cx('text-[15.5px] font-bold leading-snug', out ? 'text-ink-3' : 'text-ink')}>{dish.name}</span>
-                            {isFavourite(dish) && <span className="rounded-md bg-accent-tint px-2 py-0.5 text-[11px] font-bold text-accent-ink">Fav</span>}
+                            <span className={cx('text-[0.9688rem] font-bold leading-snug', out ? 'text-ink-3' : 'text-ink')}>{dish.name}</span>
+                            {isFavourite(dish) && <span className="rounded-md bg-accent-tint px-2 py-0.5 text-[0.75rem] font-bold text-accent-ink">Fav</span>}
                           </span>
-                          <span className="mt-0.5 block text-[13px] tabular-nums text-ink-3">
+                          <span className="mt-0.5 block text-[0.8125rem] tabular-nums text-ink-3">
                             <span className="md:hidden">{formatPaise(dish.pricePaise)}</span>
                             {needle && <span className="md:ml-0 ml-2">{sectionName}</span>}
                           </span>
                         </span>
                       </span>
                       <span className="hidden md:block">
-                        <span className="block text-[17px] font-bold tabular-nums text-ink">{formatPaise(dish.pricePaise)}</span>
+                        <span className="block text-[1.0625rem] font-bold tabular-nums text-ink">{formatPaise(dish.pricePaise)}</span>
                       </span>
                     </button>
                     {!itemOrdering && (
@@ -226,11 +226,11 @@ export function Menu({ vendorId }: { vendorId: string }) {
                         <span className={cx('relative h-[30px] w-[50px] shrink-0 rounded-full transition-colors', out ? 'bg-line-strong' : 'bg-ready')}>
                           <span className={cx('absolute top-[3px] h-6 w-6 rounded-full bg-white shadow transition-transform', out ? 'translate-x-[3px]' : 'translate-x-[23px]')} />
                         </span>
-                        <span className={cx('text-[12.5px] font-bold', out ? 'text-danger' : 'text-ready')}>{out ? (backTomorrow[dish.id] ? 'Sold out today' : 'Sold out') : 'In stock'}</span>
+                        <span className={cx('text-[0.7812rem] font-bold', out ? 'text-danger' : 'text-ready')}>{out ? (backTomorrow[dish.id] ? 'Sold out today' : 'Sold out') : 'In stock'}</span>
                       </button>
                     )}
                     {!itemOrdering && (
-                      <button type="button" onClick={() => editDish(dish, categoryId)} aria-label={`Edit ${dish.name}`} className="pressable hidden h-10 w-[76px] shrink-0 items-center justify-center rounded-[10px] text-[14px] font-bold text-ink ring-1 ring-inset ring-line-strong md:flex">
+                      <button type="button" onClick={() => editDish(dish, categoryId)} aria-label={`Edit ${dish.name}`} className="pressable hidden h-10 w-[76px] shrink-0 items-center justify-center rounded-[10px] text-[0.875rem] font-bold text-ink ring-1 ring-inset ring-line-strong md:flex">
                         Edit
                       </button>
                     )}
@@ -241,7 +241,7 @@ export function Menu({ vendorId }: { vendorId: string }) {
                 <li className="px-5 py-8 text-center text-sm text-ink-3">{needle ? `No dish matches “${query.trim()}”.` : 'No dishes in this section yet.'}</li>
               )}
             </ul>
-            <div className="flex items-center justify-between gap-3 border-t border-line/70 px-4 py-3 text-[13px] text-ink-3 md:px-5">
+            <div className="flex items-center justify-between gap-3 border-t border-line/70 px-4 py-3 text-[0.8125rem] text-ink-3 md:px-5">
               <span>
                 {needle ? 'Clear the search to see a section.' : `${rows.length} ${rows.length === 1 ? 'dish' : 'dishes'} · “Order” changes their order on the app`}
               </span>
@@ -278,7 +278,7 @@ function SearchBox({ query, onQuery, className }: { query: string; onQuery: (q: 
   return (
     <label className={cx('flex h-12 items-center gap-2 rounded-[14px] bg-surface px-3.5 ring-1 ring-inset ring-line-strong focus-within:ring-2 focus-within:ring-accent', className)}>
       <Search className="h-4 w-4 shrink-0 text-ink-3" aria-hidden />
-      <input value={query} onChange={(e) => onQuery(e.target.value)} placeholder="Search dishes" aria-label="Search dishes" className="min-w-0 flex-1 bg-transparent text-[15px] text-ink outline-none placeholder:text-ink-3" />
+      <input value={query} onChange={(e) => onQuery(e.target.value)} placeholder="Search dishes" aria-label="Search dishes" className="min-w-0 flex-1 bg-transparent text-[0.9375rem] text-ink outline-none placeholder:text-ink-3" />
     </label>
   );
 }

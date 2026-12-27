@@ -121,19 +121,19 @@ export const ItemRow = memo(function ItemRow({ item, vendorId, soldOut, state, t
     <li className={cx('dish-card relative', inCart && 'is-in', soldOut && 'is-out')} style={toneStyle(tone)}>
       <span className="relative shrink-0">
         {item.imageUrl ? <DishPhoto key={item.imageUrl} url={item.imageUrl} soldOut={soldOut} fallback={tile} /> : tile}
-        {isFavourite(item) && <span className="absolute left-1 top-1 rounded-md bg-[rgb(var(--plum))] px-1.5 py-0.5 text-[12px] font-extrabold text-[#FFD9B8]">{t('Fav')}</span>}
+        {isFavourite(item) && <span className="absolute left-1 top-1 rounded-md bg-[rgb(var(--plum))] px-1.5 py-0.5 text-[0.75rem] font-extrabold text-[#FFD9B8]">{t('Fav')}</span>}
       </span>
       <div className="min-w-0 flex-1">
-        <h3 className={cx('text-[16px] font-extrabold leading-snug [overflow-wrap:anywhere]', soldOut ? 'text-ink-2' : 'text-ink')}>
+        <h3 className={cx('text-[1rem] font-extrabold leading-snug [overflow-wrap:anywhere]', soldOut ? 'text-ink-2' : 'text-ink')}>
           {/* The button's area is stretched over the whole card; Add sits above it. */}
           <button type="button" onClick={() => openDish({ item, vendorId, section, tone })} aria-label={dishLabel(item, whyNot(state, soldOut))} className="text-left after:absolute after:inset-0 after:rounded-[20px] focus-visible:outline-none focus-visible:after:outline focus-visible:after:outline-[3px] focus-visible:after:outline-ink">
             {item.name}
           </button>
         </h3>
-        {item.desc && <p className="mt-0.5 line-clamp-2 text-[13.5px] leading-snug text-ink-3">{item.desc}</p>}
+        {item.desc && <p className="mt-0.5 line-clamp-2 text-[0.8438rem] leading-snug text-ink-3">{item.desc}</p>}
         <p className="mt-1 flex flex-wrap items-center gap-x-2.5 gap-y-0.5">
-          <span className={cx('font-display text-[20px] font-extrabold tabular-nums', soldOut ? 'text-ink-2' : 'text-ink')}>{formatPaise(item.pricePaise)}</span>
-          <span className="inline-flex items-center gap-1.5 text-[13px] text-ink-2" aria-hidden>
+          <span className={cx('font-display text-[1.25rem] font-extrabold tabular-nums', soldOut ? 'text-ink-2' : 'text-ink')}>{formatPaise(item.pricePaise)}</span>
+          <span className="inline-flex items-center gap-1.5 text-[0.8125rem] text-ink-2" aria-hidden>
             <VegDot veg={item.veg} size="sm" /> {item.veg ? t('Veg') : t('Non-veg')}
           </span>
         </p>

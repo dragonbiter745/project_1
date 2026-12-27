@@ -174,7 +174,7 @@ export function ShopFinance({ vendorId, range, onLoaded }: { vendorId: string; r
             <Landmark className="h-4 w-4 text-prep" />
             <span id="due-title">Due from the court</span>
           </p>
-          <p className={cx('mt-3 text-[34px] font-semibold leading-none tracking-tight tabular-nums', f.balanceDuePaise > 0 ? 'text-ink' : 'text-ink-3')}>{money(Math.max(0, f.balanceDuePaise))}</p>
+          <p className={cx('mt-3 text-[2.125rem] font-semibold leading-none tracking-tight tabular-nums', f.balanceDuePaise > 0 ? 'text-ink' : 'text-ink-3')}>{money(Math.max(0, f.balanceDuePaise))}</p>
           <p className="mt-1.5 text-sm text-ink-3">All time, after every payment you have received.</p>
           <dl className="mt-4 divide-y divide-line/80 border-y border-line/80 text-sm">
             <Line label="Paid to you this period" value={money(f.paidOutPaise)} />
@@ -209,7 +209,7 @@ export function ShopFinance({ vendorId, range, onLoaded }: { vendorId: string; r
                 <li key={p.id} className={cx('flex flex-wrap items-center gap-x-6 gap-y-1 px-5 py-3.5 text-sm', off && 'text-ink-3')}>
                   <span className="w-28 tabular-nums">{formatDay(p.paidOn)}</span>
                   <span className={cx('w-28 font-semibold tabular-nums', off ? 'line-through' : 'text-ink')}>{formatPaise(p.amountPaise, true)}</span>
-                  <span className="font-mono text-[13px] text-ink-2">UTR {p.reference}</span>
+                  <span className="font-mono text-[0.8125rem] text-ink-2">UTR {p.reference}</span>
                   <span className="min-w-0 flex-1 truncate">{off ? <span className="font-medium text-danger">Cancelled by the court · {p.voidReason}</span> : p.note}</span>
                 </li>
               );
@@ -271,7 +271,7 @@ export function ShopFinance({ vendorId, range, onLoaded }: { vendorId: string; r
                   return (
                     <tr key={t.id} className={cx('transition-colors duration-150 hover:bg-accent-tint/40', failed && 'text-ink-3')}>
                       <td className="py-3.5 pl-5 pr-3 tabular-nums">{formatTime(t.ts.placed)}</td>
-                      <td className="px-3 py-3.5 font-mono text-[13px] font-semibold text-ink">{t.token}</td>
+                      <td className="px-3 py-3.5 font-mono text-[0.8125rem] font-semibold text-ink">{t.token}</td>
                       <td className="max-w-[300px] truncate px-3 py-3.5 text-ink-2">{t.items.map((i) => `${i.qty} × ${i.name}`).join(', ')}</td>
                       <td className="px-3 py-3.5 text-ink-2">{t.paymentMode === 'COUNTER' ? 'At counter' : 'Online'}</td>
                       <td className={cx('px-3 py-3.5 text-right font-semibold tabular-nums', failed ? 'line-through' : 'text-ink')}>{formatPaise(t.subtotalPaise, true)}</td>

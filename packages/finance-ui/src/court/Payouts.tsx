@@ -188,7 +188,7 @@ export function Payouts({ range, canAct, report: { report, reload: reloadReport 
                       <td className="py-3.5 pl-5 pr-3 tabular-nums">{formatDay(p.paidOn)}</td>
                       <td className="px-3 py-3.5 font-medium text-ink">{p.vendorName}</td>
                       <td className={cx('px-3 py-3.5 text-right font-semibold tabular-nums', off ? 'line-through' : 'text-ink')}>{formatPaise(p.amountPaise, true)}</td>
-                      <td className="px-3 py-3.5 font-mono text-[13px]">{p.reference}</td>
+                      <td className="px-3 py-3.5 font-mono text-[0.8125rem]">{p.reference}</td>
                       <td className="max-w-[220px] truncate px-3 py-3.5" title={off ? `Voided: ${p.voidReason}` : p.note}>
                         {off ? <span className="font-medium text-danger">Voided · {p.voidReason}</span> : p.note || '—'}
                       </td>
@@ -230,7 +230,7 @@ function Stat({ label, value, hint, tone }: { label: string; value: string; hint
   return (
     <div className="rounded-sheet bg-surface p-5 shadow-card ring-1 ring-inset ring-line/70">
       <p className="text-sm font-medium text-ink-2">{label}</p>
-      <p className={cx('mt-3 text-[32px] font-semibold leading-none tracking-tight tabular-nums', tone === 'prep' ? 'text-prep' : 'text-ink')}>{value}</p>
+      <p className={cx('mt-3 text-[2rem] font-semibold leading-none tracking-tight tabular-nums', tone === 'prep' ? 'text-prep' : 'text-ink')}>{value}</p>
       <p className="mt-2 text-sm text-ink-3">{hint}</p>
     </div>
   );

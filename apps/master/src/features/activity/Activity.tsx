@@ -114,10 +114,10 @@ export function Activity() {
         {rows !== null && shown.length === 0 && <li className="px-5 py-8 text-center text-sm text-ink-3">{cursor ? 'Nothing of this kind in the lines loaded so far. Show older ones below.' : 'Nothing here yet.'}</li>}
         {shown.map((e) => (
           <li key={e.id} className="px-5 py-3.5 sm:flex sm:items-baseline sm:gap-5">
-            <time dateTime={new Date(e.at).toISOString()} className="block shrink-0 text-[13px] tabular-nums text-ink-3 sm:w-36">{when.format(e.at)}</time>
+            <time dateTime={new Date(e.at).toISOString()} className="block shrink-0 text-[0.8125rem] tabular-nums text-ink-3 sm:w-36">{when.format(e.at)}</time>
             <div className="min-w-0 flex-1">
-              <p className="break-words text-[15px] font-medium text-ink">{say(e)}</p>
-              <p className="mt-0.5 break-all text-[13px] text-ink-3">
+              <p className="break-words text-[0.9375rem] font-medium text-ink">{say(e)}</p>
+              <p className="mt-0.5 break-all text-[0.8125rem] text-ink-3">
                 {e.area === 'account' ? 'Customer' : e.by}
                 {e.vendorId ? ` · ${shops[e.vendorId] ?? e.vendorId}` : ''}
               </p>

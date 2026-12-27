@@ -350,7 +350,7 @@ export function CounterOrderSheet({
                     value={line.note ?? ''}
                     onChange={(e) => setLineNote(line.item.id, e.target.value)}
                     placeholder="Cooking note (optional)"
-                    className="mt-1.5 h-11 w-full rounded-[10px] bg-surface px-3 text-[14px] text-ink outline-none placeholder:text-ink-3 ring-1 ring-inset ring-line/60 focus:ring-accent/40"
+                    className="mt-1.5 h-11 w-full rounded-[10px] bg-surface px-3 text-[0.875rem] text-ink outline-none placeholder:text-ink-3 ring-1 ring-inset ring-line/60 focus:ring-accent/40"
                   />
                 </li>
               ))}

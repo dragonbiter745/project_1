@@ -97,7 +97,7 @@ function Row({ label, value, mono }: { label: string; value: ReactNode; mono?: b
   return (
     <div className="flex justify-between gap-4 px-4 py-2.5">
       <dt className="shrink-0 text-ink-3">{label}</dt>
-      <dd className={cx('min-w-0 break-all text-right font-medium text-ink', mono && 'font-mono text-[13px]')}>{value}</dd>
+      <dd className={cx('min-w-0 break-all text-right font-medium text-ink', mono && 'font-mono text-[0.8125rem]')}>{value}</dd>
     </div>
   );
 }

@@ -78,7 +78,7 @@ export function StaffLogin({ title, subtitle, onSubmit, scene, corner, exiting =
       >
         {corner && <div className="absolute right-4 top-4">{corner}</div>}
         <BrandMark size="lg" />
-        <h1 className="mt-6 font-display text-[30px] font-bold leading-tight text-ink">{title}</h1>
+        <h1 className="mt-6 font-display text-[1.875rem] font-bold leading-tight text-ink">{title}</h1>
         <p className="mt-1.5 text-sm text-ink-3">{subtitle}</p>
         <div className="mt-6 space-y-4">
           <div className="space-y-1.5">

@@ -200,14 +200,14 @@ export default function Money({ vendorId }: { vendorId: string }) {
   return (
     <div className={cx('space-y-4 md:space-y-5', loading && report && 'opacity-60 transition-opacity')} aria-busy={loading}>
       <header>
-        <h1 className="font-display text-[28px] font-bold leading-none tracking-tight text-ink md:text-[34px]">Money</h1>
-        <p className="mt-1 text-[13px] text-ink-3">GST included · updates each time you open it</p>
+        <h1 className="font-display text-[1.75rem] font-bold leading-none tracking-tight text-ink md:text-[2.125rem]">Money</h1>
+        <p className="mt-1 text-[0.8125rem] text-ink-3">GST included · updates each time you open it</p>
       </header>
 
       <div className="flex flex-wrap items-center gap-2.5">
         <div className="flex rounded-full bg-surface p-1 ring-1 ring-inset ring-line-strong" role="group" aria-label="Period">
           {GRAINS.map(([g, l]) => (
-            <button key={g} type="button" aria-pressed={grain === g} onClick={() => go(g)} className={cx('pressable h-10 rounded-full px-5 text-[14.5px] font-bold', grain === g ? 'bg-ink text-white' : 'text-ink-2')}>
+            <button key={g} type="button" aria-pressed={grain === g} onClick={() => go(g)} className={cx('pressable h-10 rounded-full px-5 text-[0.9062rem] font-bold', grain === g ? 'bg-ink text-white' : 'text-ink-2')}>
               {l}
             </button>
           ))}
@@ -216,22 +216,22 @@ export default function Money({ vendorId }: { vendorId: string }) {
           <button type="button" aria-label="Earlier" onClick={() => setAnchor(p.prevAnchor)} className="pressable grid h-9 w-9 place-items-center rounded-full bg-surface-2">
             <ChevronLeft className="h-4 w-4" />
           </button>
-          <span className="px-2 text-center text-[15px] font-bold text-ink">{p.label}</span>
+          <span className="px-2 text-center text-[0.9375rem] font-bold text-ink">{p.label}</span>
           <button type="button" aria-label="Later" disabled={p.nextAnchor > today} onClick={() => setAnchor(p.nextAnchor)} className="pressable grid h-9 w-9 place-items-center rounded-full bg-surface-2 disabled:opacity-30">
             <ChevronRight className="h-4 w-4" />
           </button>
         </div>
-        <button type="button" role="switch" aria-checked={compare} onClick={() => setCompare((c) => !c)} className="pressable flex h-12 items-center gap-2.5 rounded-[14px] bg-surface px-4 text-[14px] font-bold text-ink ring-1 ring-inset ring-ink">
+        <button type="button" role="switch" aria-checked={compare} onClick={() => setCompare((c) => !c)} className="pressable flex h-12 items-center gap-2.5 rounded-[14px] bg-surface px-4 text-[0.875rem] font-bold text-ink ring-1 ring-inset ring-ink">
           <span className={cx('grid h-5 w-5 place-items-center rounded-md', compare ? 'bg-ink text-white' : 'ring-1 ring-inset ring-line-strong')}>{compare && <Check className="h-3.5 w-3.5" />}</span>
           Compare with <b>{p.prevLabel}</b>
         </button>
-        <button type="button" onClick={exportDays} disabled={!report} className="pressable hidden h-12 items-center rounded-[14px] bg-accent-tint px-5 text-[14px] font-bold text-accent-ink ring-1 ring-inset ring-accent-line disabled:opacity-50 md:inline-flex">
+        <button type="button" onClick={exportDays} disabled={!report} className="pressable hidden h-12 items-center rounded-[14px] bg-accent-tint px-5 text-[0.875rem] font-bold text-accent-ink ring-1 ring-inset ring-accent-line disabled:opacity-50 md:inline-flex">
           Download report
         </button>
       </div>
 
       {error && (
-        <div role="alert" className="flex items-center justify-between gap-3 rounded-[14px] bg-danger-tint px-4 py-3 text-[14px] text-danger">
+        <div role="alert" className="flex items-center justify-between gap-3 rounded-[14px] bg-danger-tint px-4 py-3 text-[0.875rem] text-danger">
           {error}
           <button type="button" onClick={() => setTick((t) => t + 1)} className="pressable font-bold underline">
             Try again
@@ -254,11 +254,11 @@ export default function Money({ vendorId }: { vendorId: string }) {
           <Card className="p-5">
             <div className="flex flex-wrap items-start justify-between gap-3">
               <div>
-                <h2 className="text-[18px] font-bold tracking-tight text-ink">
+                <h2 className="text-[1.125rem] font-bold tracking-tight text-ink">
                   {metricName} by {unit} · {p.label}
                 </h2>
                 {compare && before && (
-                  <p className="mt-1 flex items-center gap-3 text-[12.5px] text-ink-3">
+                  <p className="mt-1 flex items-center gap-3 text-[0.7812rem] text-ink-3">
                     <span className="flex items-center gap-1.5"><i className="h-2.5 w-2.5 rounded-sm bg-accent" /> {grain === 'month' ? monthOnly.format(utc(p.from)) : 'This period'}</span>
                     <span className="flex items-center gap-1.5"><i className="h-2.5 w-2.5 rounded-sm bg-[#E3D8CB]" /> {p.prevLabel}</span>
                   </p>
@@ -266,7 +266,7 @@ export default function Money({ vendorId }: { vendorId: string }) {
               </div>
               <div className="flex rounded-[12px] bg-surface-2 p-1" role="group" aria-label="Chart shows">
                 {METRICS.map(([m, l]) => (
-                  <button key={m} type="button" aria-pressed={metric === m} onClick={() => setMetric(m)} className={cx('pressable h-9 rounded-[9px] px-3.5 text-[13.5px] font-bold', metric === m ? 'bg-ink text-white' : 'text-ink-2')}>
+                  <button key={m} type="button" aria-pressed={metric === m} onClick={() => setMetric(m)} className={cx('pressable h-9 rounded-[9px] px-3.5 text-[0.8438rem] font-bold', metric === m ? 'bg-ink text-white' : 'text-ink-2')}>
                     {l}
                   </button>
                 ))}
@@ -277,7 +277,7 @@ export default function Money({ vendorId }: { vendorId: string }) {
                 <div key={x.key} className="relative flex h-full min-w-0 flex-1 items-end justify-center gap-px" title={`${title(x.key)}: ${mFmt(x.v)}${x.was !== null && compare ? ` (before: ${mFmt(x.was)})` : ''}`}>
                   {compare && x.was !== null && <div className="w-1/2 rounded-t-[3px] bg-[#E3D8CB]" style={{ height: `${(x.was / max) * 100}%` }} />}
                   <div className={cx('rounded-t-[3px]', compare && x.was !== null ? 'w-1/2' : 'w-full', best && x.key === best.key && metric === 'food' ? 'bg-[#C2410C]' : 'bg-accent')} style={{ height: `${(x.v / max) * 100}%`, minHeight: x.v > 0 ? 3 : 0 }} />
-                  {(points.length <= 12 || i % 5 === 0 || i === points.length - 1) && <span className="absolute -bottom-6 text-[11px] text-ink-3">{axis(x.key)}</span>}
+                  {(points.length <= 12 || i % 5 === 0 || i === points.length - 1) && <span className="absolute -bottom-6 text-[0.75rem] text-ink-3">{axis(x.key)}</span>}
                 </div>
               ))}
             </div>
@@ -286,7 +286,7 @@ export default function Money({ vendorId }: { vendorId: string }) {
 
           <div className="grid gap-4 md:grid-cols-3 md:gap-5">
             <Card className="p-5">
-              <h2 className="mb-3 text-[17px] font-bold text-ink">Best and slowest</h2>
+              <h2 className="mb-3 text-[1.0625rem] font-bold text-ink">Best and slowest</h2>
               <div className="space-y-2.5">
                 <Row tone="bg-ready-tint" k={`Best ${unit}: ${bucketNo(best)}`} v={best ? fmt(food(best)) : '—'} />
                 <Row tone="bg-danger-tint" k={`Slowest ${unit}: ${bucketNo(slow)}`} v={slow ? fmt(food(slow)) : '—'} />
@@ -294,7 +294,7 @@ export default function Money({ vendorId }: { vendorId: string }) {
               </div>
             </Card>
             <Card className="p-5">
-              <h2 className="mb-3 text-[17px] font-bold text-ink">Top dishes by money</h2>
+              <h2 className="mb-3 text-[1.0625rem] font-bold text-ink">Top dishes by money</h2>
               {dishes ? (
                 dishes.length === 0 ? (
                   <p className="text-sm text-ink-3">No sales in this period.</p>
@@ -302,7 +302,7 @@ export default function Money({ vendorId }: { vendorId: string }) {
                   <ol className="space-y-3">
                     {dishes.map((d) => (
                       <li key={d.name}>
-                        <div className="flex justify-between gap-2 text-[14px]">
+                        <div className="flex justify-between gap-2 text-[0.875rem]">
                           <b className="min-w-0 truncate text-ink">{d.name}</b>
                           <span className="shrink-0 text-ink-2"><b className="text-ink">{fmt(d.paise)}</b> · {d.qty} sold</span>
                         </div>
@@ -314,23 +314,23 @@ export default function Money({ vendorId }: { vendorId: string }) {
               ) : (
                 <div>
                   <p className="text-sm text-ink-3">This reads every order of the period once, so it only runs when you ask.</p>
-                  <button type="button" onClick={() => void workOutDishes()} disabled={dishesBusy} className="pressable mt-3 h-10 rounded-[12px] bg-accent-tint px-4 text-[14px] font-bold text-accent-ink ring-1 ring-inset ring-accent-line disabled:opacity-60">
+                  <button type="button" onClick={() => void workOutDishes()} disabled={dishesBusy} className="pressable mt-3 h-10 rounded-[12px] bg-accent-tint px-4 text-[0.875rem] font-bold text-accent-ink ring-1 ring-inset ring-accent-line disabled:opacity-60">
                     {dishesBusy ? 'Working it out…' : 'Show top dishes'}
                   </button>
                 </div>
               )}
             </Card>
             <Card className="p-5">
-              <h2 className="mb-3 text-[17px] font-bold text-ink">Where the money came from</h2>
+              <h2 className="mb-3 text-[1.0625rem] font-bold text-ink">Where the money came from</h2>
               <div className="flex h-3.5 overflow-hidden rounded-full bg-surface-2">
                 <div className="bg-accent" style={{ width: `${now.food ? (report.salesPaise / now.food) * 100 : 0}%` }} />
                 <div className="bg-[rgb(var(--plum))]" style={{ width: `${now.food ? (report.counterSalesPaise / now.food) * 100 : 0}%` }} />
               </div>
-              <div className="mt-2 flex justify-between gap-2 text-[13px] text-ink">
+              <div className="mt-2 flex justify-between gap-2 text-[0.8125rem] text-ink">
                 <span><b>App</b> {fmt(report.salesPaise)} · {now.food ? Math.round((report.salesPaise / now.food) * 100) : 0}%</span>
                 <span><b>Counter</b> {fmt(report.counterSalesPaise)} · {now.food ? Math.round((report.counterSalesPaise / now.food) * 100) : 0}%</span>
               </div>
-              <dl className="mt-4 space-y-2 text-[14px] text-ink-2">
+              <dl className="mt-4 space-y-2 text-[0.875rem] text-ink-2">
                 <div className="flex justify-between gap-3"><dt>Refunded to diners</dt><dd className="font-bold text-ink">{fmt(report.refundsPaise)}</dd></div>
                 {report.shopRefundsPaise > 0 && <div className="flex justify-between gap-3"><dt>Refunds you paid (off your payout)</dt><dd className="font-bold text-ink">− {fmt(report.shopRefundsPaise)}</dd></div>}
                 <div className="flex justify-between gap-3"><dt>Court commission</dt><dd className="font-bold text-ink">{fmt(report.commissionPaise)}</dd></div>
@@ -341,15 +341,15 @@ export default function Money({ vendorId }: { vendorId: string }) {
           <Card>
             <div className="flex flex-wrap items-start justify-between gap-3 p-5 pb-3">
               <div>
-                <h2 className="text-[18px] font-bold tracking-tight text-ink">{hourly ? 'Hour by hour' : 'Day by day'} · {p.label}</h2>
-                <p className="mt-0.5 text-[13px] text-ink-3">Every {unit} in the period.{compare && before ? ` The last column compares earnings with ${p.prevLabel}.` : ''}</p>
+                <h2 className="text-[1.125rem] font-bold tracking-tight text-ink">{hourly ? 'Hour by hour' : 'Day by day'} · {p.label}</h2>
+                <p className="mt-0.5 text-[0.8125rem] text-ink-3">Every {unit} in the period.{compare && before ? ` The last column compares earnings with ${p.prevLabel}.` : ''}</p>
               </div>
-              <button type="button" onClick={exportDays} className="pressable h-10 rounded-[12px] bg-accent-tint px-4 text-[14px] font-bold text-accent-ink ring-1 ring-inset ring-accent-line">Download CSV</button>
+              <button type="button" onClick={exportDays} className="pressable h-10 rounded-[12px] bg-accent-tint px-4 text-[0.875rem] font-bold text-accent-ink ring-1 ring-inset ring-accent-line">Download CSV</button>
             </div>
             <div className="overflow-x-auto">
-              <table className="w-full min-w-[640px] text-right text-[14px] tabular-nums">
+              <table className="w-full min-w-[640px] text-right text-[0.875rem] tabular-nums">
                 <thead>
-                  <tr className="bg-surface-2/60 text-[11.5px] font-bold uppercase tracking-wider text-ink-3">
+                  <tr className="bg-surface-2/60 text-[0.75rem] font-bold uppercase tracking-wider text-ink-3">
                     <th className="px-5 py-2.5 text-left">{hourly ? 'Hour' : 'Day'}</th><th className="px-3 py-2.5">App orders</th><th className="px-3 py-2.5">Food sold</th><th className="px-3 py-2.5">Counter</th><th className="px-3 py-2.5">Commission</th><th className="px-3 py-2.5">Earnings</th>{compare && before && <th className="px-5 py-2.5">Vs before</th>}
                   </tr>
                 </thead>
@@ -378,25 +378,25 @@ export default function Money({ vendorId }: { vendorId: string }) {
 
           <div className="grid gap-4 md:grid-cols-[1fr_1.1fr] md:gap-5">
             <Card className="p-5">
-              <p className="text-[14px] font-bold text-ink-2">Due from the court</p>
-              <p className="mt-1 font-display text-[40px] font-bold leading-none tabular-nums text-ink">{fmt(Math.max(0, report.balanceDuePaise))}</p>
-              <p className="mt-1.5 text-[13px] text-ink-3">All time, after every payment you have received.</p>
-              <dl className="mt-4 space-y-2.5 text-[14.5px] text-ink">
+              <p className="text-[0.875rem] font-bold text-ink-2">Due from the court</p>
+              <p className="mt-1 font-display text-[2.5rem] font-bold leading-none tabular-nums text-ink">{fmt(Math.max(0, report.balanceDuePaise))}</p>
+              <p className="mt-1.5 text-[0.8125rem] text-ink-3">All time, after every payment you have received.</p>
+              <dl className="mt-4 space-y-2.5 text-[0.9062rem] text-ink">
                 <Line k={`Paid online (app) · ${report.orders} orders`} v={fmt(report.salesPaise)} />
                 <Line k={`Paid at your counter · ${report.counterOrders} orders`} v={fmt(report.counterSalesPaise)} />
                 <Line k="Court commission" v={`− ${fmt(report.commissionPaise)}`} accent />
                 <Line k="Paid to you this period" v={fmt(report.paidOutPaise)} />
               </dl>
-              <p className="mt-4 text-[12.5px] leading-relaxed text-ink-3">You already hold counter cash, so the commission on it is taken from what the court pays you.</p>
+              <p className="mt-4 text-[0.7812rem] leading-relaxed text-ink-3">You already hold counter cash, so the commission on it is taken from what the court pays you.</p>
             </Card>
             <Card className="p-5">
-              <h2 className="text-[17px] font-bold text-ink">Payments received</h2>
-              <p className="mb-3 text-[13px] text-ink-3">Every transfer from the court in this period, with its bank reference.</p>
+              <h2 className="text-[1.0625rem] font-bold text-ink">Payments received</h2>
+              <p className="mb-3 text-[0.8125rem] text-ink-3">Every transfer from the court in this period, with its bank reference.</p>
               {received.length === 0 ? (
                 <p className="py-6 text-center text-sm text-ink-3">No payments in this period.</p>
               ) : (
-                <table className="w-full text-left text-[14px] tabular-nums">
-                  <thead><tr className="text-[11.5px] font-bold uppercase tracking-wider text-ink-3"><th className="py-2">Date</th><th className="py-2">Amount</th><th className="py-2">Reference</th></tr></thead>
+                <table className="w-full text-left text-[0.875rem] tabular-nums">
+                  <thead><tr className="text-[0.75rem] font-bold uppercase tracking-wider text-ink-3"><th className="py-2">Date</th><th className="py-2">Amount</th><th className="py-2">Reference</th></tr></thead>
                   <tbody>
                     {received.map((x) => (
                       <tr key={x.id} className="border-t border-line/60"><td className="py-3 font-bold text-ink">{longDay.format(utc(x.paidOn))}</td><td className="py-3 font-bold text-ink">{fmt(x.amountPaise)}</td><td className="py-3 text-ink-3">{x.reference}</td></tr>
@@ -411,17 +411,17 @@ export default function Money({ vendorId }: { vendorId: string }) {
           <Card>
             <div className="flex flex-wrap items-start justify-between gap-3 p-5 pb-3">
               <div>
-                <h2 className="text-[18px] font-bold tracking-tight text-ink">Orders in this period</h2>
-                <p className="mt-0.5 text-[13px] text-ink-3">Each order, the court's commission on it and what happened to it</p>
+                <h2 className="text-[1.125rem] font-bold tracking-tight text-ink">Orders in this period</h2>
+                <p className="mt-0.5 text-[0.8125rem] text-ink-3">Each order, the court's commission on it and what happened to it</p>
               </div>
               <div className="flex items-center gap-2.5">
-                <input value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Token or dish" aria-label="Search orders" className="h-10 w-40 rounded-[12px] bg-surface px-3.5 text-[14px] text-ink outline-none ring-1 ring-inset ring-line-strong placeholder:text-ink-3 focus:ring-2 focus:ring-accent md:w-56" />
-                <button type="button" onClick={() => void exportOrders()} className="pressable h-10 rounded-[12px] bg-accent-tint px-4 text-[14px] font-bold text-accent-ink ring-1 ring-inset ring-accent-line">Download CSV</button>
+                <input value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Token or dish" aria-label="Search orders" className="h-10 w-40 rounded-[12px] bg-surface px-3.5 text-[0.875rem] text-ink outline-none ring-1 ring-inset ring-line-strong placeholder:text-ink-3 focus:ring-2 focus:ring-accent md:w-56" />
+                <button type="button" onClick={() => void exportOrders()} className="pressable h-10 rounded-[12px] bg-accent-tint px-4 text-[0.875rem] font-bold text-accent-ink ring-1 ring-inset ring-accent-line">Download CSV</button>
               </div>
             </div>
             <div className="overflow-x-auto">
-              <table className="w-full min-w-[640px] text-left text-[14px]">
-                <thead><tr className="bg-surface-2/60 text-[11.5px] font-bold uppercase tracking-wider text-ink-3"><th className="px-5 py-2.5">Placed</th><th className="px-3 py-2.5">Token</th><th className="px-3 py-2.5">Items</th><th className="px-3 py-2.5">Paid</th><th className="px-3 py-2.5 text-right">Amount</th><th className="px-3 py-2.5 text-right">Commission</th><th className="px-5 py-2.5">Status</th></tr></thead>
+              <table className="w-full min-w-[640px] text-left text-[0.875rem]">
+                <thead><tr className="bg-surface-2/60 text-[0.75rem] font-bold uppercase tracking-wider text-ink-3"><th className="px-5 py-2.5">Placed</th><th className="px-3 py-2.5">Token</th><th className="px-3 py-2.5">Items</th><th className="px-3 py-2.5">Paid</th><th className="px-3 py-2.5 text-right">Amount</th><th className="px-3 py-2.5 text-right">Commission</th><th className="px-5 py-2.5">Status</th></tr></thead>
                 <tbody>
                   {shown.map((t) => {
                     const [text, tone] = statusOf(t);
@@ -433,7 +433,7 @@ export default function Money({ vendorId }: { vendorId: string }) {
                         <td className="px-3 py-3.5 text-ink-2">{paidBy(t)}</td>
                         <td className="px-3 py-3.5 text-right font-bold tabular-nums text-ink">{fmt(t.subtotalPaise)}</td>
                         <td className="px-3 py-3.5 text-right tabular-nums text-ink-3">{fmt(FAILED.has(t.status) ? 0 : t.commissionPaise ?? 0)}</td>
-                        <td className="px-5 py-3.5"><span className={cx('whitespace-nowrap rounded-lg px-2.5 py-1 text-[12.5px] font-bold', tone)}>{text}</span></td>
+                        <td className="px-5 py-3.5"><span className={cx('whitespace-nowrap rounded-lg px-2.5 py-1 text-[0.7812rem] font-bold', tone)}>{text}</span></td>
                       </tr>
                     );
                   })}
@@ -441,7 +441,7 @@ export default function Money({ vendorId }: { vendorId: string }) {
                 </tbody>
               </table>
             </div>
-            <div className="flex items-center justify-between border-t border-line/70 px-5 py-3 text-[13px] text-ink-3">
+            <div className="flex items-center justify-between border-t border-line/70 px-5 py-3 text-[0.8125rem] text-ink-3">
               <span>Showing {shown.length}{cursor ? ' so far' : ''}</span>
               {cursor && (
                 <button type="button" onClick={() => void run(loadMore())} className="pressable font-bold text-accent-ink">
@@ -470,10 +470,10 @@ function Kpi({ label, value, delta, dark, goodWhenDown, className }: { label: st
   const good = d === null ? true : goodWhenDown ? d <= 0 : d >= 0;
   return (
     <div className={cx('rounded-[20px] p-4 md:p-5', dark ? 'bg-[rgb(var(--plum))] text-[rgb(var(--plum-ink))]' : 'bg-surface ring-1 ring-inset ring-line/70', className)}>
-      <p className={cx('text-[13px]', dark ? 'opacity-75' : 'text-ink-3')}>{label}</p>
-      <p className="mt-1.5 font-display text-[26px] font-bold leading-none tabular-nums md:text-[30px]">{value}</p>
+      <p className={cx('text-[0.8125rem]', dark ? 'opacity-75' : 'text-ink-3')}>{label}</p>
+      <p className="mt-1.5 font-display text-[1.625rem] font-bold leading-none tabular-nums md:text-[1.875rem]">{value}</p>
       {delta && (
-        <p className={cx('mt-2 text-[12px] font-bold', d === null ? 'opacity-60' : good ? (dark ? 'text-[#7CF0B0]' : 'text-ready') : dark ? 'text-[#FFB4A8]' : 'text-danger')}>
+        <p className={cx('mt-2 text-[0.75rem] font-bold', d === null ? 'opacity-60' : good ? (dark ? 'text-[#7CF0B0]' : 'text-ready') : dark ? 'text-[#FFB4A8]' : 'text-danger')}>
           {d === null ? 'Nothing before to compare' : `${d >= 0 ? '▲' : '▼'} ${Math.abs(d)}% vs ${delta[2]}`}
         </p>
       )}
@@ -483,7 +483,7 @@ function Kpi({ label, value, delta, dark, goodWhenDown, className }: { label: st
 
 function Row({ tone, k, v }: { tone: string; k: string; v: string }) {
   return (
-    <div className={cx('flex justify-between gap-3 rounded-[12px] px-3.5 py-2.5 text-[14px] text-ink', tone)}>
+    <div className={cx('flex justify-between gap-3 rounded-[12px] px-3.5 py-2.5 text-[0.875rem] text-ink', tone)}>
       <span>{k}</span>
       <b className="tabular-nums">{v}</b>
     </div>

@@ -79,7 +79,7 @@ function Row({ icon: Icon, tone, label, hint, onClick }: { icon: LucideIcon; ton
           <Icon className="h-5 w-5" strokeWidth={2} />
         </span>
         <span className="min-w-0 flex-1">
-          <span className="block text-[16px] font-extrabold text-ink">{label}</span>
+          <span className="block text-[1rem] font-extrabold text-ink">{label}</span>
           <span className="block truncate text-sm text-ink-3">{hint}</span>
         </span>
         <ChevronRight className="h-5 w-5 shrink-0 text-ink-3" strokeWidth={2} />

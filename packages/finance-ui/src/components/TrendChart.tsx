@@ -59,7 +59,7 @@ export function TrendChart({ points, granularity, format, axis, label, height = 
         {ticks.map((t) => (
           <g key={t}>
             <line x1={PAD.left} x2={width - PAD.right} y1={y(t)} y2={y(t)} stroke="rgb(var(--line))" strokeWidth={1} />
-            <text x={PAD.left - 10} y={y(t)} dy="0.32em" textAnchor="end" className="fill-ink-3 text-[11px] tabular-nums">
+            <text x={PAD.left - 10} y={y(t)} dy="0.32em" textAnchor="end" className="fill-ink-3 text-[0.75rem] tabular-nums">
               {axis(t)}
             </text>
           </g>
@@ -79,7 +79,7 @@ export function TrendChart({ points, granularity, format, axis, label, height = 
             <g key={p.key}>
               {d && <path d={d} fill="rgb(var(--accent))" opacity={hover === null || hover === i ? 1 : 0.38} style={{ transition: 'opacity 150ms ease' }} />}
               {i % every === 0 && (
-                <text x={cx} y={height - 10} textAnchor="middle" className="fill-ink-3 text-[11px]">
+                <text x={cx} y={height - 10} textAnchor="middle" className="fill-ink-3 text-[0.75rem]">
                   {bucketLabel(p.key, granularity)}
                 </text>
               )}

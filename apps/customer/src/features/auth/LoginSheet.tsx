@@ -116,22 +116,22 @@ export function LoginSheet({ session }: { session: PickupSession | null }) {
       {mode === 'choose' ? (
         <div className="space-y-3">
           <ConsentCheck consent={consent} className="pb-1" />
-          <button type="button" disabled={googlePending} onClick={() => void google()} className="pressable flex h-[54px] w-full items-center justify-center gap-3 rounded-[14px] border border-line bg-surface text-[16px] font-extrabold text-ink disabled:opacity-60">
+          <button type="button" disabled={googlePending} onClick={() => void google()} className="pressable flex min-h-[3.375rem] w-full items-center justify-center gap-3 rounded-[14px] border border-line bg-surface text-[1rem] font-extrabold text-ink disabled:opacity-60">
             <GoogleMark /> {googlePending ? t('Signing in…') : t('Continue with Google')}
           </button>
-          <button type="button" onClick={() => setMode('signup')} className="pressable h-[54px] w-full rounded-[14px] bg-accent text-[16px] font-extrabold text-ink">
+          <button type="button" onClick={() => setMode('signup')} className="pressable min-h-[3.375rem] w-full rounded-[14px] bg-accent text-[1rem] font-extrabold text-ink">
             {t('Create free account')}
           </button>
-          <button type="button" onClick={() => setMode('login')} className="pressable h-[54px] w-full rounded-[14px] border border-line bg-surface text-[16px] font-extrabold text-ink">
+          <button type="button" onClick={() => setMode('login')} className="pressable min-h-[3.375rem] w-full rounded-[14px] border border-line bg-surface text-[1rem] font-extrabold text-ink">
             {t('I already have an account')}
           </button>
           {!required && (
-            <button type="button" onClick={close} className="pressable h-11 w-full text-[14.5px] font-bold text-ink-3">
+            <button type="button" onClick={close} className="pressable h-11 w-full text-[0.9062rem] font-bold text-ink-3">
               {t('Continue as guest')}
             </button>
           )}
           <div className="rounded-[20px] border border-line bg-surface p-4">
-            <p className="mb-3 text-[17px] font-extrabold text-ink">{t('With your account')}</p>
+            <p className="mb-3 text-[1.0625rem] font-extrabold text-ink">{t('With your account')}</p>
             <PerkList />
           </div>
         </div>

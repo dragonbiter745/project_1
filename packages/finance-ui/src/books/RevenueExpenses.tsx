@@ -331,7 +331,7 @@ export function RevenueExpenses({ range, report: { report }, books, go }: PagePr
                       </td>
                       <td className="px-3 py-3 text-ink-2">{expenseLabel(e.category ?? '')}</td>
                       <td className="px-3 py-3 text-ink-2">{nameOf(e.paidBy)}</td>
-                      <td className="px-3 py-3 font-mono text-[13px] text-ink-3">{e.reference ?? ''}</td>
+                      <td className="px-3 py-3 font-mono text-[0.8125rem] text-ink-3">{e.reference ?? ''}</td>
                       <td className={cx('px-3 py-3 text-right font-semibold tabular-nums', off ? 'line-through' : 'text-ink')}>{formatPaise(e.amountPaise, true)}</td>
                       <td className="py-2 pl-3 pr-5 text-right">
                         {!off && (

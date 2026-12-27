@@ -17,7 +17,7 @@ export function ForgotPassword({ email, onSend, help }: { email: string; onSend:
     }
   };
   return (
-    <div className="mt-3 text-[14px] leading-relaxed text-ink-2">
+    <div className="mt-3 text-[0.875rem] leading-relaxed text-ink-2">
       {state === 'sent' ? (
         <p role="status" className="rounded-[12px] bg-ready-tint px-4 py-3 font-semibold text-ready">
           If {email.trim()} has a login here, a link to choose a new password is on its way. Check spam too. {help}

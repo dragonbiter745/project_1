@@ -273,7 +273,7 @@ function ShopAccess(props: {
           <div className="min-w-0">
             <h2 className="truncate font-display text-xl font-bold text-ink">{vendor.name}</h2>
             <p className="text-xs text-ink-3">{off ? 'Switched off' : `Tokens start at ${vendor.code}-001`}</p>
-            {!vendor.fssai && !off && <p className="text-[13px] font-semibold text-prep">No food licence number yet</p>}
+            {!vendor.fssai && !off && <p className="text-[0.8125rem] font-semibold text-prep">No food licence number yet</p>}
           </div>
         </div>
         <div className="flex shrink-0 gap-1.5">
@@ -476,7 +476,7 @@ function InviteSheet({ open, initial, vendors, onClose, onSent }: { open: boolea
                 <input type="radio" name="role" checked={role === r} onChange={() => setRole(r)} className="mt-1 accent-[rgb(var(--accent-ink))]" />
                 <span>
                   <span className="block text-sm font-semibold text-ink">{VENDOR_LOGIN_LABEL[r]}</span>
-                  <span className="block text-[13px] text-ink-2">{ROLE_HELP[r]}</span>
+                  <span className="block text-[0.8125rem] text-ink-2">{ROLE_HELP[r]}</span>
                 </span>
               </label>
             ))}

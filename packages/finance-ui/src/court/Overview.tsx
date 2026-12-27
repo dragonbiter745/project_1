@@ -119,7 +119,7 @@ export function Overview({ range, canAct, report: { report, loading, error, relo
             <Wallet className="h-4 w-4 text-prep" />
             <span id="owed-title">Still owed to shops</span>
           </p>
-          <p className={cx('mt-3 text-[34px] font-semibold leading-none tracking-tight tabular-nums', r.balanceDuePaise > 0 ? 'text-ink' : 'text-ink-3')}>{money(Math.max(0, r.balanceDuePaise))}</p>
+          <p className={cx('mt-3 text-[2.125rem] font-semibold leading-none tracking-tight tabular-nums', r.balanceDuePaise > 0 ? 'text-ink' : 'text-ink-3')}>{money(Math.max(0, r.balanceDuePaise))}</p>
           <p className="mt-1.5 text-sm text-ink-3">All time, after every payout recorded.</p>
           <ul className="mt-4 divide-y divide-line/80 border-y border-line/80">
             {owing.length === 0 ? (

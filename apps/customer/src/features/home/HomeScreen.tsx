@@ -70,11 +70,11 @@ export function HomeScreen() {
         className="pressable mx-4 mb-3 mt-1 flex min-h-[52px] w-[calc(100%-2rem)] items-center gap-2.5 rounded-2xl border-[1.5px] border-ink bg-surface px-4 py-2 text-left shadow-[0_3px_0_rgb(var(--ink))] lg:hidden"
       >
         <Search className="h-5 w-5 shrink-0 text-ink" strokeWidth={2.4} aria-hidden />
-        <span className="text-[15px] text-ink-2">{t('Search a dish: dosa, tea, biriyani')}</span>
+        <span className="text-[0.9375rem] text-ink-2">{t('Search a dish: dosa, tea, biriyani')}</span>
       </button>
 
       {maintenance && (
-        <p role="status" className="mx-4 mb-3 rounded-[16px] bg-danger-tint px-4 py-3 text-[14.5px] leading-snug text-ink ring-1 ring-inset ring-danger/20">
+        <p role="status" className="mx-4 mb-3 rounded-[16px] bg-danger-tint px-4 py-3 text-[0.9062rem] leading-snug text-ink ring-1 ring-inset ring-danger/20">
           <b>{t('Ordering is paused for now.')}</b> {t('You can keep browsing. Your cart is saved.')}
         </p>
       )}
@@ -92,10 +92,10 @@ export function HomeScreen() {
         <section className="mt-[22px] px-4" aria-labelledby="home-picks">
           <div className="flex flex-wrap items-center justify-between gap-3">
             <div>
-              <h2 id="home-picks" className="font-display text-[22px] font-extrabold leading-tight text-ink">
+              <h2 id="home-picks" className="font-display text-[1.375rem] font-extrabold leading-tight text-ink">
                 {tab === 'favourites' ? t('Favourites') : t(MEAL_LABELS[tab])}
               </h2>
-              <p className="mt-0.5 text-[14px] text-ink-3">{tab === 'favourites' ? t('Picked by the shops') : t('Most ordered first')}</p>
+              <p className="mt-0.5 text-[0.875rem] text-ink-3">{tab === 'favourites' ? t('Picked by the shops') : t('Most ordered first')}</p>
             </div>
             <VegSwitch />
           </div>
@@ -108,7 +108,7 @@ export function HomeScreen() {
       )}
       {picks.length === 0 && court.length > 0 && (
         <div className="mt-[22px] flex flex-wrap items-center justify-between gap-3 px-4">
-          <p className="text-[15px] text-ink-2">{vegOnly ? t('No veg dishes here right now.') : t('Nothing is listed for this meal yet.')}</p>
+          <p className="text-[0.9375rem] text-ink-2">{vegOnly ? t('No veg dishes here right now.') : t('Nothing is listed for this meal yet.')}</p>
           <VegSwitch />
         </div>
       )}
@@ -140,7 +140,7 @@ function TopBar() {
         <img src="/qrave-wordmark.png" alt="Qrave" width="420" height="149" className="block h-[26px] w-auto select-none" draggable={false} />
       </a>
       <div className="flex items-center gap-2">
-        <button type="button" onClick={() => show('look')} aria-label={t('Language and text size')} className="pressable flex h-11 items-center gap-1 rounded-full border border-line-strong bg-surface px-3 text-[14px] font-bold text-ink">
+        <button type="button" onClick={() => show('look')} aria-label={t('Language and text size')} className="pressable flex h-11 items-center gap-1 rounded-full border border-line-strong bg-surface px-3 text-[0.875rem] font-bold text-ink">
           {LANGS.map((l) => (
             <span key={l.key} lang={l.key} className={l.key === lang ? 'text-ink underline decoration-2 underline-offset-4' : 'text-ink-3'}>
               {l.short}
@@ -148,7 +148,7 @@ function TopBar() {
           ))}
         </button>
         {!member && (
-          <button type="button" onClick={() => showLogin()} className="pressable h-11 rounded-full bg-[rgb(var(--plum))] px-4 text-[14px] font-bold text-[#FFD9B8]">
+          <button type="button" onClick={() => showLogin()} className="pressable h-11 rounded-full bg-[rgb(var(--plum))] px-4 text-[0.875rem] font-bold text-[#FFD9B8]">
             {t('Sign in')}
           </button>
         )}
@@ -181,7 +181,7 @@ function Hero({ court, open, meal, cats, bubbles }: HeroProps) {
   const only = court.length === 1 ? court[0] : undefined;
   const waits = open.map((s) => s.vendor.defaultPrepMin).filter((n) => n > 0);
   const [low, high] = [Math.min(...waits), Math.max(...waits)];
-  const chip = 'flex min-h-[30px] items-center rounded-full bg-white/10 px-3 py-1 text-[13px] font-semibold';
+  const chip = 'flex min-h-[30px] items-center rounded-full bg-white/10 px-3 py-1 text-[0.8125rem] font-semibold';
   return (
     <section aria-label={t('Now serving')} className="relative mx-4 overflow-hidden rounded-3xl bg-[rgb(var(--plum))] px-[18px] pb-4 pt-[18px] text-[rgb(var(--plum-ink))]">
       <div className="absolute -right-[26px] top-[22px] h-[170px] w-[170px]" aria-hidden>
@@ -189,13 +189,13 @@ function Hero({ court, open, meal, cats, bubbles }: HeroProps) {
         {b && <DishPhoto url={b.url} tone={b.tone} className="absolute right-0 top-[86px] h-[92px] w-[92px] rounded-full border-4 border-[rgb(var(--plum))]" />}
       </div>
       <div className="relative">
-        <p className="flex items-center gap-2 text-[13px] font-bold text-[#FFB27A]">
+        <p className="flex items-center gap-2 text-[0.8125rem] font-bold text-[#FFB27A]">
           <span className={cx('h-2 w-2 rounded-full', open.length ? 'bg-[#3DDC84] shadow-[0_0_0_4px_rgba(61,220,132,0.2)]' : 'bg-[#FFB27A]')} aria-hidden />
           {open.length ? t('Now serving') : t('Menu')} · {meal === 'favourites' ? t('Favourites') : t(MEAL_LABELS[meal])}
         </p>
-        <h1 className={cx('mt-2.5 max-w-[14rem] font-display font-extrabold leading-[1] tracking-[-0.02em] [overflow-wrap:anywhere]', title.length > 24 ? 'text-[30px]' : 'text-[38px]')}>{title}</h1>
+        <h1 className={cx('mt-2.5 max-w-[14rem] font-display font-extrabold leading-[1] tracking-[-0.02em] [overflow-wrap:anywhere]', title.length > 24 ? 'text-[1.875rem]' : 'text-[2.375rem]')}>{title}</h1>
         {court.length > 0 && (
-          <p className="mt-2.5 max-w-[13rem] text-[14px] leading-[1.4] text-[#E9D6CC]">
+          <p className="mt-2.5 max-w-[13rem] text-[0.875rem] leading-[1.4] text-[#E9D6CC]">
             {only ? `${only.vendor.name}. ${shopLine(only.vendor, only.state === 'paused' && only.vendor.acceptingOrders)}.` : open.length ? t('{n} of {total} shops open now.', { n: open.length, total: court.length }) : t('No shop is open right now. You can still look around.')}
           </p>
         )}
@@ -215,7 +215,7 @@ function MealTabs({ now, value, onChange }: { now: MealKey; value: TabKey; onCha
       {MEAL_KEYS.map((k) => (
         <button key={k} type="button" aria-pressed={value === k} onClick={() => onChange(k)} className={pill(value === k)}>
           {t(MEAL_LABELS[k])}
-          {k === now && <span className="ml-1.5 rounded-full bg-[#3DDC84] px-1.5 py-0.5 text-[12px] font-extrabold text-[#0B3D1F]">{t('Now')}</span>}
+          {k === now && <span className="ml-1.5 rounded-full bg-[#3DDC84] px-1.5 py-0.5 text-[0.75rem] font-extrabold text-[#0B3D1F]">{t('Now')}</span>}
         </button>
       ))}
       <button type="button" aria-pressed={value === 'favourites'} onClick={() => onChange('favourites')} className={pill(value === 'favourites')}>
@@ -250,10 +250,10 @@ function OrderAgain() {
   return (
     <section className="px-4 pt-[18px]" aria-labelledby="home-again">
       <div className="flex items-center justify-between">
-        <h2 id="home-again" className="font-display text-[22px] font-extrabold text-ink">
+        <h2 id="home-again" className="font-display text-[1.375rem] font-extrabold text-ink">
           {t('Order again')}
         </h2>
-        <button type="button" onClick={() => showHub()} className="min-h-11 px-1 text-[14px] font-bold text-[#A8370A]">
+        <button type="button" onClick={() => showHub()} className="min-h-11 px-1 text-[0.875rem] font-bold text-[#A8370A]">
           {t('All my orders')}
         </button>
       </div>
@@ -264,12 +264,12 @@ function OrderAgain() {
             <li key={o.id} className="flex min-w-0 items-center gap-3 rounded-2xl border border-line bg-surface p-2.5">
               {img ? <img src={img} alt="" className="h-12 w-12 shrink-0 rounded-xl object-cover" /> : <span className="h-12 w-12 shrink-0 rounded-xl bg-surface-2" aria-hidden />}
               <div className="min-w-0 flex-1">
-                <p className="line-clamp-2 text-[14.5px] font-bold leading-tight text-ink">{o.items.map((i) => i.name).join(', ')}</p>
-                <p className="mt-0.5 text-[13px] text-ink-3">
+                <p className="line-clamp-2 text-[0.9062rem] font-bold leading-tight text-ink">{o.items.map((i) => i.name).join(', ')}</p>
+                <p className="mt-0.5 text-[0.8125rem] text-ink-3">
                   {dayWord(o.createdAt)} · {formatPaise(o.totals.totalPaise)}
                 </p>
               </div>
-              <button type="button" onClick={() => again(o)} aria-label={`${t('Order again')}: ${o.items.map((i) => i.name).join(', ')}`} className="pressable min-h-11 shrink-0 rounded-[12px] border-[1.5px] border-[#C2410C] bg-accent-tint px-3 text-[14px] font-bold text-accent-ink">
+              <button type="button" onClick={() => again(o)} aria-label={`${t('Order again')}: ${o.items.map((i) => i.name).join(', ')}`} className="pressable min-h-11 shrink-0 rounded-[12px] border-[1.5px] border-[#C2410C] bg-accent-tint px-3 text-[0.875rem] font-bold text-accent-ink">
                 {t('Again')}
               </button>
             </li>
@@ -295,33 +295,33 @@ function Craving({ sections, manyShops, onUnder }: { sections: CourtSection[]; m
   const about = (c: CourtSection) => `${manyShops ? `${c.vendor.name} · ` : ''}${count(c.items.length, 'dish', 'dishes')} · ${t('from {price}', { price: formatPaise(Math.min(...c.items.map((i) => i.pricePaise))) })}`;
   return (
     <section className="px-4 pt-[26px]" aria-labelledby="home-craving">
-      <h2 id="home-craving" className="font-display text-[22px] font-extrabold text-ink">
+      <h2 id="home-craving" className="font-display text-[1.375rem] font-extrabold text-ink">
         {t('What are you craving?')}
       </h2>
       <div className="mt-3 grid auto-rows-[minmax(6.5rem,auto)] grid-cols-3 gap-2">
         <button type="button" onClick={() => open(big)} className="pressable relative col-span-2 row-span-2 flex flex-col items-start justify-start overflow-hidden rounded-[20px] p-3.5 text-left" style={{ background: 'rgb(var(--tile-1))' }}>
           <DishPhoto url={photoOf(big.items)} tone={big.tone} className="absolute -bottom-3.5 -right-[18px] h-[140px] w-[160px] rounded-full border-[5px] border-bg" />
           <span className="relative block font-display text-2xl font-extrabold leading-none text-[#3B1A06]">{cleanLabel(big.name)}</span>
-          <span className="relative mt-1.5 block text-[13px] font-semibold text-[#6B3110]">{about(big)}</span>
+          <span className="relative mt-1.5 block text-[0.8125rem] font-semibold text-[#6B3110]">{about(big)}</span>
         </button>
         {small.map((c, i) => (
           <button key={`${c.vendor.id}-${c.id}`} type="button" onClick={() => open(c)} className="pressable relative flex flex-col items-start justify-start overflow-hidden rounded-[20px] p-2.5 text-left" style={{ background: `rgb(var(${TILE_COLOURS[(i + 1) % TILE_COLOURS.length]}))` }}>
             <DishPhoto url={photoOf(c.items)} tone={c.tone} className="absolute -bottom-3 -right-2.5 h-[62px] w-[62px] rounded-full" />
-            <span className="relative block text-[14px] font-extrabold leading-[1.15] text-ink">{cleanLabel(c.name)}</span>
-            {manyShops && <span className="relative mt-0.5 block text-[12px] font-semibold leading-tight text-ink-2">{c.vendor.name}</span>}
+            <span className="relative block text-[0.875rem] font-extrabold leading-[1.15] text-ink">{cleanLabel(c.name)}</span>
+            {manyShops && <span className="relative mt-0.5 block text-[0.75rem] font-semibold leading-tight text-ink-2">{c.vendor.name}</span>}
           </button>
         ))}
         {wide && (
           <button type="button" onClick={() => open(wide)} className="pressable relative col-span-2 flex flex-col items-start justify-start overflow-hidden rounded-[20px] bg-[rgb(var(--plum))] px-3.5 py-3 text-left text-[rgb(var(--plum-ink))]">
             <DishPhoto url={photoOf(wide.items)} tone={wide.tone} className="absolute -right-2 top-4 h-[76px] w-[76px] rounded-full border-[3px] border-[rgb(var(--plum))]" />
-            <span className="relative block max-w-[70%] text-[15px] font-extrabold">{cleanLabel(wide.name)}</span>
-            <span className="relative mt-[3px] block max-w-[70%] text-[13px] text-[#E9D6CC]">{about(wide)}</span>
+            <span className="relative block max-w-[70%] text-[0.9375rem] font-extrabold">{cleanLabel(wide.name)}</span>
+            <span className="relative mt-[3px] block max-w-[70%] text-[0.8125rem] text-[#E9D6CC]">{about(wide)}</span>
           </button>
         )}
         {under && (
           <button type="button" onClick={onUnder} className="pressable flex flex-col justify-between rounded-[20px] bg-accent p-2.5 text-left text-ink">
-            <span className="text-[13px] font-bold">{t('Budget')}</span>
-            <span className="font-display text-[22px] font-extrabold leading-[0.95]">{t('Under ₹50')}</span>
+            <span className="text-[0.8125rem] font-bold">{t('Budget')}</span>
+            <span className="font-display text-[1.375rem] font-extrabold leading-[0.95]">{t('Under ₹50')}</span>
           </button>
         )}
       </div>
@@ -342,10 +342,10 @@ function Budget({ shops, onAll, manyShops }: { shops: CourtShop[]; onAll: () => 
   return (
     <section className="mx-4 mt-[26px] rounded-3xl bg-accent p-4" aria-labelledby="home-budget">
       <div className="flex items-center justify-between gap-2">
-        <h2 id="home-budget" className="font-display text-[22px] font-extrabold leading-tight text-ink">
+        <h2 id="home-budget" className="font-display text-[1.375rem] font-extrabold leading-tight text-ink">
           {t('Snack break under ₹50')}
         </h2>
-        <button type="button" onClick={onAll} aria-label={t('See every dish under ₹50')} className="flex min-h-11 shrink-0 items-center gap-1 text-[14px] font-extrabold text-ink">
+        <button type="button" onClick={onAll} aria-label={t('See every dish under ₹50')} className="flex min-h-11 shrink-0 items-center gap-1 text-[0.875rem] font-extrabold text-ink">
           {t('See all')} <ArrowRight className="h-3.5 w-3.5" strokeWidth={2.6} aria-hidden />
         </button>
       </div>
@@ -355,8 +355,8 @@ function Budget({ shops, onAll, manyShops }: { shops: CourtShop[]; onAll: () => 
             <button type="button" onClick={() => openDish({ item, vendorId: section.vendor.id, section: cleanLabel(section.name), tone: section.tone })} className="pressable flex h-full w-full items-center gap-2.5 rounded-2xl bg-bg p-1.5 text-left">
               <DishPhoto url={item.imageUrl} tone={section.tone} className="h-14 w-14 shrink-0 rounded-xl" />
               <span className="min-w-0">
-                <span className="line-clamp-2 text-[13.5px] font-bold leading-tight text-ink">{item.name}</span>
-                <span className="block text-[13px] font-semibold tabular-nums text-ink-2">
+                <span className="line-clamp-2 text-[0.8438rem] font-bold leading-tight text-ink">{item.name}</span>
+                <span className="block text-[0.8125rem] font-semibold tabular-nums text-ink-2">
                   {formatPaise(item.pricePaise)}
                   {manyShops ? ` · ${section.vendor.name}` : ''}
                 </span>
@@ -379,19 +379,19 @@ function SpecialCard({ shop }: { shop: CourtShop }) {
     <section aria-label={`${t("Today's special")}: ${item.name}`} className="relative mx-4 mt-5 overflow-hidden rounded-3xl bg-[rgb(var(--plum))] text-[rgb(var(--plum-ink))]">
       {item.imageUrl && <img src={item.imageUrl} alt="" className="block h-[170px] w-full object-cover" loading="lazy" />}
       <div className="p-4">
-        <p className="text-[13px] font-extrabold text-[#FFB27A]">
+        <p className="text-[0.8125rem] font-extrabold text-[#FFB27A]">
           {t("Today's special")} · {shop.vendor.name}
         </p>
-        <h2 className="mt-1 font-display text-[24px] font-extrabold leading-tight">
+        <h2 className="mt-1 font-display text-[1.5rem] font-extrabold leading-tight">
           <button type="button" onClick={() => openDish({ item, vendorId: shop.vendor.id, section: cleanLabel(section.name), tone: section.tone })} className="text-left after:absolute after:inset-0">
             {item.name}
           </button>
         </h2>
-        {special.note && <p className="mt-1 text-[14.5px] opacity-90">{special.note}</p>}
+        {special.note && <p className="mt-1 text-[0.9062rem] opacity-90">{special.note}</p>}
         <div className="mt-3 flex items-center justify-between gap-3">
           <p className="flex items-baseline gap-2">
-            <b className="font-display text-[22px] tabular-nums">{formatPaise(item.pricePaise)}</b>
-            <span className="text-[14px]">{item.veg ? t('Veg') : t('Non-veg')}</span>
+            <b className="font-display text-[1.375rem] tabular-nums">{formatPaise(item.pricePaise)}</b>
+            <span className="text-[0.875rem]">{item.veg ? t('Veg') : t('Non-veg')}</span>
           </p>
           <AddControl item={item} vendorId={shop.vendor.id} state={shop.state} soldOut={Boolean(shop.soldOut[item.id])} className="z-[1] w-[132px]" />
         </div>

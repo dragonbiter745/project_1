@@ -72,12 +72,12 @@ export function OrdersScreen() {
       {orders.length > 0 && (
         <dl className="mb-4 grid grid-cols-2 gap-2.5">
           <div className="rounded-[18px] border border-line bg-surface px-4 py-3">
-            <dt className="text-[13px] text-ink-3">{t('Orders')}</dt>
-            <dd className="font-display text-[26px] font-extrabold tabular-nums text-ink">{paidOrders.length}</dd>
+            <dt className="text-[0.8125rem] text-ink-3">{t('Orders')}</dt>
+            <dd className="font-display text-[1.625rem] font-extrabold tabular-nums text-ink">{paidOrders.length}</dd>
           </div>
           <div className="rounded-[18px] border border-line bg-surface px-4 py-3">
-            <dt className="text-[13px] text-ink-3">{t('Spent')}</dt>
-            <dd className="font-display text-[26px] font-extrabold tabular-nums text-ink">{formatPaise(spent)}</dd>
+            <dt className="text-[0.8125rem] text-ink-3">{t('Spent')}</dt>
+            <dd className="font-display text-[1.625rem] font-extrabold tabular-nums text-ink">{formatPaise(spent)}</dd>
           </div>
         </dl>
       )}
@@ -157,8 +157,8 @@ export function OrderCard({ order, shops, onOpen }: { order: Order; shops: strin
           )}
         </span>
         <span className="min-w-0">
-          <span className="block text-[15.5px] font-extrabold leading-snug text-ink [overflow-wrap:anywhere]">{summary}</span>
-          <span className="mt-0.5 block text-[12.5px] tabular-nums text-ink-3">
+          <span className="block text-[0.9688rem] font-extrabold leading-snug text-ink [overflow-wrap:anywhere]">{summary}</span>
+          <span className="mt-0.5 block text-[0.7812rem] tabular-nums text-ink-3">
             {dayFormat.format(order.createdAt)}, {timeFormat.format(order.createdAt)} · {shortOrderNo(order.id)} · {formatPaise(order.totals.totalPaise)}
           </span>
         </span>
@@ -168,20 +168,20 @@ export function OrderCard({ order, shops, onOpen }: { order: Order; shops: strin
           <Pill tone={status.tone}>{status.label}</Pill>
         </span>
         {isPaid(order) && (
-          <button type="button" onClick={() => push({ name: 'receipt', id: order.id })} className="pressable h-11 rounded-[12px] border border-line px-4 text-[14px] font-bold text-ink">
+          <button type="button" onClick={() => push({ name: 'receipt', id: order.id })} className="pressable h-11 rounded-[12px] border border-line px-4 text-[0.875rem] font-bold text-ink">
             {t('Receipt')}
           </button>
         )}
         {order.status === 'PENDING_PAYMENT' ? (
-          <button type="button" onClick={() => track(order.id, closeHub)} className="pressable inline-flex h-11 items-center rounded-[12px] border-[1.5px] border-[#C2410C] bg-accent-tint px-4 text-[14px] font-extrabold text-accent-ink">
+          <button type="button" onClick={() => track(order.id, closeHub)} className="pressable inline-flex h-11 items-center rounded-[12px] border-[1.5px] border-[#C2410C] bg-accent-tint px-4 text-[0.875rem] font-extrabold text-accent-ink">
             {t('Check payment')}
           </button>
         ) : isLive(order) ? (
-          <button type="button" onClick={() => track(order.id, closeHub)} className="pressable inline-flex h-11 items-center gap-1.5 rounded-[12px] border-[1.5px] border-[#C2410C] bg-accent-tint px-4 text-[14px] font-extrabold text-accent-ink">
+          <button type="button" onClick={() => track(order.id, closeHub)} className="pressable inline-flex h-11 items-center gap-1.5 rounded-[12px] border-[1.5px] border-[#C2410C] bg-accent-tint px-4 text-[0.875rem] font-extrabold text-accent-ink">
             <Radio className="h-4 w-4" />{' '}{t('Track')}
           </button>
         ) : (
-          <button type="button" onClick={() => reorder(order, closeHub)} className="pressable inline-flex h-11 items-center gap-1.5 rounded-[12px] border-[1.5px] border-[#C2410C] bg-accent-tint px-4 text-[14px] font-extrabold text-accent-ink">
+          <button type="button" onClick={() => reorder(order, closeHub)} className="pressable inline-flex h-11 items-center gap-1.5 rounded-[12px] border-[1.5px] border-[#C2410C] bg-accent-tint px-4 text-[0.875rem] font-extrabold text-accent-ink">
             <RotateCcw className="h-4 w-4" />{' '}{t('Reorder')}
           </button>
         )}

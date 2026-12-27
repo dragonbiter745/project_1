@@ -43,8 +43,8 @@ export function ActiveOrderBar() {
               {ready.length ? <CheckCircle2 className="h-5 w-5" strokeWidth={2} aria-hidden /> : allClosed ? <CircleAlert className="h-5 w-5" strokeWidth={2} aria-hidden /> : <ChefHat className="h-5 w-5" strokeWidth={1.75} aria-hidden />}
             </span>
             <span className="min-w-0 flex-1">
-              <span className="block text-[15px] font-bold leading-tight text-ink">{title}</span>
-              {summary && <span className="line-clamp-2 text-[13px] text-ink-2">{summary}</span>}
+              <span className="block text-[0.9375rem] font-bold leading-tight text-ink">{title}</span>
+              {summary && <span className="line-clamp-2 text-[0.8125rem] text-ink-2">{summary}</span>}
             </span>
             <span className="inline-flex min-h-11 shrink-0 items-center rounded-full bg-ink px-4 text-sm font-semibold text-white">{t('Open')}</span>
           </button>

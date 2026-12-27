@@ -14,7 +14,7 @@ const text = (n) => (n && ts.isStringLiteralLike(n) ? n.text : null);
 // Tables whose words reach t() through a variable carry this mark on the line above.
 const MARK = /@translated/;
 
-for (const file of files(join(app, 'src')).filter((f) => !f.includes('/i18n/'))) {
+for (const file of [...files(join(app, 'src')), ...files(resolve('packages/ui/src'))].filter((f) => !f.includes('/i18n/'))) {
   const src = readFileSync(file, 'utf8');
   const sf = ts.createSourceFile(file, src, ts.ScriptTarget.Latest, true, ts.ScriptKind.TSX);
   const strings = (n, all) => {
@@ -32,7 +32,7 @@ for (const file of files(join(app, 'src')).filter((f) => !f.includes('/i18n/')))
     else if (text(n)) out.push(text(n));
   };
   (function visit(n) {
-    if (ts.isCallExpression(n) && n.expression.getText() === 't' && n.arguments[0]) {
+    if (ts.isCallExpression(n) && /^(t|word)$/.test(n.expression.getText()) && n.arguments[0]) {
       const out = [];
       branches(n.arguments[0], out);
       out.forEach((k) => add(k, file));

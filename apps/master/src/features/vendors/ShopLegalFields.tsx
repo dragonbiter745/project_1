@@ -33,7 +33,7 @@ function Line({ label, hint, children }: { label: string; hint?: string; childre
     <label className="block">
       <span className="block text-sm font-medium text-ink">{label}</span>
       <span className="mt-1.5 block">{children}</span>
-      {hint && <span className="mt-1 block text-[13px] text-ink-3">{hint}</span>}
+      {hint && <span className="mt-1 block text-[0.8125rem] text-ink-3">{hint}</span>}
     </label>
   );
 }

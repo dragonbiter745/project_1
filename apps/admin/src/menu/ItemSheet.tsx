@@ -123,7 +123,7 @@ function ItemForm({ target, categories, vendorId, onDone }: { target: ItemTarget
               aria-pressed={veg === v}
               onClick={() => setVeg(v)}
               className={cx(
-                'pressable flex h-11 items-center justify-center gap-2 rounded-[12px] px-5 text-[15px] font-bold ring-1 ring-inset transition-colors',
+                'pressable flex h-11 items-center justify-center gap-2 rounded-[12px] px-5 text-[0.9375rem] font-bold ring-1 ring-inset transition-colors',
                 veg === v ? (v ? 'bg-ready-tint text-ready ring-ready/40' : 'bg-danger-tint text-danger ring-danger/40') : 'bg-surface text-ink-2 ring-line-strong'
               )}
             >
@@ -139,18 +139,18 @@ function ItemForm({ target, categories, vendorId, onDone }: { target: ItemTarget
 
       <fieldset>
         <legend className="text-sm font-medium text-ink">Contains (for people with allergies)</legend>
-        <p className="mt-0.5 text-[13px] text-ink-3">Only tick what you are sure of. If you leave this empty, customers are told to ask at the counter.</p>
+        <p className="mt-0.5 text-[0.8125rem] text-ink-3">Only tick what you are sure of. If you leave this empty, customers are told to ask at the counter.</p>
         <div className="mt-2 flex flex-wrap gap-2">
           {(Object.keys(ALLERGENS) as AllergenKey[]).map((k) => {
             const on = Boolean(allergens?.includes(k));
             return (
-              <button key={k} type="button" aria-pressed={on} onClick={() => setAllergens((a) => (on ? (a ?? []).filter((x) => x !== k) : [...(a ?? []), k]))} className={cx('pressable h-11 rounded-full px-4 text-[14px] font-semibold ring-1 ring-inset', on ? 'bg-prep-tint text-prep ring-prep/40' : 'bg-surface text-ink-2 ring-line-strong')}>
+              <button key={k} type="button" aria-pressed={on} onClick={() => setAllergens((a) => (on ? (a ?? []).filter((x) => x !== k) : [...(a ?? []), k]))} className={cx('pressable h-11 rounded-full px-4 text-[0.875rem] font-semibold ring-1 ring-inset', on ? 'bg-prep-tint text-prep ring-prep/40' : 'bg-surface text-ink-2 ring-line-strong')}>
                 {ALLERGENS[k]}
               </button>
             );
           })}
         </div>
-        <label className="mt-2 flex min-h-11 cursor-pointer items-center gap-2.5 text-[14px] text-ink">
+        <label className="mt-2 flex min-h-11 cursor-pointer items-center gap-2.5 text-[0.875rem] text-ink">
           <input type="checkbox" checked={allergens !== null && allergens.length === 0} onChange={(e) => setAllergens(e.target.checked ? [] : null)} className="h-5 w-5 accent-[rgb(var(--accent-ink))]" />
           I checked: it contains none of these
         </label>
@@ -178,7 +178,7 @@ function ItemForm({ target, categories, vendorId, onDone }: { target: ItemTarget
 
       <FormError text={error} />
       {oddPrice && item && (
-        <p role="alert" className="rounded-[14px] bg-prep-tint px-4 py-3 text-[15px] font-semibold leading-snug text-prep">
+        <p role="alert" className="rounded-[14px] bg-prep-tint px-4 py-3 text-[0.9375rem] font-semibold leading-snug text-prep">
           The price goes from {formatPaise(item.pricePaise)} to {formatPaise(parseRupees(price) ?? 0)}. Is that right? Customers pay the new price from now on.
         </p>
       )}
@@ -188,7 +188,7 @@ function ItemForm({ target, categories, vendorId, onDone }: { target: ItemTarget
       {item &&
         (confirmRemove ? (
           <div className="space-y-2">
-            <p className="text-center text-[14px] font-semibold text-ink">Remove it from the menu?</p>
+            <p className="text-center text-[0.875rem] font-semibold text-ink">Remove it from the menu?</p>
             <div className="grid grid-cols-2 gap-2">
               <button type="button" className={OUTLINE_BUTTON + ' !h-[52px] !rounded-[14px] !w-full'} onClick={() => setConfirmRemove(false)} disabled={saving}>
                 Keep it

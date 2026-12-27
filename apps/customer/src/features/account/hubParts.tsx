@@ -59,7 +59,7 @@ export function Panel({
         </IconButton>
       </header>
       <div className="hub-scroll min-h-0 flex-1 overflow-y-auto overscroll-contain px-4 pb-10 pt-2">
-        <h1 className="mb-4 font-display text-[34px] font-extrabold leading-[1.05] tracking-tight text-ink">{title}</h1>
+        <h1 className="mb-4 font-display text-[2.125rem] font-extrabold leading-[1.05] tracking-tight text-ink">{title}</h1>
         {children}
       </div>
       {footer && <div className="safe-bottom shrink-0 border-t border-line bg-surface px-4 pt-3">{footer}</div>}

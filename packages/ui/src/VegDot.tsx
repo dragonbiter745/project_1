@@ -1,4 +1,5 @@
 import React from 'react';
+import { word } from './kit/words';
 
 export interface VegDotProps {
   veg: boolean;
@@ -16,8 +17,8 @@ export const VegDot: React.FC<VegDotProps> = ({ veg, size = 'md', className = ''
   return (
     <span
       role="img"
-      aria-label={veg ? 'Vegetarian' : 'Non-Vegetarian'}
-      title={veg ? 'Vegetarian' : 'Non-Vegetarian'}
+      aria-label={word(veg ? 'Veg' : 'Non-veg')}
+      title={word(veg ? 'Veg' : 'Non-veg')}
       className={`inline-flex items-center justify-center border-2 rounded-[3px] bg-white ${borderColor} ${boxDim} ${className}`}
     >
       {veg ? (

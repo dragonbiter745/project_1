@@ -76,7 +76,7 @@ export function SetPassword({ lookup, finish, onDone }: SetPasswordProps) {
             <span className="mt-6 grid h-12 w-12 place-items-center rounded-full bg-danger-tint text-danger">
               <Link2Off className="h-5 w-5" />
             </span>
-            <h1 className="mt-4 font-display text-[28px] font-bold leading-tight text-ink">This link no longer works</h1>
+            <h1 className="mt-4 font-display text-[1.75rem] font-bold leading-tight text-ink">This link no longer works</h1>
             <p className="mt-2 text-sm text-ink-3">{dead}</p>
           </div>
         ) : !info ? (
@@ -87,7 +87,7 @@ export function SetPassword({ lookup, finish, onDone }: SetPasswordProps) {
           </div>
         ) : (
           <form onSubmit={submit} noValidate>
-            <h1 className="mt-6 font-display text-[28px] font-bold leading-tight text-ink">Choose your password</h1>
+            <h1 className="mt-6 font-display text-[1.75rem] font-bold leading-tight text-ink">Choose your password</h1>
             <p className="mt-1.5 text-sm text-ink-3">
               {info.shopName} · {info.roleLabel}
             </p>

@@ -74,7 +74,7 @@ export function KitchenLoginForm() {
         {(id) => (
           <div className="relative">
             <input id={id} type={show ? 'text' : 'password'} className={`${inputClass} pr-12`} value={password} onChange={(e) => setPassword(e.target.value)} autoComplete="new-password" placeholder="At least 8 characters" />
-            <button type="button" onClick={() => setShow((s) => !s)} aria-label={show ? 'Hide password' : 'Show password'} className="absolute right-1 top-1/2 h-11 -translate-y-1/2 px-3 text-[14px] font-bold text-accent-ink">
+            <button type="button" onClick={() => setShow((s) => !s)} aria-label={show ? 'Hide password' : 'Show password'} className="absolute right-1 top-1/2 h-11 -translate-y-1/2 px-3 text-[0.875rem] font-bold text-accent-ink">
               {show ? 'Hide' : 'Show'}
             </button>
           </div>
@@ -85,11 +85,11 @@ export function KitchenLoginForm() {
         {saving ? 'Saving…' : 'Set kitchen password'}
       </button>
       {changed && (
-        <p role="status" className="flex items-start gap-2 rounded-[12px] bg-ready-tint px-3.5 py-3 text-[13.5px] text-ready">
+        <p role="status" className="flex items-start gap-2 rounded-[12px] bg-ready-tint px-3.5 py-3 text-[0.8438rem] text-ready">
           <Check className="mt-0.5 h-4 w-4 shrink-0" strokeWidth={2.6} /> Password changed. Tell your kitchen staff the new one.
         </p>
       )}
-      <p className="text-[12.5px] leading-relaxed text-ink-3">Change it when someone leaves, then sign out all kitchen devices below so their phone stops working too.</p>
+      <p className="text-[0.7812rem] leading-relaxed text-ink-3">Change it when someone leaves, then sign out all kitchen devices below so their phone stops working too.</p>
     </form>
   );
 }

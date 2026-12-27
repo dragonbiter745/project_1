@@ -212,7 +212,7 @@ function AddSheet({ open, onClose, onSent }: { open: boolean; onClose: () => voi
               <input type="radio" name="level" checked={level === l} onChange={() => setLevel(l)} className="mt-1 accent-[rgb(var(--accent-ink))]" />
               <span>
                 <span className="block text-sm font-semibold text-ink">{MASTER_LEVEL_LABEL[l]}</span>
-                <span className="block text-[13px] text-ink-2">{HELP[l]}</span>
+                <span className="block text-[0.8125rem] text-ink-2">{HELP[l]}</span>
               </span>
             </label>
           ))}

@@ -73,22 +73,22 @@ export function Overview() {
     <div className="space-y-5">
       <section className="rounded-[24px] bg-surface p-6 shadow-card ring-1 ring-inset ring-line/70" aria-labelledby="needs-you">
         <div className="mb-4 flex flex-wrap items-center gap-3">
-          <h2 id="needs-you" className="font-display text-[26px] font-extrabold tracking-tight text-ink">Needs you</h2>
-          {needs.length > 0 && <span className="rounded-full bg-[#FDE2E2] px-3 py-1 text-[12.5px] font-bold text-[#8A1C16]">{needs.length} open</span>}
-          <span className="ml-auto text-[13px] text-ink-3">Problems from every shop show here first.</span>
+          <h2 id="needs-you" className="font-display text-[1.625rem] font-extrabold tracking-tight text-ink">Needs you</h2>
+          {needs.length > 0 && <span className="rounded-full bg-[#FDE2E2] px-3 py-1 text-[0.7812rem] font-bold text-[#8A1C16]">{needs.length} open</span>}
+          <span className="ml-auto text-[0.8125rem] text-ink-3">Problems from every shop show here first.</span>
         </div>
         {needs.length === 0 ? (
-          <p className="rounded-[16px] bg-ready-tint px-5 py-6 text-center text-[15px] font-semibold text-ready">Nothing needs you right now.</p>
+          <p className="rounded-[16px] bg-ready-tint px-5 py-6 text-center text-[0.9375rem] font-semibold text-ready">Nothing needs you right now.</p>
         ) : (
           <ul className="space-y-3">
             {needs.map((n) => (
               <li key={n.key} className={cx('flex flex-wrap items-center gap-4 rounded-[18px] px-5 py-4 ring-1 ring-inset', TAG[n.tone].box)}>
-                <span className={cx('rounded-full px-3 py-1 text-[12px] font-extrabold', TAG[n.tone].chip)}>{TAG[n.tone].label}</span>
+                <span className={cx('rounded-full px-3 py-1 text-[0.75rem] font-extrabold', TAG[n.tone].chip)}>{TAG[n.tone].label}</span>
                 <div className="min-w-0 flex-1">
-                  <p className="text-[16px] font-extrabold text-ink">{n.title}</p>
-                  <p className="text-[13.5px] text-ink-2">{n.detail}</p>
+                  <p className="text-[1rem] font-extrabold text-ink">{n.title}</p>
+                  <p className="text-[0.8438rem] text-ink-2">{n.detail}</p>
                 </div>
-                <button type="button" onClick={() => go(n.to)} className="pressable h-11 rounded-[12px] bg-ink px-5 text-[14.5px] font-bold text-white">
+                <button type="button" onClick={() => go(n.to)} className="pressable h-11 rounded-[12px] bg-ink px-5 text-[0.9062rem] font-bold text-white">
                   {n.action}
                 </button>
               </li>
@@ -100,17 +100,17 @@ export function Overview() {
       <section aria-label="Today" className="grid grid-cols-2 gap-4 lg:grid-cols-4">
         {kpis.map((k) => (
           <div key={k.label} className={cx('rounded-[20px] bg-surface p-5 ring-inset', k.hot ? 'ring-2 ring-accent' : 'ring-1 ring-line/70')}>
-            <p className="text-[12px] font-extrabold uppercase tracking-wider text-ink-2">{k.label}</p>
-            <p className="mt-2 font-display text-[40px] font-extrabold leading-none tabular-nums text-ink">{k.value}</p>
-            <p className="mt-2 text-[13px] text-ink-3">{k.note}</p>
+            <p className="text-[0.75rem] font-extrabold uppercase tracking-wider text-ink-2">{k.label}</p>
+            <p className="mt-2 font-display text-[2.5rem] font-extrabold leading-none tabular-nums text-ink">{k.value}</p>
+            <p className="mt-2 text-[0.8125rem] text-ink-3">{k.note}</p>
           </div>
         ))}
       </section>
 
       <section aria-labelledby="shops-now">
         <div className="mb-3 flex items-baseline justify-between">
-          <h2 id="shops-now" className="font-display text-[26px] font-extrabold tracking-tight text-ink">Shops</h2>
-          <button type="button" onClick={() => go('shops')} className="text-[14px] font-bold text-accent-ink">Manage shops →</button>
+          <h2 id="shops-now" className="font-display text-[1.625rem] font-extrabold tracking-tight text-ink">Shops</h2>
+          <button type="button" onClick={() => go('shops')} className="text-[0.875rem] font-bold text-accent-ink">Manage shops →</button>
         </div>
         <ul className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
           {vendors.map((v) => {
@@ -121,12 +121,12 @@ export function Overview() {
             return (
               <li key={v.id} className={cx('rounded-[20px] bg-surface p-4 ring-inset', open ? 'ring-2 ring-[#9BDBB7]' : 'ring-1 ring-line/70')}>
                 <div className="flex items-start gap-3">
-                  <span aria-hidden className="grid h-11 w-11 shrink-0 place-items-center rounded-full bg-surface-2 text-[13px] font-extrabold text-ink-2">{v.code}</span>
+                  <span aria-hidden className="grid h-11 w-11 shrink-0 place-items-center rounded-full bg-surface-2 text-[0.8125rem] font-extrabold text-ink-2">{v.code}</span>
                   <div className="min-w-0 flex-1">
-                    <p className="truncate text-[17px] font-extrabold text-ink">{v.name}</p>
-                    <p className="text-[12.5px] text-ink-3">{active} active{late > 0 ? ` · ${late} late` : ''}</p>
+                    <p className="truncate text-[1.0625rem] font-extrabold text-ink">{v.name}</p>
+                    <p className="text-[0.7812rem] text-ink-3">{active} active{late > 0 ? ` · ${late} late` : ''}</p>
                   </div>
-                  <span className={cx('rounded-full px-2.5 py-1 text-[12px] font-bold', open ? 'bg-ready-tint text-ready' : 'bg-prep-tint text-prep')}>{open ? 'Live' : 'Paused'}</span>
+                  <span className={cx('rounded-full px-2.5 py-1 text-[0.75rem] font-bold', open ? 'bg-ready-tint text-ready' : 'bg-prep-tint text-prep')}>{open ? 'Live' : 'Paused'}</span>
                 </div>
               </li>
             );

@@ -315,12 +315,12 @@ export function Board({ vendorId, acceptSlaSec, prepMin, pins, alarmOn, phone, o
       {oldest && (
         <div role="alert" className={cx('flex shrink-0 items-center gap-3 px-5 py-2.5', waitedMin >= 2 ? 'bg-[#B3261E] text-white' : 'bg-[#FFE08A] text-[#5A3E00]')}>
           <TriangleAlert className="h-5 w-5 shrink-0" strokeWidth={2.4} aria-hidden />
-          <p className="min-w-0 flex-1 text-[16px] font-extrabold leading-snug">
+          <p className="min-w-0 flex-1 text-[1rem] font-extrabold leading-snug">
             {oldest.token} has waited {waitedMin} min.{' '}
             <span className="font-semibold">{waitedMin >= 2 ? 'Accept now or the customer is refunded.' : 'The customer has already paid.'}</span>
           </p>
           {phone && tab !== 'new' && (
-            <button type="button" onClick={() => goTo('new')} className="pressable h-11 shrink-0 rounded-full bg-white px-4 text-[14px] font-bold text-ink">
+            <button type="button" onClick={() => goTo('new')} className="pressable h-11 shrink-0 rounded-full bg-white px-4 text-[0.875rem] font-bold text-ink">
               Show
             </button>
           )}
@@ -408,10 +408,10 @@ export function Board({ vendorId, acceptSlaSec, prepMin, pins, alarmOn, phone, o
               >
                 <header className="flex items-start justify-between gap-3 px-4 pb-3 pt-4">
                   <div className="min-w-0">
-                    <h2 className={cx('font-display text-[26px] font-extrabold leading-tight tracking-tight', col.key === 'new' ? 'text-accent-ink' : col.key === 'ready' ? 'text-ready' : 'text-ink')}>{col.title}</h2>
-                    <p className="truncate text-[13px] text-ink-3">{col.hint}</p>
+                    <h2 className={cx('font-display text-[1.625rem] font-extrabold leading-tight tracking-tight', col.key === 'new' ? 'text-accent-ink' : col.key === 'ready' ? 'text-ready' : 'text-ink')}>{col.title}</h2>
+                    <p className="truncate text-[0.8125rem] text-ink-3">{col.hint}</p>
                   </div>
-                  <span key={col.list.length} className={cx('tick grid h-10 min-w-10 place-items-center rounded-[12px] px-2.5 font-mono text-[18px] font-extrabold tabular-nums', col.key === 'new' && col.list.length > 0 ? 'bg-accent text-ink' : col.key === 'ready' ? 'text-ready' : 'bg-[#EDE3D8] text-ink-2')}>
+                  <span key={col.list.length} className={cx('tick grid h-10 min-w-10 place-items-center rounded-[12px] px-2.5 font-mono text-[1.125rem] font-extrabold tabular-nums', col.key === 'new' && col.list.length > 0 ? 'bg-accent text-ink' : col.key === 'ready' ? 'text-ready' : 'bg-[#EDE3D8] text-ink-2')}>
                     {col.list.length}
                   </span>
                 </header>
@@ -442,7 +442,7 @@ export function Board({ vendorId, acceptSlaSec, prepMin, pins, alarmOn, phone, o
                   u.run();
                   dropUndo(u.id);
                 }}
-                className="pressable h-11 rounded-full bg-white/15 px-5 text-[15px] font-bold"
+                className="pressable h-11 rounded-full bg-white/15 px-5 text-[0.9375rem] font-bold"
               >
                 Undo
               </button>
@@ -465,21 +465,21 @@ function MakeNow({ tickets, ready }: { tickets: SubOrder[]; ready: SubOrder[] })
   const avg = waits.length ? waits.reduce((a, b) => a + b, 0) / waits.length : null;
   return (
     <aside aria-label="To make now" className="hidden min-h-0 flex-col rounded-[24px] bg-surface p-4 ring-1 ring-inset ring-line/60 lg:flex">
-      <p className="text-[12px] font-extrabold uppercase tracking-wider text-ink-2">To make now</p>
-      <p className="text-[12.5px] text-ink-3">All new and cooking tickets, added up</p>
+      <p className="text-[0.75rem] font-extrabold uppercase tracking-wider text-ink-2">To make now</p>
+      <p className="text-[0.7812rem] text-ink-3">All new and cooking tickets, added up</p>
       <ul className="mt-3 min-h-0 flex-1 space-y-3 overflow-y-auto">
         {list.map(([name, n]) => (
-          <li key={name} className="flex items-center justify-between gap-3 text-[16px] font-bold text-ink">
+          <li key={name} className="flex items-center justify-between gap-3 text-[1rem] font-bold text-ink">
             <span className="min-w-0 leading-snug [overflow-wrap:anywhere]">{name}</span>
-            <span className="font-display text-[22px] font-extrabold tabular-nums text-accent-ink">{n}</span>
+            <span className="font-display text-[1.375rem] font-extrabold tabular-nums text-accent-ink">{n}</span>
           </li>
         ))}
         {list.length === 0 && <li className="text-sm text-ink-3">Nothing to make right now.</li>}
       </ul>
       <div className="mt-3 border-t border-line pt-3">
-        <p className="text-[13px] font-bold text-ink">Avg ready time</p>
-        <p className="font-mono text-[26px] font-extrabold text-ink">
-          {avg === null ? '—' : `${Math.floor(avg / 60_000)}m ${String(Math.round((avg % 60_000) / 1000)).padStart(2, '0')}s`} <span className="font-sans text-[12px] font-normal text-ink-3">on the counter now</span>
+        <p className="text-[0.8125rem] font-bold text-ink">Avg ready time</p>
+        <p className="font-mono text-[1.625rem] font-extrabold text-ink">
+          {avg === null ? '—' : `${Math.floor(avg / 60_000)}m ${String(Math.round((avg % 60_000) / 1000)).padStart(2, '0')}s`} <span className="font-sans text-[0.75rem] font-normal text-ink-3">on the counter now</span>
         </p>
       </div>
     </aside>

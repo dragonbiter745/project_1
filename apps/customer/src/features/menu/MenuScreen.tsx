@@ -118,7 +118,7 @@ export default function MenuScreen({ target }: MenuScreenProps) {
   }, [sections]);
   const current = active || sections[0]?.id || '';
 
-  const chip = 'pressable h-11 shrink-0 rounded-full px-4 text-[14.5px] font-bold ring-1 ring-inset';
+  const chip = 'pressable h-11 shrink-0 rounded-full px-4 text-[0.9062rem] font-bold ring-1 ring-inset';
 
   return (
     <>
@@ -140,10 +140,10 @@ export default function MenuScreen({ target }: MenuScreenProps) {
               {vendor.logoUrl ? (
                 <img src={thumbUrlOf(vendor.logoUrl) ?? vendor.logoUrl} alt="" width={52} height={52} className="h-[52px] w-[52px] rounded-full object-cover" />
               ) : (
-                <span className="grid h-[52px] w-[52px] place-items-center rounded-full bg-white/15 text-[17px] font-extrabold">{vendor.code}</span>
+                <span className="grid h-[52px] w-[52px] place-items-center rounded-full bg-white/15 text-[1.0625rem] font-extrabold">{vendor.code}</span>
               )}
-              <h1 ref={titleRef} className="mt-3 font-display text-[40px] font-extrabold leading-none tracking-tight">{vendor.name}</h1>
-              <div className="mt-4 flex flex-wrap gap-2 text-[13px] font-bold">
+              <h1 ref={titleRef} className="mt-3 font-display text-[2.5rem] font-extrabold leading-none tracking-tight">{vendor.name}</h1>
+              <div className="mt-4 flex flex-wrap gap-2 text-[0.8125rem] font-bold">
                 <span className={cx('inline-flex items-center gap-1.5 rounded-full px-3 py-1.5', open ? 'bg-ready text-white' : 'bg-white/15')}>
                   <i className={cx('h-2 w-2 rounded-full', open ? 'bg-white' : 'bg-white/60')} />
                   {shopLine(vendor, maintenance)}
@@ -152,8 +152,8 @@ export default function MenuScreen({ target }: MenuScreenProps) {
                 {allVeg && <span className="rounded-full bg-white/10 px-3 py-1.5">{t('100% veg')}</span>}
                 {menu && <span className="rounded-full bg-white/10 px-3 py-1.5">{count(dishCount, 'dish', 'dishes')}</span>}
               </div>
-              {vendor.counterNote && <p className="mt-3 text-[14px] leading-snug">{t('Counter')}: {vendor.counterNote}</p>}
-              {vendor.fssai && <p className="mt-1 text-[13px] text-white/80">FSSAI {vendor.fssai}</p>}
+              {vendor.counterNote && <p className="mt-3 text-[0.875rem] leading-snug">{t('Counter')}: {vendor.counterNote}</p>}
+              {vendor.fssai && <p className="mt-1 text-[0.8125rem] text-white/80">FSSAI {vendor.fssai}</p>}
             </div>
           ) : (
             <Skeleton className="mt-6 h-32 w-3/4 rounded-2xl bg-white/10" />
@@ -167,7 +167,7 @@ export default function MenuScreen({ target }: MenuScreenProps) {
             <button type="button" tabIndex={collapsed ? 0 : -1} onClick={() => go({ name: 'home' })} aria-label={t('Home')} className="pressable grid h-11 w-11 shrink-0 place-items-center rounded-full">
               <ChevronLeft className="h-6 w-6" strokeWidth={2.4} />
             </button>
-            <span className={cx('min-w-0 flex-1 truncate font-display text-[19px] font-extrabold tracking-tight transition-[opacity,transform] duration-300 ease-[cubic-bezier(0.23,1,0.32,1)]', collapsed ? 'translate-y-0 opacity-100' : 'translate-y-2 opacity-0')}>{vendor?.name}</span>
+            <span className={cx('min-w-0 flex-1 truncate font-display text-[1.1875rem] font-extrabold tracking-tight transition-[opacity,transform] duration-300 ease-[cubic-bezier(0.23,1,0.32,1)]', collapsed ? 'translate-y-0 opacity-100' : 'translate-y-2 opacity-0')}>{vendor?.name}</span>
             <button type="button" tabIndex={collapsed ? 0 : -1} onClick={() => openSearch()} aria-label={t('Search dishes')} className="pressable grid h-11 w-11 shrink-0 place-items-center rounded-full">
               <Search className="h-5 w-5" strokeWidth={2.4} />
             </button>
@@ -191,7 +191,7 @@ export default function MenuScreen({ target }: MenuScreenProps) {
             </div>
           )}
           {!open && !maintenance && vendor && (
-            <div role="status" className="mt-3 flex items-center gap-2 rounded-xl bg-prep-tint px-3 py-2 text-[13px] text-ink-2">
+            <div role="status" className="mt-3 flex items-center gap-2 rounded-xl bg-prep-tint px-3 py-2 text-[0.8125rem] text-ink-2">
               <Store className="h-4 w-4 shrink-0 text-prep" strokeWidth={2} />
               <p className="min-w-0 leading-snug">
                 <span className="font-semibold text-ink">{shopLine(vendor)}.</span> {t('You can still look at the menu.')}
@@ -215,7 +215,7 @@ export default function MenuScreen({ target }: MenuScreenProps) {
             <p className="mt-4 text-base font-semibold text-ink">
               {target?.underPaise ? t('Nothing under {price} at {shop}', { price: formatPaise(target.underPaise), shop: vendor?.name ?? '' }) : vegOnly ? t('No veg dishes at {shop}', { shop: vendor?.name ?? '' }) : t('{shop} has no dishes on its menu yet.', { shop: vendor?.name ?? '' })}
             </p>
-            {vegOnly && <p className="mt-1 text-[14px] text-ink-3">{t('Veg only is on. Turn it off to see every dish.')}</p>}
+            {vegOnly && <p className="mt-1 text-[0.875rem] text-ink-3">{t('Veg only is on. Turn it off to see every dish.')}</p>}
             {(vegOnly || target?.underPaise) && (
               <Button
                 variant="outline"
@@ -236,10 +236,10 @@ export default function MenuScreen({ target }: MenuScreenProps) {
             return (
               <section key={cat.id} id={shelfDomId(cat.id)} aria-labelledby={`${shelfDomId(cat.id)}-h`} className="px-4 pt-6">
                 <div className="mb-3 flex items-baseline justify-between gap-3">
-                  <h2 id={`${shelfDomId(cat.id)}-h`} tabIndex={-1} className="font-display text-[26px] outline-none font-extrabold leading-tight tracking-tight text-ink">
+                  <h2 id={`${shelfDomId(cat.id)}-h`} tabIndex={-1} className="font-display text-[1.625rem] outline-none font-extrabold leading-tight tracking-tight text-ink">
                     {label}
                   </h2>
-                  <span className="shrink-0 text-[13px] text-ink-3">{count(cat.items.length, 'dish', 'dishes')}</span>
+                  <span className="shrink-0 text-[0.8125rem] text-ink-3">{count(cat.items.length, 'dish', 'dishes')}</span>
                 </div>
                 <ul className="grid gap-2.5 md:grid-cols-2">
                   {byPopularity(cat.items, popular).map((item) => (

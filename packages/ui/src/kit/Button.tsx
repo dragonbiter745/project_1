@@ -16,9 +16,10 @@ const variants: Record<Variant, string> = {
 };
 
 const sizes: Record<Size, string> = {
-  sm: 'h-9 px-3.5 text-sm gap-1.5',
-  md: 'h-11 px-4 text-base gap-2',
-  lg: 'h-[52px] px-6 text-md gap-2',
+  // Small for a mouse; a finger always gets 44 px.
+  sm: 'min-h-9 px-3.5 py-1 text-sm gap-1.5 [@media(pointer:coarse)]:min-h-11',
+  md: 'min-h-11 px-4 py-1.5 text-base gap-2',
+  lg: 'min-h-[3.25rem] px-5 py-2 text-md gap-2',
 };
 
 export interface ButtonProps extends ButtonHTMLAttributes<HTMLButtonElement> {
@@ -60,7 +61,7 @@ export function Button({
     >
       <span
         className={cx(
-          'inline-flex items-center gap-[inherit] whitespace-nowrap transition-[opacity,filter] duration-200',
+          'inline-flex items-center gap-[inherit] text-center leading-tight transition-[opacity,filter] duration-200',
           loading && 'opacity-0 blur-[2px]'
         )}
       >

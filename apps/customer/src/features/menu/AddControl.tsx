@@ -68,7 +68,7 @@ export function AddControl({ item, vendorId, state, soldOut, colour = '#FF6B1A',
 
   // Already in the cart but no longer for sale: it can still be taken out here.
   if (blocked && !inCart) {
-    return <span className={cx('grid min-h-11 place-items-center rounded-[12px] bg-surface-2 px-2 text-center text-[13px] font-bold leading-tight text-ink-2', className)}>{blocked}</span>;
+    return <span className={cx('grid min-h-11 place-items-center rounded-[12px] bg-surface-2 px-2 text-center text-[0.8125rem] font-bold leading-tight text-ink-2', className)}>{blocked}</span>;
   }
   return (
     <div className={cx('relative h-11', className)} onClick={(e) => e.stopPropagation()}>

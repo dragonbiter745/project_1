@@ -113,7 +113,7 @@ export function FloatingTabBar({ tabs, active, onSelect, label, hideOnScroll = t
     >
       <div className="pointer-events-auto relative w-full transition-[max-width] duration-[380ms] ease-[cubic-bezier(0.23,1,0.32,1)] motion-reduce:transition-none" style={{ maxWidth: compact ? 232 : 380 }}>
         {menu && (
-          <ul role="menu" aria-label={`${tabs.find((t) => t.key === menu)?.label} shortcuts`} className="nav-pop absolute bottom-[calc(100%+12px)] right-0 min-w-[220px] origin-bottom-right overflow-hidden rounded-[22px] bg-ink/95 p-1.5 text-white shadow-float backdrop-blur-xl">
+          <ul role="menu" aria-label={tabs.find((t) => t.key === menu)?.label} className="nav-pop absolute bottom-[calc(100%+12px)] right-0 min-w-[220px] origin-bottom-right overflow-hidden rounded-[22px] bg-ink/95 p-1.5 text-white shadow-float backdrop-blur-xl">
             {tabs.find((t) => t.key === menu)?.shortcuts?.map((s) => (
               <li key={s.label} role="none">
                 <button
@@ -125,7 +125,7 @@ export function FloatingTabBar({ tabs, active, onSelect, label, hideOnScroll = t
                     haptic(8);
                     s.run();
                   }}
-                  className="pressable block h-11 w-full rounded-xl px-3.5 text-left text-[14.5px] font-bold hover:bg-white/10"
+                  className="pressable block min-h-11 w-full rounded-xl px-3.5 text-left text-[0.9062rem] font-bold hover:bg-white/10"
                 >
                   {s.label}
                 </button>
@@ -135,7 +135,7 @@ export function FloatingTabBar({ tabs, active, onSelect, label, hideOnScroll = t
         )}
         <div
           className="relative flex items-center rounded-full bg-white/80 p-1.5 shadow-[0_10px_30px_-8px_rgb(28_20_16/0.35)] ring-1 ring-inset ring-black/5 backdrop-blur-xl backdrop-saturate-150 transition-[height] duration-[380ms] ease-[cubic-bezier(0.23,1,0.32,1)] motion-reduce:transition-none"
-          style={{ height: compact ? 48 : 62 }}
+          style={{ height: compact ? 48 : 'max(62px, 3.7rem)' }}
         >
           {index >= 0 && (
             <span
@@ -167,7 +167,7 @@ export function FloatingTabBar({ tabs, active, onSelect, label, hideOnScroll = t
                   play(e.currentTarget, tab.motion);
                   onSelect(tab.key);
                 }}
-                className={cx('pressable relative z-10 flex h-full min-w-0 flex-1 flex-col items-center justify-center gap-0.5 rounded-full text-[10.5px] font-extrabold tracking-wide transition-colors duration-200', on ? 'text-white' : 'text-ink-2')}
+                className={cx('pressable relative z-10 flex h-full min-w-0 flex-1 flex-col items-center justify-center gap-0.5 rounded-full text-[0.75rem] font-extrabold tracking-wide transition-colors duration-200', on ? 'text-white' : 'text-ink-2')}
               >
                 <span data-icon className="relative">
                   <span data-ring aria-hidden className="pointer-events-none absolute left-1/2 top-1/2 -ml-[17px] -mt-[17px] h-[34px] w-[34px] rounded-full bg-accent opacity-0" />
@@ -178,7 +178,7 @@ export function FloatingTabBar({ tabs, active, onSelect, label, hideOnScroll = t
                     <span
                       key={typeof tab.badge === 'number' ? tab.badge : 'dot'}
                       className={cx(
-                        'tick absolute -right-2.5 -top-1.5 grid place-items-center rounded-full bg-accent text-[10px] font-extrabold text-ink ring-2',
+                        'tick absolute -right-2.5 -top-1.5 grid place-items-center rounded-full bg-accent text-[0.75rem] font-extrabold text-ink ring-2',
                         on ? 'ring-ink' : 'ring-white',
                         typeof tab.badge === 'number' ? 'h-[17px] min-w-[17px] px-1' : 'h-2.5 w-2.5'
                       )}
@@ -189,7 +189,7 @@ export function FloatingTabBar({ tabs, active, onSelect, label, hideOnScroll = t
                 </span>
                 <span
                   className="block overflow-hidden transition-[max-height,opacity] duration-300 ease-[cubic-bezier(0.23,1,0.32,1)] motion-reduce:transition-none"
-                  style={{ maxHeight: compact ? 0 : 14, opacity: compact ? 0 : 1 }}
+                  style={{ maxHeight: compact ? 0 : '1.1rem', opacity: compact ? 0 : 1 }}
                 >
                   {tab.label}
                 </span>

@@ -152,7 +152,7 @@ export function CartSheet() {
                 type="button"
                 disabled={payBlocker !== null || pending}
                 onClick={() => checkout(list, payable, discountPaise > 0 ? coupon?.coupon.code : undefined)}
-                className="pressable flex min-h-[60px] w-full items-center justify-between gap-3 rounded-[18px] bg-accent px-5 py-2 text-[17px] font-extrabold text-ink shadow-[0_4px_0_rgb(var(--ink))] disabled:opacity-60"
+                className="pressable flex min-h-[60px] w-full items-center justify-between gap-3 rounded-[18px] bg-accent px-5 py-2 text-[1.0625rem] font-extrabold text-ink shadow-[0_4px_0_rgb(var(--ink))] disabled:opacity-60"
               >
                 <span>
                   {t('Pay')} <Money p={payable.totalPaise} />
@@ -187,22 +187,22 @@ export function CartSheet() {
         ) : (
           <>
             <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
-              <p className="text-[15px] font-bold text-ink-2" role="status">
+              <p className="text-[0.9375rem] font-bold text-ink-2" role="status">
                 {count(dishes, 'item', 'items')}
               </p>
               {blocked.length > 0 && (
-                <button type="button" onClick={removeUnavailable} className="pressable mr-auto inline-flex min-h-11 items-center rounded-full bg-danger-tint px-4 text-[14px] font-bold text-danger">
+                <button type="button" onClick={removeUnavailable} className="pressable mr-auto inline-flex min-h-11 items-center rounded-full bg-danger-tint px-4 text-[0.875rem] font-bold text-danger">
                   {t('Remove unavailable')}
                 </button>
               )}
-              <button type="button" onClick={() => setAsking(true)} className="pressable inline-flex min-h-11 items-center gap-1.5 rounded-full px-4 text-[14px] font-bold text-danger ring-1 ring-inset ring-danger/30">
+              <button type="button" onClick={() => setAsking(true)} className="pressable inline-flex min-h-11 items-center gap-1.5 rounded-full px-4 text-[0.875rem] font-bold text-danger ring-1 ring-inset ring-danger/30">
                 <Trash2 className="h-4 w-4" strokeWidth={2.2} />
                 {t('Clear cart')}
               </button>
             </div>
 
             {groups.length > 1 && (
-              <p role="note" className="mb-4 rounded-[16px] bg-accent-tint px-4 py-3 text-[14.5px] leading-snug text-ink">
+              <p role="note" className="mb-4 rounded-[16px] bg-accent-tint px-4 py-3 text-[0.9062rem] leading-snug text-ink">
                 <b>{t('{n} shops, {n} tokens.', { n: groups.length })}</b> {t('You pay once. Each shop cooks its own part and calls its own token, so they may be ready at different times.')}
               </p>
             )}
@@ -213,15 +213,15 @@ export function CartSheet() {
                 return (
                   <section key={id} aria-label={vendor?.name ?? t('Shop not available')}>
                     <div className={cx('mb-3 rounded-[20px] px-4 py-3.5', vendor ? 'bg-[rgb(var(--plum))] text-[rgb(var(--plum-ink))]' : 'bg-danger-tint text-ink')}>
-                      <h3 className="text-[17px] font-extrabold">{vendor ? vendor.name : t('Shop not available')}</h3>
-                      <p className="text-[13.5px] opacity-90">
+                      <h3 className="text-[1.0625rem] font-extrabold">{vendor ? vendor.name : t('Shop not available')}</h3>
+                      <p className="text-[0.8438rem] opacity-90">
                         {!vendor
                           ? t("These dishes are from a shop that isn't taking orders on Qrave. Remove them to go on.")
                           : state === 'open'
                             ? t('About {n} min after the shop accepts', { n: vendor.defaultPrepMin })
                             : `${t('Closed now')}${opensAt(vendor) ? ` · ${shopLine(vendor)}` : ''}`}
                       </p>
-                      {vendor?.counterNote && <p className="mt-0.5 text-[13.5px] opacity-90">{t('Counter')}: {vendor.counterNote}</p>}
+                      {vendor?.counterNote && <p className="mt-0.5 text-[0.8438rem] opacity-90">{t('Counter')}: {vendor.counterNote}</p>}
                     </div>
                     <ul className="divide-y divide-line overflow-hidden rounded-[20px] border border-line bg-surface px-3">
                       {vendorItems.map((item) => (
@@ -248,7 +248,7 @@ export function CartSheet() {
                           close();
                           go({ name: 'shop', vendorId: vendor.id });
                         }}
-                        className="pressable mt-2 flex min-h-12 w-full items-center justify-center rounded-[16px] text-[14.5px] font-bold text-accent-ink"
+                        className="pressable mt-2 flex min-h-12 w-full items-center justify-center rounded-[16px] text-[0.9062rem] font-bold text-accent-ink"
                       >
                         + {t('Add more from {shop}', { shop: vendor.name })}
                       </button>
@@ -262,7 +262,7 @@ export function CartSheet() {
               <CouponRow code={coupon?.coupon.code ?? null} discountPaise={discountPaise} reason={saving && !saving.ok ? saving.reason : null} onOpen={() => show('coupons')} onRemove={clearCoupon} />
             )}
 
-            <dl className="mt-4 space-y-2.5 rounded-[20px] border border-line bg-surface p-4 text-[15px]">
+            <dl className="mt-4 space-y-2.5 rounded-[20px] border border-line bg-surface p-4 text-[0.9375rem]">
               <div className="flex justify-between gap-3 text-ink-2">
                 <dt>
                   {t('Dish prices')} · {count(dishes, 'item', 'items')}
@@ -300,14 +300,14 @@ export function CartSheet() {
                 </div>
               )}
               <div className="flex items-baseline justify-between gap-3 border-t border-dashed border-line pt-3 text-ink">
-                <dt className="text-[17px] font-extrabold">{t('To pay')}</dt>
-                <dd className="font-display text-[28px] font-extrabold">
+                <dt className="text-[1.0625rem] font-extrabold">{t('To pay')}</dt>
+                <dd className="font-display text-[1.75rem] font-extrabold">
                   <Money p={payable.totalPaise} />
                 </dd>
               </div>
             </dl>
 
-            <section aria-label={t('How you pay')} className="mt-4 flex gap-3 rounded-[20px] border border-line bg-surface p-4 text-[14.5px] leading-snug text-ink-2">
+            <section aria-label={t('How you pay')} className="mt-4 flex gap-3 rounded-[20px] border border-line bg-surface p-4 text-[0.9062rem] leading-snug text-ink-2">
               <Wallet className="mt-0.5 h-5 w-5 shrink-0 text-accent-ink" strokeWidth={1.9} aria-hidden />
               <div>
                 <p>
@@ -329,7 +329,7 @@ export function CartSheet() {
 
             {suggestions.length > 0 && (
               <section aria-label={t('Goes well with this')} className="mt-6">
-                <h3 className="mb-3 text-[18px] font-extrabold text-ink">{t('Goes well with this')}</h3>
+                <h3 className="mb-3 text-[1.125rem] font-extrabold text-ink">{t('Goes well with this')}</h3>
                 <ul className="-mx-4 flex snap-x gap-3 overflow-x-auto px-4 pb-2">
                   {suggestions.map(({ item, vendorId, reason }) => (
                     <li key={item.id} className="flex w-[9.25rem] shrink-0 snap-start flex-col overflow-hidden rounded-[18px] border border-line bg-surface">
@@ -346,18 +346,18 @@ export function CartSheet() {
                       >
                         <div className="relative h-[104px] bg-surface-2">
                           {item.imageUrl && <img src={thumbUrlOf(item.imageUrl) ?? item.imageUrl} alt="" loading="lazy" className="h-full w-full object-cover" />}
-                          <span className="absolute left-2 top-2 rounded-full bg-white/90 px-2 py-0.5 text-[12px] font-extrabold text-ink">{said(reason)}</span>
+                          <span className="absolute left-2 top-2 rounded-full bg-white/90 px-2 py-0.5 text-[0.75rem] font-extrabold text-ink">{said(reason)}</span>
                         </div>
-                        <p className="px-3 pt-2.5 text-[14px] font-bold leading-tight text-ink [overflow-wrap:anywhere]">
+                        <p className="px-3 pt-2.5 text-[0.875rem] font-bold leading-tight text-ink [overflow-wrap:anywhere]">
                           <VegDot veg={item.veg} size="sm" className="mr-1.5 align-[-2px]" />
                           {item.name}
                         </p>
                       </button>
                       <div className="flex flex-wrap items-center justify-between gap-1 px-3 pb-3 pt-2">
-                        <b className="font-display text-[17px] text-ink">
+                        <b className="font-display text-[1.0625rem] text-ink">
                           <Money p={item.pricePaise} />
                         </b>
-                        <button type="button" aria-label={t('Add {dish}', { dish: item.name })} onClick={() => add(item, vendorId)} className="pressable min-h-11 rounded-[10px] border-[1.5px] border-[#C2410C] bg-accent-tint px-4 text-[13px] font-extrabold tracking-wide text-accent-ink">
+                        <button type="button" aria-label={t('Add {dish}', { dish: item.name })} onClick={() => add(item, vendorId)} className="pressable min-h-11 rounded-[10px] border-[1.5px] border-[#C2410C] bg-accent-tint px-4 text-[0.8125rem] font-extrabold tracking-wide text-accent-ink">
                           {t('ADD')}
                         </button>
                       </div>
@@ -379,7 +379,7 @@ function CouponRow({ code, discountPaise, reason, onOpen, onRemove }: { code: st
     return (
       <button type="button" onClick={onOpen} className="pressable mt-4 flex min-h-[52px] w-full items-center gap-3 rounded-[16px] border-[1.5px] border-dashed border-[#F4B58E] bg-accent-tint px-4 py-3 text-left">
         <TicketPercent className="h-5 w-5 shrink-0 text-accent-ink" strokeWidth={1.75} />
-        <span className="flex-1 text-[15px] font-extrabold text-accent-ink">{t('Apply a coupon')}</span>
+        <span className="flex-1 text-[0.9375rem] font-extrabold text-accent-ink">{t('Apply a coupon')}</span>
         <ChevronRight className="h-4 w-4 text-ink-3" />
       </button>
     );
@@ -418,14 +418,14 @@ function CartLine({ item, photo, blocked, onAdd, onRemove, onRemoveAll, onNote, 
     <li className="flex flex-wrap items-start gap-3 py-3.5">
       {photo ? <img src={photo} alt="" loading="lazy" width={56} height={56} className={cx('h-14 w-14 shrink-0 rounded-[12px] object-cover', blocked && 'opacity-50 grayscale')} /> : <span aria-hidden className="h-14 w-14 shrink-0 rounded-[12px] bg-surface-2" />}
       <div className="min-w-[8.5rem] flex-1">
-        <p className={cx('text-[16px] font-extrabold leading-snug [overflow-wrap:break-word]', blocked ? 'text-ink-2' : 'text-ink')}>
+        <p className={cx('text-[1rem] font-extrabold leading-snug [overflow-wrap:break-word]', blocked ? 'text-ink-2' : 'text-ink')}>
           <VegDot veg={item.veg} size="sm" className="mr-1.5 align-[-2px]" />
           {item.name}
         </p>
         {blocked ? (
           <p className="mt-0.5 text-sm font-semibold text-danger">{t(WHY[blocked])}</p>
         ) : (
-          <p className="mt-0.5 text-[13.5px] text-ink-3">
+          <p className="mt-0.5 text-[0.8438rem] text-ink-3">
             <Money p={item.pricePaise} /> {t('each')}
           </p>
         )}
@@ -437,7 +437,7 @@ function CartLine({ item, photo, blocked, onAdd, onRemove, onRemoveAll, onNote, 
       ) : (
         <div className="ml-auto flex shrink-0 flex-col items-end gap-1.5">
           <QtyStepper tone="outline" trashAtOne className="min-w-[7rem]" qty={item.qty} itemName={item.name} onIncrement={onAdd} onDecrement={onRemove} />
-          <b className="font-display text-[17px] text-ink">
+          <b className="font-display text-[1.0625rem] text-ink">
             <Money p={item.pricePaise * item.qty} />
           </b>
         </div>
@@ -447,15 +447,15 @@ function CartLine({ item, photo, blocked, onAdd, onRemove, onRemoveAll, onNote, 
           {noteOpen ? (
             <label className="block">
               <span className="sr-only">{t('Cooking note for {dish}', { dish: item.name })}</span>
-              <input type="text" autoFocus={editing} value={item.note ?? ''} maxLength={120} onChange={(e) => onNote(e.target.value)} placeholder={t('Less spicy, no onion…')} className="h-11 w-full rounded-[10px] bg-surface-2 px-3 text-[16px] text-ink outline-none placeholder:text-ink-3 focus:bg-surface focus:ring-2 focus:ring-accent/50" />
+              <input type="text" autoFocus={editing} value={item.note ?? ''} maxLength={120} onChange={(e) => onNote(e.target.value)} placeholder={t('Less spicy, no onion…')} className="h-11 w-full rounded-[10px] bg-surface-2 px-3 text-[1rem] text-ink outline-none placeholder:text-ink-3 focus:bg-surface focus:ring-2 focus:ring-accent/50" />
             </label>
           ) : (
-            <button type="button" onClick={() => setEditing(true)} className="-ml-1 min-h-11 px-1 text-[14px] font-bold text-accent-ink">
+            <button type="button" onClick={() => setEditing(true)} className="-ml-1 min-h-11 px-1 text-[0.875rem] font-bold text-accent-ink">
               + {t('Add a note')}
             </button>
           )}
           {item.qty > 1 && (
-            <button type="button" onClick={onSplit} className={cx('min-h-11 px-1 text-left text-[14px] font-bold text-accent-ink', !noteOpen && 'ml-3')}>
+            <button type="button" onClick={onSplit} className={cx('min-h-11 px-1 text-left text-[0.875rem] font-bold text-accent-ink', !noteOpen && 'ml-3')}>
               {t('Different note for one')}
             </button>
           )}

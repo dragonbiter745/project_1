@@ -182,24 +182,24 @@ function Home() {
 
   const points = profile?.pointsBalance ?? 0;
   const recent = orders.slice(0, 4);
-  const tile = 'pressable flex flex-col items-center gap-2 rounded-[18px] border border-line bg-surface px-2 py-4 text-[14px] font-extrabold text-ink';
+  const tile = 'pressable flex flex-col items-center gap-2 rounded-[18px] border border-line bg-surface px-2 py-4 text-[0.875rem] font-extrabold text-ink';
 
   return (
     <>
       {member ? (
         <section className="enter-up flex items-center gap-4 rounded-[22px] bg-[rgb(var(--plum))] p-4 text-[rgb(var(--plum-ink))]">
-          <span className="grid h-14 w-14 shrink-0 place-items-center rounded-full bg-accent font-display text-[24px] font-extrabold text-ink">{name.slice(0, 1).toUpperCase()}</span>
+          <span className="grid h-14 w-14 shrink-0 place-items-center rounded-full bg-accent font-display text-[1.5rem] font-extrabold text-ink">{name.slice(0, 1).toUpperCase()}</span>
           <div className="min-w-0 flex-1">
-            <p className="truncate text-[20px] font-extrabold tracking-tight">{name}</p>
-            <p className="truncate text-[13px] opacity-75">{user?.email}</p>
+            <p className="truncate text-[1.25rem] font-extrabold tracking-tight">{name}</p>
+            <p className="truncate text-[0.8125rem] opacity-75">{user?.email}</p>
           </div>
           {loyalty ? (
             <button type="button" onClick={() => push({ name: 'points' })} className="pressable shrink-0 text-right">
-              <span className="block font-display text-[24px] font-extrabold tabular-nums text-[#FFB27A]">{points}</span>
-              <span className="block text-[11.5px] opacity-75">{t('Qrave points')}</span>
+              <span className="block font-display text-[1.5rem] font-extrabold tabular-nums text-[#FFB27A]">{points}</span>
+              <span className="block text-[0.75rem] opacity-75">{t('Qrave points')}</span>
             </button>
           ) : (
-            <button type="button" onClick={() => push({ name: 'profile' })} className="pressable shrink-0 rounded-full bg-white/10 px-4 py-2 text-[13px] font-bold">
+            <button type="button" onClick={() => push({ name: 'profile' })} className="pressable shrink-0 rounded-full bg-white/10 px-4 py-2 text-[0.8125rem] font-bold">
               {t('Edit')}
             </button>
           )}
@@ -244,9 +244,9 @@ function Home() {
 
       <section className="mt-6" aria-label={t('Your orders')}>
         <div className="mb-3 flex items-baseline justify-between">
-          <h3 className="font-display text-[24px] font-extrabold text-ink">{t('Your orders')}</h3>
+          <h3 className="font-display text-[1.5rem] font-extrabold text-ink">{t('Your orders')}</h3>
           {recent.length > 0 && (
-            <button type="button" onClick={() => push({ name: 'orders' })} className="min-h-11 px-1 text-[14px] font-bold text-accent-ink">
+            <button type="button" onClick={() => push({ name: 'orders' })} className="min-h-11 px-1 text-[0.875rem] font-bold text-accent-ink">
               {orderCount > recent.length ? t('See all {n}', { n: orderCount }) : t('See all')}
             </button>
           )}
@@ -296,8 +296,8 @@ function Home() {
       )}
       {!member && orders.length > 0 && (
         <div className="mt-6 rounded-card bg-surface p-4 ring-1 ring-inset ring-line/70">
-          <p className="text-[15px] font-semibold text-ink">{t("Is this somebody else's phone?")}</p>
-          <p className="mt-1 text-[14px] leading-snug text-ink-2">{t('Clear it when you are done, so the next person does not see your name, number or orders.')}</p>
+          <p className="text-[0.9375rem] font-semibold text-ink">{t("Is this somebody else's phone?")}</p>
+          <p className="mt-1 text-[0.875rem] leading-snug text-ink-2">{t('Clear it when you are done, so the next person does not see your name, number or orders.')}</p>
           <Button variant="outline" block className="mt-3" icon={<Eraser className="h-4 w-4" />} onClick={() => setClearing(true)}>
             {t('Clear this phone')}
           </Button>

@@ -155,14 +155,14 @@ function Console({ staff, level }: { staff: StaffUser; level: MasterLevel }) {
         <div className="flex items-center gap-3 px-2">
           <div className="min-w-0">
             <img src="/qrave-wordmark.png" alt="Qrave" width="420" height="149" className="h-9 w-auto select-none" draggable={false} />
-            <p className="mt-1 text-[11px] font-extrabold uppercase tracking-[0.12em] text-ink-3">Company console</p>
+            <p className="mt-1 text-[0.75rem] font-extrabold uppercase tracking-[0.12em] text-ink-3">Company console</p>
           </div>
         </div>
 
         <nav aria-label="Sections" className="-mx-1 mt-5 min-h-0 flex-1 space-y-1 overflow-y-auto px-1">
           {GROUPS.filter((g) => pages.some((p) => p.group === g)).map((group) => (
             <div key={group} className="pt-3 first:pt-0">
-              <p className="px-3 pb-1 text-[11px] font-bold uppercase tracking-[0.08em] text-ink-3">{group}</p>
+              <p className="px-3 pb-1 text-[0.75rem] font-bold uppercase tracking-[0.08em] text-ink-3">{group}</p>
           {pages.filter((p) => p.group === group).map(({ key, label, icon: Icon }) => {
             const active = current.key === key;
             return (
@@ -185,8 +185,8 @@ function Console({ staff, level }: { staff: StaffUser; level: MasterLevel }) {
                 />
                 <Icon className={cx('h-[18px] w-[18px] transition-colors', active ? 'text-accent-ink' : 'text-ink-3 group-hover:text-ink-2')} strokeWidth={2} />
                 {label}
-                {key === 'complaints' && openComplaints > 0 && <span className="ml-auto grid h-6 min-w-6 place-items-center rounded-full bg-danger-tint px-1.5 text-[12px] font-bold text-danger">{openComplaints}</span>}
-                {key === 'live' && live.active > 0 && <span className="ml-auto grid h-6 min-w-6 place-items-center rounded-full bg-ready-tint px-1.5 text-[12px] font-bold text-ready">{live.active}</span>}
+                {key === 'complaints' && openComplaints > 0 && <span className="ml-auto grid h-6 min-w-6 place-items-center rounded-full bg-danger-tint px-1.5 text-[0.75rem] font-bold text-danger">{openComplaints}</span>}
+                {key === 'live' && live.active > 0 && <span className="ml-auto grid h-6 min-w-6 place-items-center rounded-full bg-ready-tint px-1.5 text-[0.75rem] font-bold text-ready">{live.active}</span>}
               </button>
             );
           })}
@@ -235,13 +235,13 @@ function Console({ staff, level }: { staff: StaffUser; level: MasterLevel }) {
                 <BrandMark size="sm" />
               </span>
               <div className="min-w-0">
-                <h1 className="truncate font-display text-[26px] font-extrabold leading-tight tracking-tight text-ink sm:text-[34px]">{current.title ?? current.label}</h1>
+                <h1 className="truncate font-display text-[1.625rem] font-extrabold leading-tight tracking-tight text-ink sm:text-[2.125rem]">{current.title ?? current.label}</h1>
                 <p className="mt-0.5 hidden text-sm text-ink-3 sm:block">{current.blurb}</p>
               </div>
             </div>
-            <button type="button" onClick={() => setMenu(true)} className="pressable relative inline-flex h-11 shrink-0 items-center gap-2 rounded-full bg-surface px-4 text-[15px] font-bold text-ink ring-1 ring-inset ring-line-strong lg:hidden">
+            <button type="button" onClick={() => setMenu(true)} className="pressable relative inline-flex h-11 shrink-0 items-center gap-2 rounded-full bg-surface px-4 text-[0.9375rem] font-bold text-ink ring-1 ring-inset ring-line-strong lg:hidden">
               <Menu className="h-5 w-5" aria-hidden /> Menu
-              {openComplaints > 0 && <span className="grid h-6 min-w-6 place-items-center rounded-full bg-danger px-1.5 text-[12px] font-bold text-white"><span className="sr-only">Open complaints: </span>{openComplaints}</span>}
+              {openComplaints > 0 && <span className="grid h-6 min-w-6 place-items-center rounded-full bg-danger px-1.5 text-[0.75rem] font-bold text-white"><span className="sr-only">Open complaints: </span>{openComplaints}</span>}
             </button>
             <div className="hidden shrink-0 text-right lg:block">
               <p className="font-mono text-xl font-semibold tabular-nums tracking-tight text-ink">{timeFormat.format(now)}</p>
@@ -268,13 +268,13 @@ function Console({ staff, level }: { staff: StaffUser; level: MasterLevel }) {
         <nav aria-label="All pages" className="space-y-4 pb-4">
           {GROUPS.filter((g) => pages.some((p) => p.group === g)).map((group) => (
             <div key={group}>
-              <p className="pb-1.5 text-[13px] font-bold text-ink-3">{group}</p>
+              <p className="pb-1.5 text-[0.8125rem] font-bold text-ink-3">{group}</p>
               <div className="grid grid-cols-2 gap-2">
                 {pages.filter((p) => p.group === group).map(({ key, label, icon: Icon }) => (
-                  <button key={key} type="button" aria-current={current.key === key ? 'page' : undefined} onClick={() => go(key)} className={cx('pressable flex min-h-[52px] items-center gap-2.5 rounded-field px-3 text-left text-[15px] font-semibold ring-1 ring-inset', current.key === key ? 'bg-accent-tint text-accent-ink ring-accent-line' : 'bg-surface text-ink ring-line')}>
+                  <button key={key} type="button" aria-current={current.key === key ? 'page' : undefined} onClick={() => go(key)} className={cx('pressable flex min-h-[52px] items-center gap-2.5 rounded-field px-3 text-left text-[0.9375rem] font-semibold ring-1 ring-inset', current.key === key ? 'bg-accent-tint text-accent-ink ring-accent-line' : 'bg-surface text-ink ring-line')}>
                     <Icon className="h-[18px] w-[18px] shrink-0" strokeWidth={2} aria-hidden />
                     {label}
-                    {key === 'complaints' && openComplaints > 0 && <span className="ml-auto rounded-full bg-danger-tint px-2 text-[13px] font-bold text-danger">{openComplaints}</span>}
+                    {key === 'complaints' && openComplaints > 0 && <span className="ml-auto rounded-full bg-danger-tint px-2 text-[0.8125rem] font-bold text-danger">{openComplaints}</span>}
                   </button>
                 ))}
               </div>

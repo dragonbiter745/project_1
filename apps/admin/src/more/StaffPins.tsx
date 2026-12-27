@@ -24,14 +24,14 @@ export function StaffPins() {
 
   return (
     <>
-      <h2 id="staff-h" className="text-[19px] font-bold tracking-tight text-ink">
+      <h2 id="staff-h" className="text-[1.1875rem] font-bold tracking-tight text-ink">
         Staff PINs
       </h2>
-      <p className="mt-1.5 text-[13.5px] leading-relaxed text-ink-2">
+      <p className="mt-1.5 text-[0.8438rem] leading-relaxed text-ink-2">
         Add the people who work here and give each a PIN. After that, cancelling a paid order or refunding one needs a PIN, and you see who did it. Cash can only be given back by the people you allow.
       </p>
       {error && (
-        <p role="alert" className="mt-3 flex items-center justify-between gap-3 rounded-[12px] bg-danger-tint px-3.5 py-3 text-[14px] text-danger">
+        <p role="alert" className="mt-3 flex items-center justify-between gap-3 rounded-[12px] bg-danger-tint px-3.5 py-3 text-[0.875rem] text-danger">
           {error}
           <button type="button" onClick={load} className="pressable min-h-11 font-bold underline">
             Try again
@@ -41,14 +41,14 @@ export function StaffPins() {
       {!staff ? (
         !error && <Skeleton className="mt-4 h-24 w-full rounded-card" />
       ) : staff.length === 0 ? (
-        <p className="mt-4 rounded-[14px] bg-surface-2 px-4 py-3.5 text-[14px] text-ink-2">No one added yet. Right now anyone at the kitchen screen can cancel and refund, and nobody's name is kept.</p>
+        <p className="mt-4 rounded-[14px] bg-surface-2 px-4 py-3.5 text-[0.875rem] text-ink-2">No one added yet. Right now anyone at the kitchen screen can cancel and refund, and nobody's name is kept.</p>
       ) : (
         <ul className="mt-4 divide-y divide-line/70 rounded-[14px] ring-1 ring-inset ring-line">
           {staff.map((m) => (
             <li key={m.id} className="flex items-center gap-3 px-4 py-2.5">
               <span className="min-w-0 flex-1">
-                <span className="block text-[15.5px] font-bold text-ink [overflow-wrap:anywhere]">{m.name}</span>
-                <span className="block text-[13px] text-ink-3">{m.canApprove ? 'Can give cash back' : 'Cannot give cash back'}</span>
+                <span className="block text-[0.9688rem] font-bold text-ink [overflow-wrap:anywhere]">{m.name}</span>
+                <span className="block text-[0.8125rem] text-ink-3">{m.canApprove ? 'Can give cash back' : 'Cannot give cash back'}</span>
               </span>
               <button type="button" onClick={() => open(m)} aria-label={`Change ${m.name}`} className={cx(OUTLINE_BUTTON, '!h-11 shrink-0')}>
                 Change
@@ -117,8 +117,8 @@ function StaffForm({ member, first, onDone }: { member: StaffMember | null; firs
       <label className="flex min-h-[56px] cursor-pointer items-center gap-3 rounded-[14px] bg-surface px-4 py-3 ring-1 ring-inset ring-line-strong">
         <input type="checkbox" checked={canApprove} disabled={first && !member} onChange={(e) => setCanApprove(e.target.checked)} className="h-5 w-5 accent-[rgb(var(--accent-ink))]" />
         <span>
-          <span className="block text-[15px] font-bold text-ink">Can give cash back</span>
-          <span className="block text-[13px] text-ink-3">Needed to cancel an order paid at the counter</span>
+          <span className="block text-[0.9375rem] font-bold text-ink">Can give cash back</span>
+          <span className="block text-[0.8125rem] text-ink-3">Needed to cancel an order paid at the counter</span>
         </span>
       </label>
       <FormError text={error} />

@@ -53,7 +53,7 @@ test.describe('Journey F: Frontend & Backend Price & Money Alignment', () => {
     // Open Cart and increment Biriyani to 2
     await page.getByRole('button', { name: /View cart/i }).click();
     const cartSheet = page.getByRole('dialog', { name: 'Your order' });
-    await cartSheet.getByRole('button', { name: 'Add one more Chickpet Donne Biriyani' }).click();
+    await cartSheet.getByRole('button', { name: 'One more Chickpet Donne Biriyani' }).click();
     await page.waitForTimeout(500);
 
     // Verify UI displays exact computed total ₹363

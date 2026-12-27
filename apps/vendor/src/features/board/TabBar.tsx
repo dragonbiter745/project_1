@@ -37,7 +37,7 @@ export function TabBar<K extends string>({ items, active, onSelect, onMore, more
               aria-label={`${label}, ${count} ${count === 1 ? 'order' : 'orders'}`}
               onClick={() => onSelect(key)}
               className={cx(
-                'pressable relative flex h-14 flex-col items-center justify-center gap-1 text-[11px] font-semibold transition-colors duration-200',
+                'pressable relative flex h-14 flex-col items-center justify-center gap-1 text-[0.75rem] font-semibold transition-colors duration-200',
                 selected ? 'text-accent-ink' : 'text-ink-3'
               )}
             >
@@ -47,7 +47,7 @@ export function TabBar<K extends string>({ items, active, onSelect, onMore, more
                   <span
                     key={count}
                     className={cx(
-                      'tick absolute -right-3.5 -top-2 grid h-[18px] min-w-[18px] place-items-center rounded-full px-1 font-mono text-[11px] font-semibold tabular-nums ring-2 ring-surface',
+                      'tick absolute -right-3.5 -top-2 grid h-[18px] min-w-[18px] place-items-center rounded-full px-1 font-mono text-[0.75rem] font-semibold tabular-nums ring-2 ring-surface',
                       tone
                     )}
                   >
@@ -62,7 +62,7 @@ export function TabBar<K extends string>({ items, active, onSelect, onMore, more
         <button
           type="button"
           onClick={onMore}
-          className="pressable relative flex h-14 flex-col items-center justify-center gap-1 text-[11px] font-semibold text-ink-3"
+          className="pressable relative flex h-14 flex-col items-center justify-center gap-1 text-[0.75rem] font-semibold text-ink-3"
         >
           <span className="relative">
             <SlidersHorizontal className="h-[22px] w-[22px]" strokeWidth={2} />

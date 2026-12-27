@@ -51,7 +51,7 @@ export function PauseSheet({
         </Button>
       }
     >
-      <h3 className="mb-2 text-[15px] font-bold text-ink">For how long?</h3>
+      <h3 className="mb-2 text-[0.9375rem] font-bold text-ink">For how long?</h3>
       <div role="radiogroup" aria-label="Pause for" className="grid grid-cols-2 gap-2">
         {OPTIONS.map((option, i) => (
           <button
@@ -69,8 +69,8 @@ export function PauseSheet({
           </button>
         ))}
       </div>
-      {(OPTIONS[choice]?.minutes ?? null) !== null && <p className="mt-2 text-[13px] text-ink-3">Orders start again by themselves when the time is up.</p>}
-      <h3 className="mb-2 mt-5 text-[15px] font-bold text-ink">
+      {(OPTIONS[choice]?.minutes ?? null) !== null && <p className="mt-2 text-[0.8125rem] text-ink-3">Orders start again by themselves when the time is up.</p>}
+      <h3 className="mb-2 mt-5 text-[0.9375rem] font-bold text-ink">
         Why? <span className="font-normal text-ink-3">The shop owner and the court manager see this. Customers don't.</span>
       </h3>
       <div className="flex flex-wrap gap-2">
@@ -80,7 +80,7 @@ export function PauseSheet({
             type="button"
             aria-pressed={reason === r}
             onClick={() => setReason(reason === r ? null : r)}
-            className={cx('pressable h-11 rounded-full px-4 text-[15px] font-semibold ring-1 ring-inset', reason === r ? 'bg-accent-tint text-ink ring-accent-line' : 'bg-surface text-ink-2 ring-line-strong')}
+            className={cx('pressable h-11 rounded-full px-4 text-[0.9375rem] font-semibold ring-1 ring-inset', reason === r ? 'bg-accent-tint text-ink ring-accent-line' : 'bg-surface text-ink-2 ring-line-strong')}
           >
             {r}
           </button>
