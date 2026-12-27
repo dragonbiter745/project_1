@@ -25,7 +25,7 @@ export function useComplaints(vendorId: string | null, status: Complaint['status
 }
 
 /** What diners reported about their orders. Staff reply, or give the money back; both show on the diner's order. */
-export function Complaints({ vendorId = null }: { vendorId?: string | null }) {
+export function Complaints({ vendorId = null, pins = false }: { vendorId?: string | null; pins?: boolean }) {
   const [status, setStatus] = useState<Complaint['status']>('open');
   const { rows, error } = useComplaints(vendorId, status);
 
@@ -57,7 +57,7 @@ export function Complaints({ vendorId = null }: { vendorId?: string | null }) {
       {rows && rows.length > 0 && (
         <ul className="space-y-3">
           {rows.map((c) => (
-            <ComplaintCard key={c.id} complaint={c} />
+            <ComplaintCard key={c.id} complaint={c} pins={pins} />
           ))}
         </ul>
       )}
@@ -66,7 +66,7 @@ export function Complaints({ vendorId = null }: { vendorId?: string | null }) {
   );
 }
 
-function ComplaintCard({ complaint: c }: { complaint: Complaint }) {
+function ComplaintCard({ complaint: c, pins }: { complaint: Complaint; pins: boolean }) {
   const [reply, setReply] = useState('');
   const [sending, setSending] = useState(false);
   const [refunding, setRefunding] = useState(false);
@@ -93,6 +93,11 @@ function ComplaintCard({ complaint: c }: { complaint: Complaint }) {
           {c.dishes && <span className="block">{c.dishes}</span>}
         </p>
       )}
+      {Boolean(c.priorComplaints || c.priorRefunds) && (
+        <p className="mt-2 rounded-card bg-prep-tint px-3.5 py-2 text-sm font-medium text-prep">
+          This customer sent {c.priorComplaints ?? 0} other {c.priorComplaints === 1 ? 'complaint' : 'complaints'} and got {c.priorRefunds ?? 0} {c.priorRefunds === 1 ? 'refund' : 'refunds'} in the 90 days before this. Check with the person who served the order.
+        </p>
+      )}
       <ul className="mt-3 space-y-2">
         {entries.map((e, i) => (
           <li key={i} className={cx('rounded-card px-4 py-3 text-sm', e.from !== 'diner' ? 'bg-ready-tint' : 'bg-surface-2')}>
@@ -105,7 +110,7 @@ function ComplaintCard({ complaint: c }: { complaint: Complaint }) {
       </ul>
       {c.status === 'open' && refunding && c.subOrderId && (
         <div className="mt-4">
-          <RefundForm subOrderId={c.subOrderId} onDone={() => setRefunding(false)} onCancel={() => setRefunding(false)} />
+          <RefundForm subOrderId={c.subOrderId} pins={pins} onDone={() => setRefunding(false)} onCancel={() => setRefunding(false)} />
         </div>
       )}
       {c.status === 'open' && !refunding && (

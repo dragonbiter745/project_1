@@ -1,6 +1,6 @@
 import { useState, type FormEvent } from 'react';
-import { staffSignIn } from '@foodcourt/firebase-client/staff';
-import { cx } from '@foodcourt/ui';
+import { staffResetPassword, staffSignIn } from '@foodcourt/firebase-client/staff';
+import { ForgotPassword, cx } from '@foodcourt/ui';
 
 const FIELD = 'h-[58px] w-full rounded-[16px] bg-surface px-5 text-[17px] text-ink outline-none ring-1 ring-inset ring-line-strong placeholder:text-ink-3 focus:ring-2 focus:ring-accent';
 const STEPS = ['Sign in with your kitchen login', 'Tap Start service to turn on the order sound', 'Keep this screen open all day'];
@@ -36,7 +36,7 @@ export default function KitchenLogin() {
             <br />
             Food out.
           </p>
-          <p className="mt-5 max-w-[34ch] text-[18px] leading-relaxed text-ink-2">Orders for your kitchen appear here the moment a diner pays. No refreshing, no missed tickets.</p>
+          <p className="mt-5 max-w-[34ch] text-[18px] leading-relaxed text-ink-2">Orders for your kitchen appear here the moment a customer pays. No refreshing, no missed tickets.</p>
           <ol className="mt-8 space-y-3">
             {STEPS.map((t, i) => (
               <li key={t} className="flex items-center gap-3 text-[16px] text-ink-2">
@@ -53,11 +53,11 @@ export default function KitchenLogin() {
           <img src="/qrave-wordmark.png" alt="Qrave" width="420" height="149" className="mb-6 h-9 w-auto select-none lg:hidden" draggable={false} />
           <h1 className="font-display text-[40px] font-extrabold leading-tight tracking-tight text-ink">Kitchen sign-in</h1>
           <p className="mt-3 text-[16px] leading-relaxed text-ink-2">
-            Use the kitchen login your shop owner set in <b className="text-ink">Shop admin → Settings</b>.
+            Use the kitchen email and password your shop owner gave you.
           </p>
 
           <label htmlFor="kitchen-email" className="mt-7 block text-[14px] font-bold text-ink-2">Kitchen email</label>
-          <input id="kitchen-email" type="email" autoComplete="username" autoCapitalize="none" value={email} onChange={(e) => setEmail(e.target.value)} placeholder="yourshop.kitchen@example.com" className={cx(FIELD, 'mt-2')} />
+          <input id="kitchen-email" type="email" autoComplete="username" autoCapitalize="none" value={email} onChange={(e) => setEmail(e.target.value)} className={cx(FIELD, 'mt-2')} />
 
           <label htmlFor="kitchen-password" className="mt-5 block text-[14px] font-bold text-ink-2">Password</label>
           <div className="relative mt-2">
@@ -76,7 +76,11 @@ export default function KitchenLogin() {
           <button type="submit" disabled={busy} className="pressable mt-6 inline-flex h-[64px] w-full items-center justify-center rounded-[18px] bg-accent text-[19px] font-extrabold text-ink disabled:opacity-60">
             {busy ? 'Signing in…' : 'Sign in'}
           </button>
-          <p className="mt-8 flex items-center justify-center gap-2 border-t border-line pt-6 text-[13px] font-semibold text-ink-3">
+          <ForgotPassword email={email} onSend={staffResetPassword} help="No email? Ask the shop owner to set a new password." />
+          <p className="mt-2 text-[14px] leading-relaxed text-ink-2">
+            The shop owner can also set a new password at any time in <b className="text-ink">Shop admin → Settings</b>.
+          </p>
+          <p className="mt-6 flex items-center justify-center gap-2 border-t border-line pt-6 text-[13px] font-semibold text-ink-3">
             Kitchen app by <img src="/qrave-wordmark.png" alt="Qrave" width="420" height="149" className="h-6 w-auto" draggable={false} />
           </p>
         </form>

@@ -1,5 +1,5 @@
 import { deleteObject, getDownloadURL, getStorage, ref, uploadBytes } from 'firebase/storage';
-import { THUMB_SIDE, imagePathsOf, type ShopAdminInput, type VendorMenu } from '@foodcourt/shared';
+import { THUMB_SIDE, imagePathsOf, type StaffMember, type ShopAdminInput, type VendorMenu } from '@foodcourt/shared';
 import { getFirebaseApp } from './app';
 import { getFunctionsClient, httpsCallable } from './functions';
 import { ActionError } from './ops';
@@ -17,13 +17,13 @@ function message(err: unknown): string {
 type Distribute<T> = T extends unknown ? Omit<T, 'vendorId'> : never;
 export type ShopAdminRequest = Distribute<ShopAdminInput>;
 
-export async function shopAdmin(input: ShopAdminRequest): Promise<{ ok: true; menu?: VendorMenu }> {
+export async function shopAdmin(input: ShopAdminRequest): Promise<{ ok: true; menu?: VendorMenu; staff?: StaffMember[]; kitchens?: string[]; count?: number }> {
   try {
     // The callable encoder turns an unset field (undefined) into null, and the server's optional fields
     // do not accept null: adding a dish, adding a section and reordering sections all failed with
     // "Expected string, received null". Leave unset fields out instead.
     const wire = JSON.parse(JSON.stringify(input)) as ShopAdminRequest;
-    return (await httpsCallable<unknown, { ok: true; menu?: VendorMenu }>(getFunctionsClient(), 'shopAdmin')(wire)).data;
+    return (await httpsCallable<unknown, { ok: true; menu?: VendorMenu; staff?: StaffMember[]; kitchens?: string[]; count?: number }>(getFunctionsClient(), 'shopAdmin')(wire)).data;
   } catch (err) {
     throw new ActionError(message(err));
   }

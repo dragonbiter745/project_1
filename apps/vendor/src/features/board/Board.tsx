@@ -1,22 +1,26 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
-import { ChefHat, Inbox, PackageCheck, type LucideIcon } from 'lucide-react';
-import type { SubOrder, SubOrderStatus } from '@foodcourt/shared';
+import { ChefHat, Inbox, PackageCheck, TriangleAlert, type LucideIcon } from 'lucide-react';
+import { UNDO_ACCEPT_MS, acceptDeadline, type SubOrder, type SubOrderStatus } from '@foodcourt/shared';
 import { cx, prefersReducedMotion, useNow } from '@foodcourt/ui';
 import { run } from '@foodcourt/ui';
-import { acceptOrder, cancelSubOrder, markCollected, markReady, rejectOrder, undoReady } from '@foodcourt/firebase-client/ops';
+import { acceptOrder, addTime, cancelSubOrder, markCollected, markNotCollected, markReady, rejectOrder, setItemAvailable, undoAccept, undoReady } from '@foodcourt/firebase-client/ops';
 import { buzz } from '../../lib/device';
 import { playNewOrderChime } from '../../lib/sound';
 import { jsonEqual, useLocal } from '../../lib/store';
 import { NewOrderAlert } from './NewOrderAlert';
-import { RejectSheet } from './RejectSheet';
+import { RejectSheet, type Rejection } from './RejectSheet';
 import { SwipeTicket } from './SwipeTicket';
 import { TabBar } from './TabBar';
 import { TicketCard } from './TicketCard';
 
 const ACTIVE: ReadonlySet<SubOrderStatus> = new Set(['NEW', 'ACCEPTED', 'PREPARING', 'READY']);
 const READY_UNDO_MS = 30_000; // PRD FR-V2
-const COLLECT_UNDO_MS = 10_000;
+const HOLD_MS = 8_000;
 const CHIME_EVERY_MS = 4_000;
+/** More than this many new orders: short cards, so the whole queue is in sight. */
+const DENSE_AFTER = 3;
+/** After a tap the list moves up. A second tap this soon was meant for the ticket that just left. */
+const SHIFT_GUARD_MS = 450;
 const ALERT_MS = 8_000;
 const REPEAT_TAP_MS = 2_500;
 
@@ -24,6 +28,7 @@ type ColumnKey = 'new' | 'cooking' | 'ready';
 const COLUMN_KEYS: ColumnKey[] = ['new', 'cooking', 'ready'];
 
 interface Undo {
+  id: string;
   label: string;
   run: () => void;
   expiresAt: number;
@@ -31,6 +36,10 @@ interface Undo {
 
 interface BoardProps {
   vendorId: string;
+  /** The shop's time to accept, its usual waiting time, and whether money given back needs a staff PIN. */
+  acceptSlaSec: number;
+  prepMin: number;
+  pins: boolean;
   alarmOn: boolean;
   phone: boolean;
   onMore: () => void;
@@ -39,7 +48,7 @@ interface BoardProps {
   moreAlert: boolean;
 }
 
-export function Board({ vendorId, alarmOn, phone, onMore, onPrint, moreAlert }: BoardProps) {
+export function Board({ vendorId, acceptSlaSec, prepMin, pins, alarmOn, phone, onMore, onPrint, moreAlert }: BoardProps) {
   const tickets = useLocal(
     (s) =>
       Object.values(s.subOrders)
@@ -47,36 +56,40 @@ export function Board({ vendorId, alarmOn, phone, onMore, onPrint, moreAlert }: 
         .sort((a, b) => a.ts.placed - b.ts.placed),
     jsonEqual
   );
-  const now = useNow(15_000);
   const [rejecting, setRejecting] = useState<SubOrder | null>(null);
-  const [undo, setUndo] = useState<Undo | null>(null);
+  const [undos, setUndos] = useState<Undo[]>([]);
   const [tab, setTab] = useState<ColumnKey>('new');
   const [alertId, setAlertId] = useState<string | null>(null);
-  // "Collected" is committed after a short grace period so a mis-tap can be undone;
-  // the status machine has no way back from COLLECTED.
-  const [collecting, setCollecting] = useState<Record<string, true>>({});
-  const timers = useRef(new Map<string, ReturnType<typeof setTimeout>>());
+  // Collected, Reject and "nobody came" are sent after a short grace period so a mis-tap can be undone: the
+  // status machine has no way back from them. Until then the ticket is only hidden here.
+  const [held, setHeld] = useState<Record<string, true>>({});
+  const holds = useRef(new Map<string, { timer: ReturnType<typeof setTimeout>; commit: () => void }>());
   const seen = useRef<Set<string> | null>(null);
   const railRef = useRef<HTMLElement>(null);
   const indicatorRef = useRef<HTMLSpanElement>(null);
 
   const columns = useMemo(() => {
-    const visible = tickets.filter((t) => !collecting[t.id]);
+    const visible = tickets.filter((t) => !held[t.id]);
     return {
       new: visible.filter((t) => t.status === 'NEW'),
       cooking: visible.filter((t) => t.status === 'ACCEPTED' || t.status === 'PREPARING'),
       ready: visible.filter((t) => t.status === 'READY'),
     };
-  }, [tickets, collecting]);
+  }, [tickets, held]);
+  // Second by second while orders wait to be accepted; slower when nothing is counting down.
+  const now = useNow(columns.new.length > 0 || columns.ready.length > 0 ? 1_000 : 15_000);
 
   // Repeat until every new ticket is accepted or rejected (PRD FR-V1).
   const newCount = columns.new.length;
+  const online = columns.new.filter((t) => t.source !== 'counter');
+  const waitedMin = online.length ? Math.floor(Math.max(...online.map((t) => now - Math.max(t.ts.placed, t.reopenedAt ?? 0))) / 60_000) : 0;
+  const chimeLevel = Math.min(2, Math.max(0, waitedMin));
   useEffect(() => {
     if (!alarmOn || newCount === 0) return;
-    playNewOrderChime();
-    const id = setInterval(playNewOrderChime, CHIME_EVERY_MS);
+    playNewOrderChime(chimeLevel);
+    const id = setInterval(() => playNewOrderChime(chimeLevel), chimeLevel >= 2 ? CHIME_EVERY_MS / 2 : CHIME_EVERY_MS);
     return () => clearInterval(id);
-  }, [alarmOn, newCount]);
+  }, [alarmOn, newCount, chimeLevel]);
 
   // Orders already on the board when it opens never raise the phone alert.
   useEffect(() => {
@@ -99,22 +112,54 @@ export function Board({ vendorId, alarmOn, phone, onMore, onPrint, moreAlert }: 
     return () => clearTimeout(t);
   }, [alertId]);
 
+  const offerUndo = useCallback((u: Omit<Undo, 'expiresAt'>, ms: number) => {
+    const entry = { ...u, expiresAt: Date.now() + ms };
+    setUndos((list) => [...list.filter((x) => x.id !== u.id), entry].slice(-3));
+  }, []);
+  const dropUndo = (id: string) => setUndos((list) => list.filter((x) => x.id !== id));
   useEffect(() => {
-    if (!undo) return;
-    const t = setTimeout(() => setUndo(null), Math.max(0, undo.expiresAt - Date.now()));
+    if (undos.length === 0) return;
+    const next = Math.min(...undos.map((u) => u.expiresAt));
+    const t = setTimeout(() => setUndos((list) => list.filter((u) => u.expiresAt > Date.now())), Math.max(0, next - Date.now()) + 20);
     return () => clearTimeout(t);
-  }, [undo]);
+  }, [undos]);
 
-  // Never lose a collection: flush pending ones if the tab closes or the board unmounts.
+  const release = useCallback((id: string) => {
+    holds.current.delete(id);
+    setHeld(({ [id]: _, ...rest }) => rest);
+  }, []);
+  /** Hides the ticket now and sends the action after the grace period; Undo simply never sends it. */
+  const hold = useCallback(
+    (sub: SubOrder, label: string, send: () => Promise<unknown>) => {
+      if (holds.current.has(sub.id)) return;
+      buzz(10);
+      setHeld((h) => ({ ...h, [sub.id]: true }));
+      const commit = () => {
+        clearTimeout(holds.current.get(sub.id)?.timer);
+        // Hidden until the answer is here, so it never flashes back; if it was refused, it does come back.
+        void run(send()).finally(() => window.setTimeout(() => release(sub.id), 600));
+        holds.current.delete(sub.id);
+      };
+      holds.current.set(sub.id, { timer: setTimeout(commit, HOLD_MS), commit });
+      offerUndo(
+        {
+          id: sub.id,
+          label,
+          run: () => {
+            clearTimeout(holds.current.get(sub.id)?.timer);
+            release(sub.id);
+          },
+        },
+        HOLD_MS
+      );
+    },
+    [offerUndo, release]
+  );
+
+  // Never lose one: send what is still waiting if the tab closes or the board unmounts.
   useEffect(() => {
-    const pending = timers.current;
-    const flush = () => {
-      for (const [id, timer] of pending) {
-        clearTimeout(timer);
-        void run(markCollected(id));
-      }
-      pending.clear();
-    };
+    const pending = holds.current;
+    const flush = () => [...pending.values()].forEach((h) => h.commit());
     window.addEventListener('pagehide', flush);
     return () => {
       window.removeEventListener('pagehide', flush);
@@ -124,47 +169,62 @@ export function Board({ vendorId, alarmOn, phone, onMore, onPrint, moreAlert }: 
 
   // A second tap on the same button, before the ticket has moved on screen, is the same press: ignore it.
   const pressed = useRef(new Map<string, number>());
-  const firstPress = (key: string) => {
-    if (Date.now() - (pressed.current.get(key) ?? 0) < REPEAT_TAP_MS) return false;
-    pressed.current.set(key, Date.now());
+  const lastTap = useRef({ id: '', at: 0 });
+  const firstPress = (step: string, id: string) => {
+    const now = Date.now();
+    if (lastTap.current.id !== id && now - lastTap.current.at < SHIFT_GUARD_MS) return false;
+    const key = `${step} ${id}`;
+    if (now - (pressed.current.get(key) ?? 0) < REPEAT_TAP_MS) return false;
+    pressed.current.set(key, now);
+    lastTap.current = { id, at: now };
     return true;
   };
 
   const onAccept = useCallback((sub: SubOrder) => {
-    if (!firstPress(`accept ${sub.id}`)) return;
-    void run(acceptOrder(sub.id)).then((ok) => ok && buzz(10));
+    if (!firstPress('accept', sub.id)) return;
+    void run(acceptOrder(sub.id)).then((ok) => {
+      if (!ok) return;
+      buzz(10);
+      offerUndo({ id: sub.id, label: `${sub.token} accepted`, run: () => void run(undoAccept(sub.id)) }, UNDO_ACCEPT_MS - 5_000);
+    });
+  }, [offerUndo]);
+  const onReject = useCallback((sub: SubOrder) => {
+    if (firstPress('reject', sub.id)) setRejecting(sub);
   }, []);
-  const onReject = useCallback((sub: SubOrder) => setRejecting(sub), []);
 
   const onReady = useCallback((sub: SubOrder) => {
-    if (!firstPress(`ready ${sub.id}`)) return;
+    if (!firstPress('ready', sub.id)) return;
     void run(markReady(sub.id)).then((ok) => {
       if (!ok) return;
       buzz(10);
-      setUndo({ label: `${sub.token} marked ready`, run: () => void run(undoReady(sub.id)), expiresAt: Date.now() + READY_UNDO_MS });
+      offerUndo({ id: sub.id, label: `${sub.token} marked ready`, run: () => void run(undoReady(sub.id)) }, READY_UNDO_MS);
     });
-  }, []);
+  }, [offerUndo]);
 
   const onCollect = useCallback((sub: SubOrder) => {
-    if (timers.current.has(sub.id)) return;
-    buzz(10);
-    setCollecting((c) => ({ ...c, [sub.id]: true }));
-    const finish = () => {
-      timers.current.delete(sub.id);
-      void run(markCollected(sub.id));
-      setCollecting(({ [sub.id]: _, ...rest }) => rest);
-    };
-    timers.current.set(sub.id, setTimeout(finish, COLLECT_UNDO_MS));
-    setUndo({
-      label: `${sub.token} collected`,
-      expiresAt: Date.now() + COLLECT_UNDO_MS,
-      run: () => {
-        clearTimeout(timers.current.get(sub.id));
-        timers.current.delete(sub.id);
-        setCollecting(({ [sub.id]: _, ...rest }) => rest);
-      },
-    });
+    if (firstPress('collect', sub.id)) hold(sub, `${sub.token} collected`, () => markCollected(sub.id));
+  }, [hold]);
+  const onNotCollected = useCallback((sub: SubOrder) => {
+    if (firstPress('nobody', sub.id)) hold(sub, `${sub.token}: nobody came`, () => markNotCollected(sub.id));
+  }, [hold]);
+  const onAddTime = useCallback((sub: SubOrder) => {
+    if (firstPress('time', sub.id)) void run(addTime(sub.id, 5)).then((ok) => ok && buzz(10));
   }, []);
+
+  const confirmReject = async ({ sub, reason, soldOut, pin }: Rejection): Promise<boolean> => {
+    // A new ticket is rejected; one already accepted is cancelled. Both refund the diner automatically.
+    const send = () => (sub.status === 'NEW' ? rejectOrder(sub.id, reason, pin) : cancelSubOrder(sub.id, reason, pin));
+    const markOut = () => soldOut.forEach((id) => void run(setItemAvailable(vendorId, id, false, true)));
+    if (pin) {
+      // Sent at once, so a wrong PIN is known while the person is still standing here.
+      if (!(await run(send()))) return false;
+      markOut();
+    } else {
+      hold(sub, `${sub.token} ${sub.status === 'NEW' ? 'rejected' : 'cancelled'}`, () => send().then(markOut));
+    }
+    setRejecting(null);
+    return true;
+  };
 
   // Phone columns sit side by side in a snapping rail; the tab pill follows the scroll directly.
   const onRailScroll = () => {
@@ -184,10 +244,11 @@ export function Board({ vendorId, alarmOn, phone, onMore, onPrint, moreAlert }: 
   const renderTickets = (list: SubOrder[], empty: ReactNode) => {
     if (list.length === 0) return empty;
     const Ticket = phone ? SwipeTicket : TicketCard;
+    const dense = !phone && list === columns.new && list.length > DENSE_AFTER;
     return (
-      <div className="space-y-3">
+      <div className={dense ? 'space-y-2' : 'space-y-3'}>
         {list.map((sub) => (
-          <Ticket key={sub.id} sub={sub} now={now} onAccept={onAccept} onReject={onReject} onReady={onReady} onCollect={onCollect} onPrint={onPrint} />
+          <Ticket key={sub.id} sub={sub} now={now} acceptSlaSec={acceptSlaSec} prepMin={prepMin} dense={dense} onAccept={onAccept} onReject={onReject} onReady={onReady} onCollect={onCollect} onNotCollected={onNotCollected} onAddTime={onAddTime} onPrint={onPrint} />
         ))}
       </div>
     );
@@ -208,7 +269,7 @@ export function Board({ vendorId, alarmOn, phone, onMore, onPrint, moreAlert }: 
     {
       key: 'new',
       title: 'New',
-      hint: 'Accept within 3 min',
+      hint: `Accept within ${Math.round(acceptSlaSec / 60)} min`,
       swipeHint: 'Swipe right to accept, left to reject',
       Icon: Inbox,
       band: 'bg-accent-tint text-accent-ink ring-accent-line',
@@ -246,8 +307,25 @@ export function Board({ vendorId, alarmOn, phone, onMore, onPrint, moreAlert }: 
 
   const alertSub = phone && tab !== 'new' && alertId ? (columns.new.find((t) => t.id === alertId) ?? null) : null;
 
+  // The oldest order nobody has answered, once it has waited a minute.
+  const oldest = waitedMin >= 1 ? online.reduce((a, b) => (acceptDeadline(a, acceptSlaSec) <= acceptDeadline(b, acceptSlaSec) ? a : b)) : null;
+
   return (
     <>
+      {oldest && (
+        <div role="alert" className={cx('flex shrink-0 items-center gap-3 px-5 py-2.5', waitedMin >= 2 ? 'bg-[#B3261E] text-white' : 'bg-[#FFE08A] text-[#5A3E00]')}>
+          <TriangleAlert className="h-5 w-5 shrink-0" strokeWidth={2.4} aria-hidden />
+          <p className="min-w-0 flex-1 text-[16px] font-extrabold leading-snug">
+            {oldest.token} has waited {waitedMin} min.{' '}
+            <span className="font-semibold">{waitedMin >= 2 ? 'Accept now or the customer is refunded.' : 'The customer has already paid.'}</span>
+          </p>
+          {phone && tab !== 'new' && (
+            <button type="button" onClick={() => goTo('new')} className="pressable h-11 shrink-0 rounded-full bg-white px-4 text-[14px] font-bold text-ink">
+              Show
+            </button>
+          )}
+        </div>
+      )}
       {phone ? (
         <>
           <main
@@ -353,32 +431,27 @@ export function Board({ vendorId, alarmOn, phone, onMore, onPrint, moreAlert }: 
           phone ? 'bottom-[calc(80px+env(safe-area-inset-bottom))]' : 'safe-bottom bottom-0'
         )}
       >
-        <div data-visible={undo !== null} inert={undo === null} className="float-bar pointer-events-auto">
-          <div role="status" className="flex items-center gap-4 rounded-full bg-ink py-2 pl-5 pr-2 text-surface shadow-float">
-            <span className="text-base font-medium">{undo?.label}</span>
-            <button
-              type="button"
-              onClick={() => {
-                undo?.run();
-                setUndo(null);
-              }}
-              className="pressable h-10 rounded-full bg-surface/10 px-4 text-sm font-semibold"
-            >
-              Undo
-            </button>
-          </div>
-        </div>
+        <ul className="flex flex-col items-center gap-2" aria-live="polite">
+          {undos.map((u) => (
+            <li key={u.id} className="undo-in pointer-events-auto flex items-center gap-4 rounded-full bg-ink py-1.5 pl-5 pr-1.5 text-surface shadow-float">
+              <span className="text-base font-medium">{u.label}</span>
+              <button
+                type="button"
+                aria-label={`Undo: ${u.label}`}
+                onClick={() => {
+                  u.run();
+                  dropUndo(u.id);
+                }}
+                className="pressable h-11 rounded-full bg-white/15 px-5 text-[15px] font-bold"
+              >
+                Undo
+              </button>
+            </li>
+          ))}
+        </ul>
       </div>
 
-      <RejectSheet
-        sub={rejecting}
-        onClose={() => setRejecting(null)}
-        onConfirm={(sub, reason) => {
-          // A new ticket is rejected; one already accepted is cancelled. Both refund the diner automatically.
-          void run(sub.status === 'NEW' ? rejectOrder(sub.id, reason) : cancelSubOrder(sub.id, reason));
-          setRejecting(null);
-        }}
-      />
+      <RejectSheet sub={rejecting} pins={pins} onClose={() => setRejecting(null)} onConfirm={confirmReject} />
     </>
   );
 }
@@ -397,7 +470,7 @@ function MakeNow({ tickets, ready }: { tickets: SubOrder[]; ready: SubOrder[] })
       <ul className="mt-3 min-h-0 flex-1 space-y-3 overflow-y-auto">
         {list.map(([name, n]) => (
           <li key={name} className="flex items-center justify-between gap-3 text-[16px] font-bold text-ink">
-            <span className="min-w-0 truncate">{name}</span>
+            <span className="min-w-0 leading-snug [overflow-wrap:anywhere]">{name}</span>
             <span className="font-display text-[22px] font-extrabold tabular-nums text-accent-ink">{n}</span>
           </li>
         ))}

@@ -3,17 +3,18 @@ import { LogOut, ShieldAlert } from 'lucide-react';
 import type { SubOrder } from '@foodcourt/shared';
 import { VENDOR_LOGIN_LABEL } from '@foodcourt/shared';
 import { Complaints, useComplaints } from '@foodcourt/finance-ui/complaints';
-import { ActionToast, Button, PauseSheet, Sheet, SetPassword, run, useNow, useWakeLock } from '@foodcourt/ui';
+import { ActionToast, Button, ConfirmSheet, PauseSheet, Sheet, SetPassword, run, useNow, useWakeLock } from '@foodcourt/ui';
 import KitchenLogin from './login/KitchenLogin';
 import { finishInvite, lookupInvite } from '@foodcourt/firebase-client/vendor-access';
 import { connectVendor, loadShopList } from '@foodcourt/firebase-client/live';
-import { AnnouncementBar } from './features/board/AnnouncementBar';
+import { AnnouncementBar } from '@foodcourt/finance-ui/announcements';
 
 import { staffSignOut, watchStaff, type StaffUser } from '@foodcourt/firebase-client/staff';
 import { pauseOrders, resumeOrders, sendHeartbeat } from '@foodcourt/firebase-client/ops';
 import { Board } from './features/board/Board';
 
 import { MoreSheet } from './features/controls/MoreSheet';
+import { SoundSheet } from './features/controls/SoundSheet';
 import { StockSheet } from './features/controls/StockSheet';
 import { TodaySheet } from './features/controls/TodaySheet';
 import { CounterOrderSheet } from './features/controls/CounterOrderSheet';
@@ -22,7 +23,8 @@ import { TopBar } from './features/controls/TopBar';
 import { ShopPicker } from './features/shop/ShopPicker';
 import { StartOverlay } from './features/shop/StartOverlay';
 import { useIsPhone } from './lib/device';
-import { playOfflineWarning, unlockAudio } from './lib/sound';
+import { playOfflineWarning, playTestSound, unlockAudio, useSoundState } from './lib/sound';
+import { rememberService, serviceStarted } from './lib/service';
 import { jsonEqual, useLocal, useSyncStatus } from './lib/store';
 
 const SHOP_KEY = 'fc_vendor_shop';
@@ -48,7 +50,7 @@ function saveShop(vendorId: string | null) {
 
 const inviteLookup = async (token: string) => {
   const i = await lookupInvite(token);
-  return { email: i.email, shopName: i.shopName, roleLabel: VENDOR_LOGIN_LABEL[i.role] };
+  return { email: i.email, shopName: i.shopName, roleLabel: i.role === 'master' ? 'Court console' : VENDOR_LOGIN_LABEL[i.role] };
 };
 const inviteFinish = async (token: string, password: string) => {
   await finishInvite(token, password);
@@ -107,8 +109,10 @@ function Kitchen({ staff }: { staff: StaffUser }) {
   const complaintCount = useComplaints(vendorId ?? null, 'open', Boolean(vendorId)).rows?.length ?? 0;
   const sync = useSyncStatus();
   const [started, setStarted] = useState(false);
+  const [leaving, setLeaving] = useState(false);
+  const sound = useSoundState();
   const [alarmOn, setAlarmOn] = useState(true);
-  const [sheet, setSheet] = useState<'stock' | 'pause' | 'today' | 'more' | 'counter' | 'complaints' | null>(null);
+  const [sheet, setSheet] = useState<'stock' | 'pause' | 'today' | 'more' | 'counter' | 'complaints' | 'sound' | null>(null);
   const [printSub, setPrintSub] = useState<SubOrder | null>(null);
   const phone = useIsPhone();
   const now = useNow(15_000, Boolean(vendor && !vendor.acceptingOrders));
@@ -118,7 +122,25 @@ function Kitchen({ staff }: { staff: StaffUser }) {
     requestAnimationFrame(() => requestAnimationFrame(() => window.print()));
   };
 
-  useWakeLock(started && Boolean(vendor));
+  // Back from a reload in the middle of service: straight to the board, never behind the Start button.
+  useEffect(() => {
+    if (vendorId && !vendorId.startsWith('code:') && serviceStarted(vendorId)) {
+      setStarted(true);
+      unlockAudio();
+    }
+  }, [vendorId]);
+  // The browser keeps a reloaded page silent until someone touches it, so the first touch anywhere turns the sound on.
+  useEffect(() => {
+    if (!started || sound !== 'blocked') return;
+    window.addEventListener('pointerdown', unlockAudio);
+    window.addEventListener('keydown', unlockAudio);
+    return () => {
+      window.removeEventListener('pointerdown', unlockAudio);
+      window.removeEventListener('keydown', unlockAudio);
+    };
+  }, [started, sound]);
+
+  const wake = useWakeLock(started && Boolean(vendor));
 
   // No internet means paid orders are not reaching this screen: keep sounding until it is back.
   const offline = sync === 'disconnected';
@@ -147,7 +169,7 @@ function Kitchen({ staff }: { staff: StaffUser }) {
     };
   }, [started, vendorId, isMaster]);
 
-  // Timed pauses end on their own (PRD FR-V3 auto-resume).
+  // Timed pauses end on their own (PRD FR-V3 auto-resume). The server does the same within a minute, if this screen is off.
   useEffect(() => {
     if (vendor && !vendor.managerHold && !vendor.acceptingOrders && vendor.pausedUntil && now >= Date.parse(vendor.pausedUntil)) {
       void run(resumeOrders(vendor.id));
@@ -167,6 +189,8 @@ function Kitchen({ staff }: { staff: StaffUser }) {
   if (!vendor) return <div className="grain ambient min-h-[100dvh]" aria-busy="true" />;
 
   const switchShop = () => {
+    rememberService(null);
+    setLeaving(false);
     setStarted(false);
     setSheet(null);
     if (!isMaster) {
@@ -185,7 +209,9 @@ function Kitchen({ staff }: { staff: StaffUser }) {
         sync={sync}
         alarmOn={alarmOn}
         soldOutCount={soldOutCount}
-        onToggleAlarm={() => setAlarmOn((on) => !on)}
+        onOpenSound={() => setSheet('sound')}
+        soundBlocked={started && sound === 'blocked'}
+        wakeWarning={started && !isMaster && (wake === 'refused' || wake === 'unsupported')}
         onOpenStock={() => setSheet('stock')}
         onOpenToday={() => setSheet('today')}
         complaintCount={complaintCount}
@@ -193,17 +219,20 @@ function Kitchen({ staff }: { staff: StaffUser }) {
         onOpenCounterOrder={() => setSheet('counter')}
         onPause={() => setSheet('pause')}
         onResume={() => void run(resumeOrders(vendor.id))}
-        onSwitchShop={switchShop}
+        onSwitchShop={() => (isMaster ? switchShop() : (setSheet(null), setLeaving(true)))}
         exitLabel={isMaster ? 'Switch shop' : 'Sign out'}
       />
       {!isMaster && <AnnouncementBar vendorId={vendor.id} />}
       <Board
         vendorId={vendor.id}
+        acceptSlaSec={vendor.acceptSlaSec || 180}
+        prepMin={vendor.defaultPrepMin}
+        pins={Boolean(vendor.staffPins) && !isMaster}
         alarmOn={started && alarmOn}
         phone={phone}
         onMore={() => setSheet('more')}
         onPrint={triggerPrint}
-        moreAlert={!vendor.acceptingOrders || !alarmOn || soldOutCount > 0 || complaintCount > 0}
+        moreAlert={!vendor.acceptingOrders || !alarmOn || sound === 'blocked' || soldOutCount > 0 || complaintCount > 0}
       />
 
       <MoreSheet
@@ -219,23 +248,24 @@ function Kitchen({ staff }: { staff: StaffUser }) {
         onStock={() => setSheet('stock')}
         onPause={() => setSheet('pause')}
         onResume={() => void run(resumeOrders(vendor.id))}
-        onToggleAlarm={() => setAlarmOn((on) => !on)}
-        onSwitchShop={switchShop}
+        onSound={() => setSheet('sound')}
+        onSwitchShop={() => (isMaster ? switchShop() : (setSheet(null), setLeaving(true)))}
         exitLabel={isMaster ? 'Switch shop' : 'Sign out'}
       />
 
       <StockSheet vendorId={vendor.id} open={sheet === 'stock'} onClose={() => setSheet(null)} />
-      <TodaySheet vendor={vendor} open={sheet === 'today'} onClose={() => setSheet(null)} onPrint={triggerPrint} />
+      <SoundSheet open={sheet === 'sound'} onClose={() => setSheet(null)} alarmOn={alarmOn} onToggleAlarm={() => setAlarmOn((on) => !on)} wake={wake} />
+      <TodaySheet vendor={vendor} pins={Boolean(vendor.staffPins) && !isMaster} open={sheet === 'today'} onClose={() => setSheet(null)} onPrint={triggerPrint} />
       <CounterOrderSheet vendor={vendor} open={sheet === 'counter'} onClose={() => setSheet(null)} onPrint={triggerPrint} />
       <Sheet open={sheet === 'complaints'} onClose={() => setSheet(null)} title="Complaints" description="Check what went wrong, then reply or refund">
-        {sheet === 'complaints' && <Complaints vendorId={vendor.id} />}
+        {sheet === 'complaints' && <Complaints vendorId={vendor.id} pins={Boolean(vendor.staffPins) && !isMaster} />}
       </Sheet>
       <PauseSheet
         shopName={vendor.name}
         open={sheet === 'pause'}
         onClose={() => setSheet(null)}
-        onPause={(until) => {
-          void run(pauseOrders(vendor.id, until));
+        onPause={(until, reason) => {
+          void run(pauseOrders(vendor.id, until, isMaster ? 'manager' : 'kitchen', reason));
           setSheet(null);
         }}
       />
@@ -245,10 +275,23 @@ function Kitchen({ staff }: { staff: StaffUser }) {
           shopName={vendor.name}
           onStart={() => {
             unlockAudio();
+            // The real order sound, once, so the volume is known before the first order.
+            window.setTimeout(playTestSound, 150);
+            rememberService(vendor.id);
             setStarted(true);
           }}
         />
       )}
+      <ConfirmSheet
+        open={leaving}
+        title="Sign this kitchen out?"
+        body={`New orders for ${vendor.name} will not ring or show here until someone signs in again. If no other kitchen screen is open, customers can't order.`}
+        yes="Sign out"
+        no="Stay"
+        danger
+        onYes={switchShop}
+        onClose={() => setLeaving(false)}
+      />
       <ActionToast />
       <PrintBill sub={printSub} vendor={vendor} />
     </div>

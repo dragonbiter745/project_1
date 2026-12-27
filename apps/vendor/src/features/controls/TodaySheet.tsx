@@ -16,10 +16,10 @@ const OUTCOME: Record<string, { label: string; tone: string }> = {
   COLLECTED: { label: 'Collected', tone: 'text-ready' },
   REJECTED: { label: 'Rejected', tone: 'text-danger' },
   TIMED_OUT: { label: 'Not accepted in time', tone: 'text-danger' },
-  CANCELLED: { label: 'Cancelled', tone: 'text-ink-3' },
+  CANCELLED: { label: 'Cancelled', tone: 'text-danger' },
 };
 
-export function TodaySheet({ vendor, open, onClose, onPrint }: { vendor: Vendor; open: boolean; onClose: () => void; onPrint?: (sub: SubOrder) => void }) {
+export function TodaySheet({ vendor, pins, open, onClose, onPrint }: { vendor: Vendor; pins: boolean; open: boolean; onClose: () => void; onPrint?: (sub: SubOrder) => void }) {
   const subs = useLocal((s) => Object.values(s.subOrders).filter((sub) => sub.vendorId === vendor.id), jsonEqual);
   const now = useNow(60_000, open);
   const stats = todayStats(subs, now);
@@ -35,7 +35,21 @@ export function TodaySheet({ vendor, open, onClose, onPrint }: { vendor: Vendor;
           muted={stats.medianReadyMin === null}
         />
         <Stat label="Rejected or missed" value={String(stats.rejected)} warn={stats.rejected > 0} />
+        {stats.cancelled > 0 && <Stat label="Cancelled after accepting" value={String(stats.cancelled)} warn />}
+        {stats.notCollected > 0 && <Stat label="Nobody came for" value={String(stats.notCollected)} />}
       </dl>
+
+      <section aria-labelledby="till-title" className="mt-3 rounded-[18px] border border-line bg-surface p-4">
+        <h3 id="till-title" className="text-[15px] font-extrabold text-ink">
+          Money today
+        </h3>
+        <dl className="mt-1 divide-y divide-line">
+          <Money label="Cash in the drawer" m={stats.cash} />
+          <Money label="UPI at your counter" m={stats.upi} />
+          <Money label="Paid online on Qrave" m={stats.online} hint="Comes to you in your payout" />
+          {stats.givenBack.orders > 0 && <Money label="Cancelled at the counter" m={stats.givenBack} hint="Handed back to customers; not counted above" />}
+        </dl>
+      </section>
 
       <section aria-labelledby="source-split-title" className="mt-3 rounded-[18px] border border-line bg-surface p-4">
         <h3 id="source-split-title" className="text-[15px] font-extrabold text-ink">
@@ -54,9 +68,9 @@ export function TodaySheet({ vendor, open, onClose, onPrint }: { vendor: Vendor;
       <section aria-labelledby="prep-title" className="mt-3 flex items-center justify-between gap-4 rounded-[18px] border border-line bg-surface p-4">
         <div className="min-w-0">
           <h3 id="prep-title" className="text-base font-semibold text-ink">
-            Typical wait shown to customers
+            Waiting time customers see
           </h3>
-          <p className="mt-0.5 text-sm text-ink-3">Diners see this as their typical wait.</p>
+          <p className="mt-0.5 text-sm text-ink-3">Counted from when you accept. Raise it when you are busy.</p>
         </div>
         <div className="flex shrink-0 items-center gap-1 rounded-full bg-surface-2 p-1">
           <StepButton label="Shorter" onClick={() => void run(setPrepMinutes(vendor.id, vendor.defaultPrepMin - 1))} disabled={vendor.defaultPrepMin <= 3}>
@@ -77,11 +91,26 @@ export function TodaySheet({ vendor, open, onClose, onPrint }: { vendor: Vendor;
       ) : (
         <ul className="mt-2 divide-y divide-line overflow-hidden rounded-[18px] border border-line bg-surface">
           {stats.finished.map((sub) => (
-            <FinishedRow key={sub.id} sub={sub} onPrint={onPrint} />
+            <FinishedRow key={sub.id} sub={sub} pins={pins} onPrint={onPrint} />
           ))}
         </ul>
       )}
     </Sheet>
+  );
+}
+
+function Money({ label, m, hint }: { label: string; m: { orders: number; paise: number }; hint?: string }) {
+  return (
+    <div className="flex items-baseline justify-between gap-3 py-2.5">
+      <dt className="min-w-0 text-[15px] text-ink">
+        {label}
+        <span className="block text-[13px] text-ink-3">
+          {m.orders} {m.orders === 1 ? 'order' : 'orders'}
+          {hint && ` · ${hint}`}
+        </span>
+      </dt>
+      <dd className="font-mono text-[18px] font-extrabold tabular-nums text-ink">{formatPaise(m.paise)}</dd>
+    </div>
   );
 }
 
@@ -125,8 +154,12 @@ function refundLabel(sub: SubOrder): string | null {
   return 'Refund on its way';
 }
 
-function FinishedRow({ sub, onPrint }: { sub: SubOrder; onPrint?: (sub: SubOrder) => void }) {
-  const outcome = OUTCOME[sub.status] ?? { label: sub.status, tone: 'text-ink-3' };
+function FinishedRow({ sub, pins, onPrint }: { sub: SubOrder; pins: boolean; onPrint?: (sub: SubOrder) => void }) {
+  const outcome = sub.notCollected
+    ? { label: 'Nobody came for it', tone: 'text-danger' }
+    : sub.autoClosed
+      ? { label: 'Closed at night, pickup not confirmed', tone: 'text-ink-2' }
+      : (OUTCOME[sub.status] ?? { label: sub.status, tone: 'text-ink-3' });
   const [refunding, setRefunding] = useState(false);
   const refund = refundLabel(sub);
   // Only food that was handed over and paid for online; anything the kitchen could not make refunds itself.
@@ -150,10 +183,11 @@ function FinishedRow({ sub, onPrint }: { sub: SubOrder; onPrint?: (sub: SubOrder
           {customerOf(sub)}
           {sub.pickupCode && <span className="font-mono font-medium text-ink-3"> · code {sub.pickupCode}</span>}
         </p>
-        <p className="truncate text-sm text-ink-2">{sub.items.map((i) => `${i.qty} × ${i.name}`).join(', ')}</p>
+        <p className="text-sm text-ink-2 [overflow-wrap:anywhere]">{sub.items.map((i) => `${i.qty} × ${i.name}`).join(', ')}</p>
         <p className={cx('text-xs font-medium', outcome.tone)}>
           {outcome.label}
-          {sub.rejectReason && `: ${sub.rejectReason}`}
+          {(sub.rejectReason ?? sub.cancelReason) && `: ${sub.rejectReason ?? sub.cancelReason}`}
+          {sub.cancelledBy && ` (by ${sub.cancelledBy})`}
           {refund && <span className="text-danger"> · {refund}</span>}
         </p>
       </div>
@@ -169,7 +203,7 @@ function FinishedRow({ sub, onPrint }: { sub: SubOrder; onPrint?: (sub: SubOrder
             onClick={() => onPrint(sub)}
             aria-label={`Print bill for ${sub.token}`}
             title="Print bill / coupon"
-            className="pressable grid h-8 w-8 place-items-center rounded-full bg-surface-2 text-ink-2 transition-colors hover:bg-line/60 hover:text-ink"
+            className="pressable grid h-11 w-11 place-items-center rounded-full bg-surface-2 text-ink-2 transition-colors hover:bg-line/60 hover:text-ink"
           >
             <Printer className="h-3.5 w-3.5" strokeWidth={2} />
           </button>
@@ -178,7 +212,7 @@ function FinishedRow({ sub, onPrint }: { sub: SubOrder; onPrint?: (sub: SubOrder
     </div>
       {refunding && canRefund && (
         <div className="mt-3">
-          <RefundForm subOrderId={sub.id} onDone={() => setRefunding(false)} onCancel={() => setRefunding(false)} />
+          <RefundForm subOrderId={sub.id} pins={pins} onDone={() => setRefunding(false)} onCancel={() => setRefunding(false)} />
         </div>
       )}
     </li>

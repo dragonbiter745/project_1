@@ -29,7 +29,7 @@ export const listCampaigns = () =>
     return snap.docs.map((d) => ({ ...(d.data() as Campaign), id: d.id }));
   });
 
-export const estimateAudience = (audience: CampaignAudience) => action<{ recipients: number; pushTargets: number }>({ action: 'ESTIMATE', audience });
+export const estimateAudience = (audience: CampaignAudience) => action<{ recipients: number; skipped?: number; pushTargets: number }>({ action: 'ESTIMATE', audience });
 
 export interface SendInput {
   requestKey: string;
@@ -41,5 +41,8 @@ export interface SendInput {
 }
 
 export const sendCampaign = (input: SendInput) => action<{ campaignId: string; stats?: CampaignStats; scheduled?: boolean; duplicate?: boolean }>({ action: 'SEND', ...input });
+
+/** Takes a sent message back: out of every inbox, and an urgent notice off every screen. Phone alerts already shown stay. */
+export const recallCampaign = (campaignId: string) => action<{ campaignId: string }>({ action: 'RECALL', campaignId });
 
 export const cancelCampaign = (campaignId: string) => action<{ campaignId: string }>({ action: 'CANCEL', campaignId });

@@ -26,6 +26,7 @@
     "./vendor-access": "./src/vendorAccess.ts",
     "./messaging": "./src/messaging.ts",
     "./messages": "./src/messages.ts",
+    "./activity": "./src/activity.ts",
     "./db": "./src/db.ts"
   },
   "scripts": {

@@ -6,7 +6,8 @@
   "types": "./src/index.ts",
   "exports": {
     ".": "./src/index.ts",
-    "./complaints": "./src/complaints/index.tsx"
+    "./complaints": "./src/complaints/index.tsx",
+    "./announcements": "./src/AnnouncementBar.tsx"
   },
   "scripts": {
     "typecheck": "tsc --noEmit",

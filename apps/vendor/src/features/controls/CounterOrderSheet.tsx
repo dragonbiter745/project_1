@@ -81,6 +81,21 @@ export function CounterOrderSheet({
     });
   };
 
+  // Opened again with dishes from before: say so, or the next customer pays for the last one's food.
+  const [carriedOn, setCarriedOn] = useState(false);
+  useEffect(() => {
+    if (open) setCarriedOn(Object.keys(cart).length > 0);
+    // Only the moment it opens matters.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [open]);
+  const startAgain = () => {
+    setCart({});
+    setCustomerName('');
+    setCustomerPhone('');
+    setPaymentMethod('cash');
+    setCarriedOn(false);
+  };
+
   const categories = menu?.categories ?? [];
   const currentCategory = selectedCat ?? categories[0]?.id ?? null;
 
@@ -186,10 +201,20 @@ export function CounterOrderSheet({
     <Sheet
       open={open}
       onClose={handleClose}
-      title="Counter Order"
-      description={`New direct order for ${vendor.name}`}
+      title="Counter order"
+      description={`Taken and paid at ${vendor.name}. Works even while online orders are paused.`}
     >
       <div className="space-y-5 pb-6">
+        {carriedOn && cartLines.length > 0 && (
+          <div role="status" className="flex items-center justify-between gap-3 rounded-card bg-prep-tint px-4 py-2.5 text-sm font-semibold text-prep">
+            <span>
+              An unfinished order is still here ({totalItems} {totalItems === 1 ? 'item' : 'items'}).
+            </span>
+            <Button variant="outline" onClick={startAgain}>
+              Start again
+            </Button>
+          </div>
+        )}
         {/* Search Bar */}
         <div className="relative">
           <Search className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-ink-3" />
@@ -197,7 +222,7 @@ export function CounterOrderSheet({
             type="text"
             value={query}
             onChange={(e) => setQuery(e.target.value)}
-            placeholder="Search menu items..."
+            placeholder="Find a dish"
             className="h-11 w-full rounded-full bg-surface-2 pl-10 pr-4 text-sm text-ink outline-none placeholder:text-ink-3 focus:ring-2 focus:ring-accent/40"
           />
         </div>
@@ -211,7 +236,7 @@ export function CounterOrderSheet({
                 type="button"
                 onClick={() => setSelectedCat(cat.id)}
                 className={cx(
-                  'pressable shrink-0 rounded-full px-3.5 py-1.5 text-xs font-semibold transition-colors',
+                  'pressable shrink-0 h-11 rounded-full px-4 text-sm font-semibold transition-colors',
                   currentCategory === cat.id
                     ? 'bg-ink text-surface'
                     : 'bg-surface-2 text-ink-2 hover:bg-line/60'
@@ -245,7 +270,7 @@ export function CounterOrderSheet({
                         <div className="min-w-0 flex-1">
                           <div className="flex items-center gap-1.5">
                             <VegDot veg={item.veg} size="sm" />
-                            <p className="truncate text-sm font-semibold text-ink">{item.name}</p>
+                            <p className="text-sm font-semibold text-ink [overflow-wrap:anywhere]">{item.name}</p>
                           </div>
                           <p className="mt-0.5 text-xs font-medium tabular-nums text-ink-2">
                             {formatPaise(item.pricePaise)}
@@ -262,7 +287,7 @@ export function CounterOrderSheet({
                                 <button
                                   type="button"
                                   onClick={() => setItemQty(item, -1)}
-                                  className="grid h-7 w-7 place-items-center rounded-full text-ink hover:bg-surface"
+                                  className="grid h-11 w-11 place-items-center rounded-full text-ink hover:bg-surface"
                                   aria-label="Decrease"
                                 >
                                   <Minus className="h-3.5 w-3.5" />
@@ -273,7 +298,7 @@ export function CounterOrderSheet({
                                 <button
                                   type="button"
                                   onClick={() => setItemQty(item, 1)}
-                                  className="grid h-7 w-7 place-items-center rounded-full text-ink hover:bg-surface"
+                                  className="grid h-11 w-11 place-items-center rounded-full text-ink hover:bg-surface"
                                   aria-label="Increase"
                                 >
                                   <Plus className="h-3.5 w-3.5" />
@@ -284,7 +309,7 @@ export function CounterOrderSheet({
                                 size="sm"
                                 variant="outline"
                                 onClick={() => setItemQty(item, 1)}
-                                className="h-8 rounded-full px-3 text-xs"
+                                className="h-11 rounded-full px-4 text-sm"
                               >
                                 Add
                               </Button>
@@ -311,7 +336,7 @@ export function CounterOrderSheet({
             </div>
             <ul className="mt-2 divide-y divide-line/70">
               {cartLines.map((line) => (
-                <li key={line.item.id} className="py-2 text-xs">
+                <li key={line.item.id} className="py-2 text-sm">
                   <div className="flex items-center justify-between">
                     <span className="font-medium text-ink">
                       {line.qty} × {line.item.name}
@@ -324,8 +349,8 @@ export function CounterOrderSheet({
                     type="text"
                     value={line.note ?? ''}
                     onChange={(e) => setLineNote(line.item.id, e.target.value)}
-                    placeholder="Add cooking note (optional)..."
-                    className="mt-1 h-7 w-full rounded-[6px] bg-surface px-2 text-[11px] text-ink outline-none placeholder:text-ink-3 ring-1 ring-inset ring-line/60 focus:ring-accent/40"
+                    placeholder="Cooking note (optional)"
+                    className="mt-1.5 h-11 w-full rounded-[10px] bg-surface px-3 text-[14px] text-ink outline-none placeholder:text-ink-3 ring-1 ring-inset ring-line/60 focus:ring-accent/40"
                   />
                 </li>
               ))}
@@ -344,7 +369,7 @@ export function CounterOrderSheet({
                 value={customerName}
                 onChange={(e) => setCustomerName(e.target.value)}
                 placeholder="Customer name"
-                className="h-10 w-full rounded-card bg-surface-2 pl-9 pr-3 text-xs text-ink outline-none placeholder:text-ink-3 ring-1 ring-inset ring-line focus:ring-2 focus:ring-accent/40"
+                className="h-12 w-full rounded-card bg-surface-2 pl-9 pr-3 text-sm text-ink outline-none placeholder:text-ink-3 ring-1 ring-inset ring-line focus:ring-2 focus:ring-accent/40"
               />
             </div>
             <div className="relative">
@@ -354,7 +379,7 @@ export function CounterOrderSheet({
                 value={customerPhone}
                 onChange={(e) => setCustomerPhone(e.target.value)}
                 placeholder="Phone number"
-                className="h-10 w-full rounded-card bg-surface-2 pl-9 pr-3 text-xs text-ink outline-none placeholder:text-ink-3 ring-1 ring-inset ring-line focus:ring-2 focus:ring-accent/40"
+                className="h-12 w-full rounded-card bg-surface-2 pl-9 pr-3 text-sm text-ink outline-none placeholder:text-ink-3 ring-1 ring-inset ring-line focus:ring-2 focus:ring-accent/40"
               />
             </div>
           </div>
@@ -362,7 +387,7 @@ export function CounterOrderSheet({
 
         {/* Payment Method */}
         <div className="space-y-2">
-          <p className="text-xs font-semibold uppercase tracking-wider text-ink-3">Payment Method</p>
+          <p className="text-xs font-semibold uppercase tracking-wider text-ink-3">How did they pay you?</p>
           <div className="grid grid-cols-2 gap-2">
             <button
               type="button"
@@ -388,7 +413,7 @@ export function CounterOrderSheet({
               )}
             >
               <QrCode className="h-4 w-4" />
-              UPI Direct
+              UPI to your QR
             </button>
           </div>
         </div>
@@ -409,7 +434,7 @@ export function CounterOrderSheet({
             className="w-full text-base font-semibold shadow-card"
             icon={<Check className="h-5 w-5" strokeWidth={2.5} />}
           >
-            {submitting ? 'Creating order...' : `Mark Paid · ${formatPaise(totalPaise)}`}
+            {submitting ? 'Sending to the board…' : `Mark paid · ${formatPaise(totalPaise)}`}
           </Button>
           {onPrint && (
             <Button

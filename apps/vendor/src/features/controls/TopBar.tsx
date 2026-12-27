@@ -1,5 +1,5 @@
 import { ArrowLeftRight, BarChart3, Loader2, MessageSquareWarning, PackageX, PauseCircle, PlayCircle, PlusCircle, Volume2, VolumeX, WifiOff } from 'lucide-react';
-import type { Vendor } from '@foodcourt/shared';
+import { pauseText, type Vendor } from '@foodcourt/shared';
 import type { SyncStatus } from '../../lib/store';
 import { BrandMark, Button, IconButton, Monogram, cx, useNow } from '@foodcourt/ui';
 
@@ -10,7 +10,11 @@ interface TopBarProps {
   sync: SyncStatus;
   alarmOn: boolean;
   soldOutCount: number;
-  onToggleAlarm: () => void;
+  onOpenSound: () => void;
+  /** The browser is keeping this page silent. */
+  soundBlocked: boolean;
+  /** The screen could not be kept awake. */
+  wakeWarning: boolean;
   onOpenStock: () => void;
   onOpenToday: () => void;
   complaintCount: number;
@@ -64,12 +68,12 @@ export function TopBar(props: TopBarProps) {
         <div className="flex shrink-0 items-center gap-2">
           {phone && <p className="font-mono text-base font-semibold tabular-nums text-ink-2">{timeFormat.format(now)}</p>}
           <IconButton
-            label={alarmOn ? 'Mute new-order alarm' : 'Turn on new-order alarm'}
-            onClick={props.onToggleAlarm}
+            label={alarmOn && !props.soundBlocked ? 'Order sound: on. Test or mute' : 'Order sound: off. Open sound settings'}
+            onClick={props.onOpenSound}
             tone="quiet"
-            className={cx(!alarmOn && '[&>span]:bg-danger-tint [&>span]:text-danger')}
+            className={cx((!alarmOn || props.soundBlocked) && '[&>span]:bg-danger-tint [&>span]:text-danger')}
           >
-            {alarmOn ? <Volume2 className="h-[18px] w-[18px]" strokeWidth={2} /> : <VolumeX className="h-[18px] w-[18px]" strokeWidth={2} />}
+            {alarmOn && !props.soundBlocked ? <Volume2 className="h-[18px] w-[18px]" strokeWidth={2} /> : <VolumeX className="h-[18px] w-[18px]" strokeWidth={2} />}
           </IconButton>
           {!phone && (
           <>
@@ -95,11 +99,11 @@ export function TopBar(props: TopBarProps) {
           </div>
           {vendor.managerHold ? null : paused ? (
             <Button variant="positive" onClick={props.onResume} icon={<PlayCircle className="h-4 w-4" strokeWidth={2} />}>
-              Resume orders
+              Resume online orders
             </Button>
           ) : (
             <Button variant="outline" onClick={props.onPause} icon={<PauseCircle className="h-4 w-4" strokeWidth={2} />}>
-              Pause
+              Pause online
             </Button>
           )}
           </>
@@ -116,11 +120,25 @@ export function TopBar(props: TopBarProps) {
           </div>
         </div>
       )}
+      {props.soundBlocked && alarmOn && (
+        <button type="button" onClick={props.onOpenSound} className="flex w-full shrink-0 items-center gap-3 bg-[#B3261E] px-5 py-3 text-left text-white">
+          <VolumeX className="h-5 w-5 shrink-0" strokeWidth={2.5} aria-hidden />
+          <span role="alert">
+            <b className="block text-[17px]">Sound is off on this screen. Tap here to turn it on.</b>
+            <span className="text-[14px]">The browser keeps a page silent until someone touches it. New orders won't ring until then.</span>
+          </span>
+        </button>
+      )}
+      {props.wakeWarning && (
+        <p role="status" className="shrink-0 border-b border-prep/15 bg-prep-tint px-6 py-2.5 text-sm font-medium text-prep">
+          This screen may go to sleep by itself. Keep it plugged in and set it to never sleep in the device settings.
+        </p>
+      )}
       {paused && (
         <p role="status" className="shrink-0 border-b border-danger/15 bg-danger-tint px-6 py-2.5 text-sm font-medium text-danger">
           {vendor.managerHold
-            ? 'Closed by the court manager. Only the manager can reopen this shop.'
-            : `Not taking new orders${vendor.pausedUntil ? ` until ${formatTime(vendor.pausedUntil)}` : ' until you resume'}. Diners can still browse.`}
+            ? `${pauseText(vendor)}. Only the manager can reopen this shop, and the counter is closed too.`
+            : `${pauseText(vendor)}. No online orders ${vendor.pausedUntil ? `until ${formatTime(vendor.pausedUntil)}` : 'until you resume'}. You can still take counter orders.`}
         </p>
       )}
       {!alarmOn && (

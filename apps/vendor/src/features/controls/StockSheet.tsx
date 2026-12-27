@@ -12,6 +12,7 @@ const cleanLabel = (name: string) => name.replace(/^[^\p{L}\p{N}]+/u, '').trim()
 export function StockSheet({ vendorId, open, onClose }: { vendorId: string; open: boolean; onClose: () => void }) {
   const menu = useLocal((s) => s.menus[vendorId]);
   const unavailable = useLocal((s) => s.availability[vendorId]?.unavailable ?? NONE, jsonEqual);
+  const today = useLocal((s) => s.availability[vendorId]?.today ?? NONE, jsonEqual);
   const [query, setQuery] = useState('');
   const [soldOutOnly, setSoldOutOnly] = useState(false);
   const soldOutCount = Object.keys(unavailable).length;
@@ -34,7 +35,7 @@ export function StockSheet({ vendorId, open, onClose }: { vendorId: string; open
       open={open}
       onClose={onClose}
       title="Stock"
-      description="Switch a dish off when it runs out. Diners see it as sold out instantly."
+      description="Switch a dish off when it runs out. Customers see it as sold out at once. It comes back by itself tomorrow, unless you choose Stay off."
     >
       <div className="sticky top-0 z-[1] -mx-5 space-y-3 bg-surface px-5 pb-3">
         <label className="relative block">
@@ -80,11 +81,23 @@ export function StockSheet({ vendorId, open, onClose }: { vendorId: string; open
                         {item.name}
                       </p>
                       <p className="text-sm tabular-nums text-ink-3">{formatPaise(item.pricePaise)}</p>
+                      {!available && (
+                        <div role="group" aria-label={`When ${item.name} comes back`} className="mb-1.5 mt-1 inline-flex rounded-full bg-surface p-0.5 ring-1 ring-inset ring-line">
+                          {([true, false] as const).map((back) => {
+                            const on = Boolean(today[item.id]) === back;
+                            return (
+                              <button key={String(back)} type="button" aria-pressed={on} onClick={() => !on && void run(setItemAvailable(vendorId, item.id, false, back))} className={cx('h-11 rounded-full px-3.5 text-[13px] font-semibold', on ? 'bg-ink text-surface' : 'text-ink-2')}>
+                                {back ? 'Back tomorrow' : 'Stay off'}
+                              </button>
+                            );
+                          })}
+                        </div>
+                      )}
                     </div>
                     <StockSwitch
                       label={item.name}
                       checked={available}
-                      onChange={(next) => void run(setItemAvailable(vendorId, item.id, next))}
+                      onChange={(next) => void run(setItemAvailable(vendorId, item.id, next, true))}
                     />
                   </li>
                 );

@@ -29,6 +29,9 @@ export interface Complaint {
   resolvedAt?: number;
   resolvedBy?: string;
   resolution?: string;
+  /** This customer's other complaints and shop-paid refunds in the 90 days before this one. */
+  priorComplaints?: number;
+  priorRefunds?: number;
   entries?: Array<{ from: 'diner' | 'manager' | 'shop'; reason?: IssueReason; text: string | null; at: number; by?: string }>;
 }
 

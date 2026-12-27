@@ -29,6 +29,10 @@ async function guarded<T>(fn: () => Promise<T>): Promise<T> {
   }
 }
 
+/** Stops a diner from ordering online (their phone and email too), or lets them again. */
+export const setDinerBlocked = (uid: string, reason: string | null) =>
+  guarded(async () => void (await httpsCallable(getFunctionsClient(), 'dinerAction')(reason === null ? { action: 'UNBLOCK', uid } : { action: 'BLOCK', uid, reason })));
+
 export const getCustomerInsights = (days: 7 | 30 | 90) =>
   guarded(async () => (await httpsCallable<unknown, CustomerInsights>(getFunctionsClient(), 'customerInsights')({ days })).data);
 

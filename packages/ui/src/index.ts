@@ -20,3 +20,6 @@ export * from './kit/utils';
 export * from './kit/errorReporting';
 export * from './kit/FloatingTabBar';
 export * from './kit/navChrome';
+export * from './kit/ConfirmSheet';
+export * from './kit/PinField';
+export * from './kit/ForgotPassword';

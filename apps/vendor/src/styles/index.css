@@ -64,9 +64,19 @@
 .switch-thumb {
   transition: transform 200ms var(--ease-out);
 }
+.undo-in {
+  animation: undo-in 260ms var(--ease-out) both;
+}
+@keyframes undo-in {
+  from {
+    opacity: 0;
+    transform: translateY(12px);
+  }
+}
 
 @media (prefers-reduced-motion: reduce) {
   .ticket-in,
+  .undo-in,
   .ticket-alert {
     animation: none;
   }

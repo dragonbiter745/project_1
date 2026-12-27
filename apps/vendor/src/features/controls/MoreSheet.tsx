@@ -15,7 +15,7 @@ interface MoreSheetProps {
   onStock: () => void;
   onPause: () => void;
   onResume: () => void;
-  onToggleAlarm: () => void;
+  onSound: () => void;
   onSwitchShop: () => void;
   exitLabel?: string;
 }
@@ -44,16 +44,16 @@ export function MoreSheet(props: MoreSheetProps) {
           onClick={props.onStock}
         />
         {vendor.managerHold ? null : paused ? (
-          <Row icon={PlayCircle} tone="bg-ready-tint text-ready" label="Resume orders" hint="Start taking new orders again" onClick={props.onResume} />
+          <Row icon={PlayCircle} tone="bg-ready-tint text-ready" label="Resume online orders" hint="Start taking online orders again" onClick={props.onResume} />
         ) : (
-          <Row icon={PauseCircle} tone="bg-prep-tint text-prep" label="Pause orders" hint="Stop new orders for a while" onClick={props.onPause} />
+          <Row icon={PauseCircle} tone="bg-prep-tint text-prep" label="Pause online orders" hint="Counter orders still work" onClick={props.onPause} />
         )}
         <Row
           icon={alarmOn ? Volume2 : VolumeX}
           tone={alarmOn ? 'bg-surface-2 text-ink-2' : 'bg-danger-tint text-danger'}
-          label={alarmOn ? 'Mute new-order alarm' : 'Turn alarm back on'}
-          hint={alarmOn ? 'The phone rings until each order is accepted' : 'Alarm is muted right now'}
-          onClick={props.onToggleAlarm}
+          label="Order sound"
+          hint={alarmOn ? 'Test it, check the volume, or mute it' : 'Muted right now'}
+          onClick={props.onSound}
         />
         <Row
           icon={ArrowLeftRight}
