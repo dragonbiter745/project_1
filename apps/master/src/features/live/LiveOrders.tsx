@@ -1,12 +1,14 @@
-import { useDeferredValue, useMemo, useState } from 'react';
+import { useDeferredValue, useEffect, useMemo, useState } from 'react';
 import { ChefHat, Clock3, Inbox, IndianRupee, PackageCheck, Search, Timer } from 'lucide-react';
 import { cancelSubOrder } from '@foodcourt/firebase-client/ops';
+import { asToken, findByToken } from '@foodcourt/firebase-client/finance';
 import { canTransitionSubOrder, formatPaise, todayStats, type SubOrder, type SubOrderStatus } from '@foodcourt/shared';
 import { Button, Monogram, cx, run, useNow } from '@foodcourt/ui';
 import { Sparkline } from '../../components/Charts';
 import { KpiTile } from '../../components/KpiTile';
 import { StatusPill } from '../../components/StatusPill';
 import { hourlyToday } from '../../lib/hourly';
+import { isListed, runsCourt, useLevel } from '../../lib/level';
 import { jsonEqual, useLocal } from '../../lib/store';
 import { CancelSheet } from './CancelSheet';
 
@@ -33,15 +35,29 @@ function ageTone(minutes: number, active: boolean): string {
   return 'bg-surface-2 text-ink-2';
 }
 
+const dayTime = new Intl.DateTimeFormat('en-IN', { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit', timeZone: 'Asia/Kolkata' });
+
 export function LiveOrders() {
   const subs = useLocal((s) => Object.values(s.subOrders).sort((a, b) => b.ts.placed - a.ts.placed), jsonEqual);
-  const vendors = useLocal((s) => s.vendors, jsonEqual);
+  const vendors = useLocal((s) => s.vendors.filter(isListed), jsonEqual);
   const now = useNow(15_000);
   const [shop, setShop] = useState('ALL');
   const [filter, setFilter] = useState<Filter>('active');
   const [query, setQuery] = useState('');
   const deferredQuery = useDeferredValue(query);
   const [cancelling, setCancelling] = useState<SubOrder | null>(null);
+  const mayCancel = runsCourt(useLevel());
+  // Orders from earlier days, looked up only when asked: tokens start again every morning.
+  const [older, setOlder] = useState<{ token: string; rows: SubOrder[] | null; error?: string } | null>(null);
+  const token = asToken(deferredQuery);
+  useEffect(() => setOlder(null), [token]);
+  const lookBack = (t: string) => {
+    setOlder({ token: t, rows: null });
+    findByToken(t).then(
+      (rows) => setOlder({ token: t, rows }),
+      (e: Error) => setOlder({ token: t, rows: [], error: e.message })
+    );
+  };
 
   const stats = todayStats(subs, now);
   let running = 0;
@@ -57,10 +73,11 @@ export function LiveOrders() {
     const q = deferredQuery.trim().toLowerCase();
     return inShop.filter(
       (s) =>
-        match(s.status) &&
-        (!q || s.token.toLowerCase().includes(q) || s.customerDisplay.toLowerCase().includes(q) || s.pickupCode === q)
+        // A search looks through the whole day, whatever tab is open.
+        (q ? true : match(s.status)) &&
+        (!q || s.token.toLowerCase().includes(q) || s.customerDisplay.toLowerCase().includes(q) || s.pickupCode === q || (token !== null && s.token === token))
     );
-  }, [inShop, filter, deferredQuery]);
+  }, [inShop, filter, deferredQuery, token]);
 
   return (
     <>
@@ -68,13 +85,13 @@ export function LiveOrders() {
         <KpiTile
           feature
           className="md:col-span-2 xl:row-span-2"
-          label="Collected sales today"
+          label="Sales today"
           value={formatPaise(stats.salesPaise)}
           icon={IndianRupee}
           tone="accent"
-          hint={`${stats.collected} orders collected across ${vendors.length} shops`}
+          hint={`${stats.orders} orders at ${vendors.length} ${vendors.length === 1 ? 'shop' : 'shops'}, ${stats.collected} collected so far`}
         >
-          <Sparkline values={salesCurve} label="Collected sales through the day" />
+          <Sparkline values={salesCurve} label="Sales through the day" />
         </KpiTile>
         <KpiTile
           label="Waiting over 2 min"
@@ -82,23 +99,23 @@ export function LiveOrders() {
           icon={Clock3}
           tone={waiting.length > 0 ? 'danger' : 'neutral'}
           alert={waiting.length > 0}
-          hint={waiting.length > 0 ? 'A kitchen may need a nudge.' : 'Every new order is moving.'}
+          hint={waiting.length > 0 ? 'Call the shop. Customers are waiting.' : 'Every new order is moving.'}
         />
         <KpiTile label="Cooking now" value={String(cooking.length)} icon={ChefHat} tone="prep" hint="Accepted and on the stove" />
-        <KpiTile label="Ready at counters" value={String(ready.length)} icon={PackageCheck} tone="ready" hint="Waiting for diners to collect" />
+        <KpiTile label="Ready at counters" value={String(ready.length)} icon={PackageCheck} tone="ready" hint="Waiting to be collected" />
         <KpiTile
           label="Accept to ready"
           value={stats.medianReadyMin === null ? 'No data yet' : `${Math.round(stats.medianReadyMin)} min`}
           muted={stats.medianReadyMin === null}
           icon={Timer}
           tone="accent"
-          hint="Median across shops today"
+          hint="The middle order today"
         />
       </dl>
 
       <section aria-label="Orders" className="mt-8 overflow-hidden rounded-sheet bg-surface shadow-card ring-1 ring-inset ring-line/70">
         <div className="flex flex-wrap items-center gap-3 border-b border-line px-5 py-4" data-print="hide">
-          <div role="tablist" aria-label="Shop" className="flex rounded-full bg-surface-2 p-1">
+          <div role="tablist" aria-label="Shop" className="no-scrollbar flex max-w-full overflow-x-auto rounded-full bg-surface-2 p-1">
             {[{ id: 'ALL', name: 'All shops' }, ...vendors].map((v) => (
               <button
                 key={v.id}
@@ -107,7 +124,7 @@ export function LiveOrders() {
                 aria-selected={shop === v.id}
                 onClick={() => setShop(v.id)}
                 className={cx(
-                  'h-9 rounded-full px-4 text-sm font-medium transition-[background-color,color,box-shadow] duration-200',
+                  'h-11 shrink-0 rounded-full px-4 text-sm font-medium transition-[background-color,color,box-shadow] duration-200',
                   shop === v.id ? 'bg-surface text-ink shadow-thumb' : 'text-ink-3 hover:text-ink'
                 )}
               >
@@ -122,8 +139,8 @@ export function LiveOrders() {
               type="text"
               value={query}
               onChange={(e) => setQuery(e.target.value)}
-              placeholder="Token or diner"
-              className="h-10 w-full rounded-full bg-surface-2 pl-10 pr-4 text-sm text-ink outline-none transition-[background-color,box-shadow] placeholder:text-ink-3 focus:bg-surface focus:ring-2 focus:ring-accent/40"
+              placeholder="Token, name or pickup code"
+              className="h-11 w-full rounded-full bg-surface-2 pl-10 pr-4 text-sm text-ink outline-none transition-[background-color,box-shadow] placeholder:text-ink-3 focus:bg-surface focus:ring-2 focus:ring-accent/40"
             />
           </label>
           <div role="tablist" aria-label="Status" className="no-scrollbar -mx-1 flex w-full gap-1 overflow-x-auto px-1">
@@ -138,7 +155,7 @@ export function LiveOrders() {
                   aria-selected={selected}
                   onClick={() => setFilter(f.key)}
                   className={cx(
-                    'inline-flex h-9 shrink-0 items-center gap-2 rounded-full pl-3.5 pr-2 text-sm font-medium transition-colors duration-150',
+                    'inline-flex h-11 shrink-0 items-center gap-2 rounded-full pl-3.5 pr-2 text-sm font-medium transition-colors duration-150',
                     selected ? 'bg-accent-tint text-accent-ink ring-1 ring-inset ring-accent-line' : 'text-ink-2 hover:bg-surface-2'
                   )}
                 >
@@ -163,7 +180,7 @@ export function LiveOrders() {
               <tr>
                 <th className="py-3 pl-5 pr-3 font-medium">Order</th>
                 <th className="px-3 py-3 font-medium">Placed</th>
-                <th className="px-3 py-3 font-medium">Diner</th>
+                <th className="px-3 py-3 font-medium">Customer</th>
                 <th className="px-3 py-3 font-medium">Items</th>
                 <th className="px-3 py-3 text-right font-medium">Amount</th>
                 <th className="px-3 py-3 font-medium">Status</th>
@@ -182,7 +199,7 @@ export function LiveOrders() {
                       <p className="mt-4 text-base font-semibold text-ink">{subs.length === 0 ? 'No orders yet today' : 'Nothing matches these filters'}</p>
                       <p className="mt-1 max-w-sm text-sm text-ink-3">
                         {subs.length === 0
-                          ? 'Tickets show up here the moment a diner pays.'
+                          ? 'Orders show up here the moment a customer pays.'
                           : 'Try another shop or status, or clear the search.'}
                       </p>
                     </div>
@@ -215,6 +232,7 @@ export function LiveOrders() {
                       <td className="px-3 py-3.5 text-right font-semibold tabular-nums text-ink">{formatPaise(s.subtotalPaise)}</td>
                       <td className="px-3 py-3.5">
                         <StatusPill status={s.status} />
+                        {s.notCollected && <span className="mt-1 block text-xs text-ink-3">Not collected</span>}
                       </td>
                       <td className="px-3 py-3.5">
                         <span
@@ -227,7 +245,7 @@ export function LiveOrders() {
                         </span>
                       </td>
                       <td className="py-2 pl-3 pr-5 text-right">
-                        {canTransitionSubOrder(s.status, 'CANCELLED') && (
+                        {mayCancel && canTransitionSubOrder(s.status, 'CANCELLED') && (
                           <Button variant="danger" size="sm" onClick={() => setCancelling(s)}>
                             Cancel
                           </Button>
@@ -240,6 +258,34 @@ export function LiveOrders() {
             </tbody>
           </table>
         </div>
+        {token && (
+          <div className="border-t border-line px-5 py-4">
+            {older?.token !== token ? (
+              <Button variant="outline" size="sm" onClick={() => lookBack(token)} icon={<Search className="h-4 w-4" />}>
+                Find {token} on earlier days
+              </Button>
+            ) : older.rows === null ? (
+              <p className="text-sm text-ink-3">Looking…</p>
+            ) : older.error ? (
+              <p role="alert" className="text-sm text-danger">{older.error}</p>
+            ) : (
+              <>
+                <h3 className="text-sm font-semibold text-ink">{older.rows.length === 0 ? `No order ever had the token ${token}` : `${token} on every day, newest first`}</h3>
+                <ul className="mt-2 divide-y divide-line">
+                  {older.rows.map((s) => (
+                    <li key={s.id} className="flex flex-wrap items-center gap-x-4 gap-y-1 py-2.5 text-sm">
+                      <span className="w-32 tabular-nums text-ink-2">{dayTime.format(s.ts.placed)}</span>
+                      <span className="min-w-0 flex-1 basis-48 text-ink">{s.items.map((i) => `${i.qty} × ${i.name}`).join(', ')}</span>
+                      <span className="text-ink-2">{s.customerDisplay}</span>
+                      <span className="font-semibold tabular-nums text-ink">{formatPaise(s.subtotalPaise)}</span>
+                      <StatusPill status={s.status} />
+                    </li>
+                  ))}
+                </ul>
+              </>
+            )}
+          </div>
+        )}
       </section>
 
       <CancelSheet

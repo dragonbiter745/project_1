@@ -1,4 +1,4 @@
-import { getIstDateKey, type SubOrder } from '@foodcourt/shared';
+import { countsAsOrder, getIstDateKey, type SubOrder } from '@foodcourt/shared';
 
 export interface HourBucket {
   hour: number;
@@ -12,10 +12,10 @@ const istHour = (ms: number) => Number(hourFormat.format(ms));
 const label = (h: number) => `${h % 12 === 0 ? 12 : h % 12} ${h < 12 ? 'am' : 'pm'}`;
 
 // Today's tickets by IST hour, from opening (or the first order, if earlier) to now.
-// Sales count collected tickets only, so the curve matches the "collected sales" figures.
+// Refused, missed and cancelled orders are left out, exactly as in todayStats, so every page agrees.
 export function hourlyToday(subs: SubOrder[], now: number, openingHour = 8): HourBucket[] {
   const today = getIstDateKey(new Date(now));
-  const mine = subs.filter((s) => getIstDateKey(new Date(s.ts.placed)) === today);
+  const mine = subs.filter((s) => countsAsOrder(s) && getIstDateKey(new Date(s.ts.placed)) === today);
   const last = istHour(now);
   const first = Math.min(openingHour, last, ...mine.map((s) => istHour(s.ts.placed)));
   const buckets: HourBucket[] = [];
@@ -24,7 +24,7 @@ export function hourlyToday(subs: SubOrder[], now: number, openingHour = 8): Hou
     const bucket = buckets[istHour(s.ts.placed) - first];
     if (!bucket) continue;
     bucket.orders += 1;
-    if (s.status === 'COLLECTED') bucket.salesPaise += s.subtotalPaise;
+    bucket.salesPaise += s.subtotalPaise;
   }
   return buckets;
 }

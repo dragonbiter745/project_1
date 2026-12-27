@@ -11,7 +11,7 @@ import { formatDay } from '../lib/range';
 import { formatTime } from '../lib/orderStatus';
 import { LoadError } from '../components/LoadError';
 
-export function Payouts({ range, report: { report, reload: reloadReport } }: PageProps) {
+export function Payouts({ range, canAct, report: { report, reload: reloadReport } }: PageProps) {
   const [payouts, setPayouts] = useState<Payout[] | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [shop, setShop] = useState('ALL');
@@ -57,12 +57,12 @@ export function Payouts({ range, report: { report, reload: reloadReport } }: Pag
       <div className="grid gap-4 md:grid-cols-3">
         <Stat label="Paid out in this period" value={formatPaise(total, total % 100 !== 0)} hint={`${rows.filter((p) => p.status === 'RECORDED').length} payouts`} />
         <Stat label="Still owed to shops" value={report ? formatPaise(due, due % 100 !== 0) : '…'} hint="All time, after every payout" tone={due > 0 ? 'prep' : undefined} />
-        <div className="flex flex-col justify-center gap-2 rounded-sheet bg-surface p-5 shadow-card ring-1 ring-inset ring-line/70">
+        {canAct && <div data-print="hide" className="flex flex-col justify-center gap-2 rounded-sheet bg-surface p-5 shadow-card ring-1 ring-inset ring-line/70">
           <p className="text-sm text-ink-2">Sent money to a shop by bank or UPI? Log it here with the UTR so balances stay right.</p>
           <Button variant="accent" disabled={shops.length === 0} onClick={() => setRecording(true)} icon={<HandCoins className="h-4 w-4" />}>
             Record a payout
           </Button>
-        </div>
+        </div>}
       </div>
 
       {shops.length > 0 && (
@@ -98,7 +98,7 @@ export function Payouts({ range, report: { report, reload: reloadReport } }: Pag
                             <div className="h-full rounded-full bg-ready transition-[width] duration-500 ease-out" style={{ width: `${settled * 100}%` }} />
                           </div>
                           <span className="w-10 text-right text-xs font-semibold tabular-nums text-ink-2">{Math.round(settled * 100)}%</span>
-                          {owed > 0 && (
+                          {canAct && owed > 0 && (
                             <Button variant="tint" size="sm" onClick={() => setRecordFor(s.vendorId)}>
                               Pay
                             </Button>
@@ -196,7 +196,7 @@ export function Payouts({ range, report: { report, reload: reloadReport } }: Pag
                         {p.createdBy}
                       </td>
                       <td className="py-2 pl-3 pr-5 text-right">
-                        {!off && (
+                        {canAct && !off && (
                           <Button variant="danger" size="sm" onClick={() => setVoiding(p)} icon={<Ban className="h-4 w-4" />}>
                             Void
                           </Button>

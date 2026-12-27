@@ -1,12 +1,12 @@
 import { useMemo } from 'react';
-import { formatPaise, type SubOrder } from '@foodcourt/shared';
+import { countsAsOrder, formatPaise, pauseText, type SubOrder } from '@foodcourt/shared';
 import { cx, useNow } from '@foodcourt/ui';
+import { isListed } from '../../lib/level';
 import { jsonEqual, useLocal } from '../../lib/store';
 
 const go = (page: string) => {
   window.location.hash = `/${page}`;
 };
-const FAILED = new Set(['REJECTED', 'CANCELLED', 'TIMED_OUT']);
 const OPEN = new Set(['NEW', 'ACCEPTED', 'PREPARING', 'READY']);
 const mins = (ms: number) => Math.max(0, Math.floor(ms / 60_000));
 
@@ -28,13 +28,13 @@ const TAG: Record<Tone, { label: string; box: string; chip: string }> = {
 /** The first page of the company console, like the canvas (1): what needs a person now, today's numbers, and every shop. */
 export function Overview() {
   const now = useNow(30_000);
-  const vendors = useLocal((s) => s.vendors, jsonEqual);
+  const vendors = useLocal((s) => s.vendors.filter(isListed), jsonEqual);
   const tickets = useLocal((s) => Object.values(s.subOrders) as SubOrder[], (a, b) => a.length === b.length && a.every((t, i) => t.id === b[i]?.id && t.status === b[i]?.status));
   const flags = useLocal((s) => s.config.flags, jsonEqual);
   const fee = useLocal((s) => s.config.platformFeePaise || 0);
 
   const stats = useMemo(() => {
-    const good = tickets.filter((t) => !FAILED.has(t.status));
+    const good = tickets.filter(countsAsOrder);
     const online = good.filter((t) => t.paymentMode !== 'COUNTER');
     const waits = good.flatMap((t) => (t.ts.ready && t.ts.accepted ? [t.ts.ready - t.ts.accepted] : []));
     return {
@@ -49,13 +49,13 @@ export function Overview() {
     const out: Need[] = [];
     for (const t of tickets) {
       if (t.status === 'NEW' && now - t.ts.placed > 3 * 60_000) {
-        out.push({ key: `new-${t.id}`, tone: 'kitchen', title: `${t.token} at ${t.vendorName ?? 'a shop'} is waiting to be accepted`, detail: `Placed ${mins(now - t.ts.placed)} min ago. Shops should accept within 3 min.`, action: 'See order', to: 'live' });
+        out.push({ key: `new-${t.id}`, tone: 'kitchen', title: `${t.token} at ${t.vendorName ?? 'a shop'} is waiting to be accepted`, detail: `Placed ${mins(now - t.ts.placed)} min ago. Call the shop: an order nobody accepts is refunded by itself.`, action: 'See order', to: 'live' });
       } else if ((t.status === 'ACCEPTED' || t.status === 'PREPARING') && now - (t.ts.accepted ?? t.ts.placed) > 12 * 60_000) {
         out.push({ key: `slow-${t.id}`, tone: 'kitchen', title: `${t.token} at ${t.vendorName ?? 'a shop'} cooking for ${mins(now - (t.ts.accepted ?? t.ts.placed))} min`, detail: 'Longer than usual. A nudge to the kitchen may help.', action: 'See order', to: 'live' });
       }
     }
     for (const v of vendors) {
-      if (v.status === 'active' && !v.acceptingOrders) out.push({ key: `paused-${v.id}`, tone: 'kitchen', title: `${v.name} is not taking orders`, detail: v.pausedUntil ? `Paused until ${new Date(v.pausedUntil).toLocaleTimeString('en-IN', { hour: 'numeric', minute: '2-digit', timeZone: 'Asia/Kolkata' })}.` : 'Paused until the kitchen resumes.', action: 'Shops', to: 'shops' });
+      if (v.status === 'active' && !v.acceptingOrders) out.push({ key: `paused-${v.id}`, tone: 'kitchen', title: `${v.name} is not taking orders`, detail: `${pauseText(v) ?? 'Paused'}. ${v.pausedUntil ? `Opens again at ${new Date(v.pausedUntil).toLocaleTimeString('en-IN', { hour: 'numeric', minute: '2-digit', timeZone: 'Asia/Kolkata' })}.` : 'It stays closed until someone reopens it.'}`, action: 'Shops', to: 'shops' });
     }
     if (flags.maintenance) out.push({ key: 'maintenance', tone: 'system', title: 'Maintenance mode is on', detail: 'No shop can take new orders until it is switched off in Settings.', action: 'Settings', to: 'settings' });
     if (!flags.paymentsEnabled) out.push({ key: 'payments-off', tone: 'money', title: 'Online payments are off', detail: 'Diners are told to order at the shop counter.', action: 'Settings', to: 'settings' });
@@ -75,7 +75,7 @@ export function Overview() {
         <div className="mb-4 flex flex-wrap items-center gap-3">
           <h2 id="needs-you" className="font-display text-[26px] font-extrabold tracking-tight text-ink">Needs you</h2>
           {needs.length > 0 && <span className="rounded-full bg-[#FDE2E2] px-3 py-1 text-[12.5px] font-bold text-[#8A1C16]">{needs.length} open</span>}
-          <span className="ml-auto text-[13px] text-ink-3">Problems from every shop land here first.</span>
+          <span className="ml-auto text-[13px] text-ink-3">Problems from every shop show here first.</span>
         </div>
         {needs.length === 0 ? (
           <p className="rounded-[16px] bg-ready-tint px-5 py-6 text-center text-[15px] font-semibold text-ready">Nothing needs you right now.</p>

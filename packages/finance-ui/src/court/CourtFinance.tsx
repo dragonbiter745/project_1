@@ -23,10 +23,12 @@ const TABS: Array<{ key: Tab; label: string; icon: typeof LayoutDashboard; compo
 ];
 
 /** The court's own money: commission income, what every shop is owed, payouts and the payment ledger. */
-export function CourtFinance() {
+export function CourtFinance({ founders = true, canAct = true }: { /** Shows the founders' own books. */ founders?: boolean; canAct?: boolean }) {
   const [tab, setTab] = useState<Tab>('overview');
   const [range, setRange] = useState<Range>(() => presetRange('today'));
   const report = useReport(range);
+  // Both tabs read the founders' ledger, which the rules open to founders only.
+  const tabs = founders ? TABS : TABS.filter((t) => t.key !== 'books' && t.key !== 'founders');
   const books = useBooks(tab === 'books' || tab === 'founders');
   const Page = TABS.find((t) => t.key === tab)!.component;
 
@@ -34,7 +36,7 @@ export function CourtFinance() {
     <>
       <div className="flex flex-wrap items-center justify-between gap-3" data-print="hide">
         <div role="tablist" aria-label="Finance" className="no-scrollbar scroll-fade flex max-w-full gap-1 overflow-x-auto pr-6 md:pr-0 md:[mask-image:none]">
-          {TABS.map(({ key, label, icon: Icon }) => (
+          {tabs.map(({ key, label, icon: Icon }) => (
             <button
               key={key}
               type="button"
@@ -42,7 +44,7 @@ export function CourtFinance() {
               aria-selected={tab === key}
               onClick={() => setTab(key)}
               className={cx(
-                'pressable inline-flex h-9 shrink-0 items-center gap-2 rounded-full px-3.5 text-sm font-medium transition-colors duration-150',
+                'pressable inline-flex h-11 shrink-0 items-center gap-2 rounded-full px-3.5 text-sm font-medium transition-colors duration-150',
                 tab === key ? 'bg-accent-tint text-accent-ink ring-1 ring-inset ring-accent-line' : 'text-ink-2 hover:bg-surface-2'
               )}
             >
@@ -57,7 +59,7 @@ export function CourtFinance() {
         {rangeLabel(range)} · all shops · compared {compareLabel(range).replace(/^vs /, 'with ')}
       </p>
       <div key={tab} className="enter-up mt-5">
-        <Page range={range} report={report} books={books} go={setTab} />
+        <Page range={range} report={report} books={books} canAct={canAct} go={setTab} />
       </div>
     </>
   );

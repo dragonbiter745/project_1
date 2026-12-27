@@ -115,11 +115,31 @@ export async function allOrders(from: string, to: string, filter: LedgerFilter, 
   return out;
 }
 
-/** Finds orders by full order id or the diner's 10-digit mobile number. */
+const TOKEN = /^([A-Za-z]{2,4})[\s-]*(\d{1,4})$/;
+/** "sc 1" or "SC-001" → "SC-001"; null when it is not a token. */
+export const asToken = (text: string): string | null => {
+  const m = TOKEN.exec(text.trim());
+  return m ? `${m[1]!.toUpperCase()}-${m[2]!.padStart(3, '0')}` : null;
+};
+
+/** The newest tickets that carried this token, on any day (tokens start again every morning). */
+export const findByToken = (token: string, max = 20) =>
+  guarded(async () => {
+    const snap = await getDocs(query(collection(getDb(), 'subOrders'), where('token', '==', token), orderBy('ts.placed', 'desc'), limit(max)));
+    return snap.docs.map((d) => ({ ...(d.data() as SubOrder), id: d.id }));
+  });
+
+/** Finds orders by token (any day), full order id or the diner's 10-digit mobile number. */
 export function searchOrders(term: string): Promise<LedgerOrder[]> {
   const t = term.trim();
   const phone = t.replace(/\D/g, '').slice(-10);
+  const token = asToken(t);
   return guarded(async () => {
+    if (token) {
+      const ids = [...new Set((await findByToken(token)).map((s) => s.orderId))];
+      const found = await Promise.all(ids.map((id) => getDoc(doc(getDb(), 'orders', id))));
+      return found.filter((d) => d.exists()).map((d) => ({ ...(d.data() as LedgerOrder), id: d.id }));
+    }
     if (/^[6-9]\d{9}$/.test(phone) && !/^o[0-9a-f]{24}$/.test(t)) {
       const snap = await getDocs(query(collection(getDb(), 'orders'), where('customerPhone', '==', phone), orderBy('createdAt', 'desc'), limit(50)));
       return snap.docs.map((d) => ({ ...(d.data() as LedgerOrder), id: d.id }));

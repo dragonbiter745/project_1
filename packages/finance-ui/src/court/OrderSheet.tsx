@@ -2,7 +2,7 @@ import { useEffect, useState, type ReactNode } from 'react';
 import { orderTickets, type LedgerOrder } from '@foodcourt/firebase-client/finance';
 import { formatPaise, type SubOrder } from '@foodcourt/shared';
 import { Sheet, Skeleton, cx } from '@foodcourt/ui';
-import { ORDER_STATUS, formatTime, methodLabel } from '../lib/orderStatus';
+import { ORDER_STATUS, formatTime, maskPhone, methodLabel } from '../lib/orderStatus';
 
 const REFUND: Record<string, string> = { REQUIRED: 'Refund due', PENDING: 'Refund in progress', PROCESSED: 'Refunded', FAILED: 'Refund failed', NOT_REQUIRED: 'No refund needed' };
 
@@ -27,7 +27,7 @@ export function OrderSheet({ order, onClose }: { order: LedgerOrder | null; onCl
   const status = o ? ORDER_STATUS[(o.payment?.status as string) === 'FLAGGED' ? 'FLAGGED' : o.status] ?? ORDER_STATUS.CREATED : null;
 
   return (
-    <Sheet open={o !== null} onClose={onClose} title={o ? formatPaise(o.totals?.totalPaise ?? 0, true) : ''} description={o ? `Placed ${formatTime(o.createdAt)} at table ${o.tableLabel}` : undefined}>
+    <Sheet open={o !== null} onClose={onClose} title={o ? formatPaise(o.totals?.totalPaise ?? 0, true) : ''} description={o ? `Placed ${formatTime(o.createdAt)}` : undefined}>
       {o && status && (
         <div className="space-y-5 px-5 pb-6">
           <span className={cx('inline-flex h-7 items-center rounded-full px-2.5 text-xs font-semibold', status.tone)}>{status.label}</span>
@@ -37,11 +37,11 @@ export function OrderSheet({ order, onClose }: { order: LedgerOrder | null; onCl
             {o.payment?.rzpOrderId && <Row label="Razorpay order" value={o.payment.rzpOrderId} mono />}
             {o.payment?.rzpPaymentId && <Row label="Razorpay payment" value={o.payment.rzpPaymentId} mono />}
             {o.payment?.paidAt && <Row label="Paid at" value={formatTime(o.payment.paidAt)} />}
-            {o.customerPhone && <Row label="Diner phone" value={o.customerPhone} mono />}
-            {o.displayName && <Row label="Diner name" value={o.displayName} />}
+            {o.customerPhone && <Row label="Customer phone" value={<Phone number={o.customerPhone} />} mono />}
+            {o.displayName && <Row label="Customer name" value={o.displayName} />}
             <Row label="Items" value={formatPaise(o.totals?.subtotalPaise ?? 0, true)} />
             {(o.totals?.taxPaise ?? 0) > 0 && <Row label="GST" value={formatPaise(o.totals.taxPaise, true)} />}
-            {(o.totals?.platformFeePaise ?? 0) > 0 && <Row label="Platform fee" value={formatPaise(o.totals.platformFeePaise, true)} />}
+            {(o.totals?.platformFeePaise ?? 0) > 0 && <Row label="Qrave fee" value={formatPaise(o.totals.platformFeePaise, true)} />}
           </dl>
 
           <div>
@@ -50,7 +50,7 @@ export function OrderSheet({ order, onClose }: { order: LedgerOrder | null; onCl
               {tickets === null ? (
                 <Skeleton className="h-20" />
               ) : tickets.length === 0 ? (
-                <p className="rounded-card bg-surface-2 px-4 py-3 text-sm text-ink-3">No shop tickets. The kitchens get one only after the payment succeeds.</p>
+                <p className="rounded-card bg-surface-2 px-4 py-3 text-sm text-ink-3">No shop has this order. Kitchens get it only after the payment succeeds.</p>
               ) : (
                 tickets.map((t) => (
                   <article key={t.id} className="rounded-card bg-surface px-4 py-3 ring-1 ring-inset ring-line">
@@ -62,7 +62,7 @@ export function OrderSheet({ order, onClose }: { order: LedgerOrder | null; onCl
                     </div>
                     <p className="mt-0.5 text-xs text-ink-3">{t.items.map((i) => `${i.qty} × ${i.name}`).join(', ')}</p>
                     <p className="mt-2 flex flex-wrap gap-x-3 gap-y-1 text-xs text-ink-2">
-                      <span>Ticket {t.status.toLowerCase().replace('_', ' ')}</span>
+                      <span>Order {t.notCollected ? 'not collected' : t.status.toLowerCase().replace('_', ' ')}</span>
                       {t.commissionPaise ? <span>Commission {formatPaise(t.commissionPaise, true)}</span> : null}
                       {t.refund && t.refund.status !== 'NOT_REQUIRED' && (
                         <span className={t.refund.status === 'FAILED' ? 'font-semibold text-danger' : 'text-accent-ink'}>
@@ -78,6 +78,18 @@ export function OrderSheet({ order, onClose }: { order: LedgerOrder | null; onCl
         </div>
       )}
     </Sheet>
+  );
+}
+
+/** Hidden until someone needs to call, so a printed or shared screen never shows it. */
+function Phone({ number }: { number: string }) {
+  const [shown, setShown] = useState(false);
+  return shown ? (
+    <a href={`tel:+91${number}`} className="underline underline-offset-2">{number}</a>
+  ) : (
+    <button type="button" onClick={() => setShown(true)} className="min-h-6 underline underline-offset-2">
+      {maskPhone(number)} · show
+    </button>
   );
 }
 

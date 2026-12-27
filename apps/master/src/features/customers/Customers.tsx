@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
-import { CalendarClock, Crown, Megaphone, RefreshCw, Search, ShieldCheck, UserRoundX, Users, X } from 'lucide-react';
+import { Ban, UserCheck, CalendarClock, Crown, Megaphone, RefreshCw, Search, ShieldCheck, UserRoundX, Users, X } from 'lucide-react';
 import { MESSAGE_TO_KEY } from '../messages/Messages';
 import {
   customerTags,
@@ -12,8 +12,8 @@ import {
   type CustomerTag,
   type Order,
 } from '@foodcourt/shared';
-import { Button, cx } from '@foodcourt/ui';
-import { customerOrders, findCustomers, getCustomerInsights, listCustomers, type CustomerPage } from '@foodcourt/firebase-client/customers';
+import { Button, ConfirmSheet, cx, run, showActionError } from '@foodcourt/ui';
+import { customerOrders, findCustomers, getCustomerInsights, listCustomers, setDinerBlocked, type CustomerPage } from '@foodcourt/firebase-client/customers';
 import { ShareBars } from '../../components/Charts';
 import { KpiTile } from '../../components/KpiTile';
 import { jsonEqual, useLocal } from '../../lib/store';
@@ -27,7 +27,7 @@ const SEGMENTS: Array<{ key: CustomerSegment; label: string; hint: string }> = [
   { key: 'frequent', label: 'Most visits', hint: 'Days they came' },
   { key: 'members', label: 'Signed in', hint: 'Google accounts' },
   { key: 'new', label: 'New this week', hint: 'First visit in 7 days' },
-  { key: 'lapsed', label: 'Lapsed', hint: 'Not back in 30+ days' },
+  { key: 'lapsed', label: 'Not back lately', hint: 'Not back in 30+ days' },
 ];
 
 // Second chart hue next to Terracotta: Muted Olive from the palette (different lightness and hue).
@@ -37,7 +37,7 @@ const TAG_STYLE: Record<CustomerTag, { label: string; className: string }> = {
   member: { label: 'Signed in', className: 'bg-ready-tint text-ready' },
   regular: { label: 'Regular', className: 'bg-accent-tint text-accent-ink' },
   new: { label: 'New', className: 'bg-ink/10 text-ink' },
-  lapsed: { label: 'Lapsed', className: 'bg-surface-2 text-ink-3' },
+  lapsed: { label: 'Not back lately', className: 'bg-surface-2 text-ink-3' },
 };
 
 const pct = (part: number, whole: number) => (whole > 0 ? `${Math.round((part / whole) * 100)}%` : '—');
@@ -519,6 +519,21 @@ export function CustomerDrawer({ customer: c, names, onClose }: { customer: Cust
     [shown, categoryNames, names]
   );
 
+  const [blocking, setBlocking] = useState<'on' | 'off' | null>(null);
+  const [reason, setReason] = useState('');
+  const [busy, setBusy] = useState(false);
+  const setBlocked = async () => {
+    if (!shown || !blocking) return;
+    const why = blocking === 'on' ? reason.trim() : null;
+    setBusy(true);
+    const ok = await run(setDinerBlocked(shown.uid, why));
+    setBusy(false);
+    if (!ok) return;
+    setShown({ ...shown, blocked: why ? { at: Date.now(), by: 'you', reason: why } : null });
+    setBlocking(null);
+    setReason('');
+  };
+
   if (!shown) return null;
   const avg = shown.orders > 0 ? Math.round(shown.spendPaise / shown.orders) : 0;
 
@@ -561,12 +576,26 @@ export function CustomerDrawer({ customer: c, names, onClose }: { customer: Cust
                 Send a message
               </Button>
             )}
+            {shown.blocked ? (
+              <Button size="sm" variant="outline" className="mt-3 ml-2" icon={<UserCheck className="h-4 w-4" />} onClick={() => setBlocking('off')}>
+                Let them order again
+              </Button>
+            ) : (
+              <Button size="sm" variant="danger" className="mt-3 ml-2" icon={<Ban className="h-4 w-4" />} onClick={() => setBlocking('on')}>
+                Stop from ordering
+              </Button>
+            )}
           </div>
           <button type="button" onClick={onClose} aria-label="Close" className="grid h-9 w-9 shrink-0 place-items-center rounded-full text-ink-2 hover:bg-surface-2">
             <X className="h-[18px] w-[18px]" />
           </button>
         </header>
         <div className="min-h-0 flex-1 overflow-y-auto px-6 py-5">
+          {shown.blocked && (
+            <p className="mb-4 rounded-card bg-danger-tint px-4 py-3 text-sm text-ink ring-1 ring-inset ring-danger/20">
+              <strong className="font-semibold text-danger">Cannot order online.</strong> {shown.blocked.reason}. Stopped by {shown.blocked.by}, {dayLabel.format(shown.blocked.at)}.
+            </p>
+          )}
           <dl className="grid grid-cols-2 gap-3">
             <Mini label="Days visited" value={String(shown.visits ?? 0)} />
             <Mini label="Orders" value={String(shown.orders ?? 0)} />
@@ -612,6 +641,28 @@ export function CustomerDrawer({ customer: c, names, onClose }: { customer: Cust
           )}
         </div>
       </aside>
+      <ConfirmSheet
+        open={blocking !== null}
+        busy={busy}
+        danger={blocking === 'on'}
+        title={blocking === 'on' ? `Stop ${nameOf(shown)} from ordering?` : `Let ${nameOf(shown)} order again?`}
+        body={
+          blocking === 'on' ? (
+            <>
+              <p>They can still look at menus and buy at the counter. Orders already paid carry on. Use this for repeated false complaints or prank orders.</p>
+              <label className="mt-4 block text-sm font-medium text-ink">
+                Why? Your team sees this, the customer does not.
+                <input value={reason} maxLength={200} onChange={(e) => setReason(e.target.value)} className="mt-1.5 h-12 w-full rounded-field bg-surface px-3.5 text-base text-ink ring-1 ring-inset ring-line-strong outline-none focus:ring-2 focus:ring-accent/60" />
+              </label>
+            </>
+          ) : (
+            'They can place online orders again straight away.'
+          )
+        }
+        yes={blocking === 'on' ? 'Stop orders' : 'Allow orders'}
+        onYes={() => (blocking === 'on' && reason.trim().length < 3 ? showActionError('Write a short reason first.') : void setBlocked())}
+        onClose={() => setBlocking(null)}
+      />
     </div>
   );
 }

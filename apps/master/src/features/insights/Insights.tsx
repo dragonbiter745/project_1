@@ -3,6 +3,7 @@ import { formatPaise, todayStats } from '@foodcourt/shared';
 import { Monogram, useNow } from '@foodcourt/ui';
 import { HourBars, ShareBars } from '../../components/Charts';
 import { KpiTile } from '../../components/KpiTile';
+import { isListed } from '../../lib/level';
 import { hourlyToday } from '../../lib/hourly';
 import { jsonEqual, useLocal } from '../../lib/store';
 
@@ -12,25 +13,25 @@ const percent = (part: number, whole: number) => (whole === 0 ? null : Math.roun
 // analyticsDaily rollups once they exist (PRD §6.2.10); nothing here is estimated.
 export function Insights() {
   const subs = useLocal((s) => Object.values(s.subOrders), jsonEqual);
-  const vendors = useLocal((s) => s.vendors, jsonEqual);
+  const vendors = useLocal((s) => s.vendors.filter(isListed), jsonEqual);
   const now = useNow(60_000);
   const all = todayStats(subs, now);
   const hours = hourlyToday(subs, now);
-  const problemShare = percent(all.rejected + all.finished.filter((s) => s.status === 'CANCELLED').length, all.finished.length);
+  const problemShare = percent(all.rejected + all.cancelled, all.finished.length);
   const perShop = vendors.map((vendor) => ({ vendor, stats: todayStats(subs.filter((s) => s.vendorId === vendor.id), now) }));
 
   return (
     <>
       <dl className="grid gap-4 md:grid-cols-2 xl:grid-cols-4">
-        <KpiTile feature label="Collected sales today" value={formatPaise(all.salesPaise)} icon={IndianRupee} tone="accent" />
-        <KpiTile label="Orders collected" value={String(all.collected)} icon={PackageCheck} tone="ready" />
+        <KpiTile feature label="Sales today" value={formatPaise(all.salesPaise)} icon={IndianRupee} tone="accent" />
+        <KpiTile label="Orders today" value={String(all.orders)} icon={PackageCheck} tone="ready" hint={`${all.collected} collected so far${all.notCollected ? `, ${all.notCollected} not collected` : ""}`} />
         <KpiTile
           label="Accept to ready"
           value={all.medianReadyMin === null ? 'No data yet' : `${Math.round(all.medianReadyMin)} min`}
           muted={all.medianReadyMin === null}
           icon={Timer}
           tone="prep"
-          hint="Median, all shops"
+          hint="The middle order, all shops"
         />
         <KpiTile
           label="Rejected, missed or cancelled"
@@ -85,7 +86,7 @@ export function Insights() {
             <thead className="bg-bg/60 text-xs text-ink-3">
               <tr>
                 <th className="py-3 pl-6 pr-3 font-medium">Shop</th>
-                <th className="px-3 py-3 text-right font-medium">Collected</th>
+                <th className="px-3 py-3 text-right font-medium">Orders</th>
                 <th className="px-3 py-3 text-right font-medium">Sales</th>
                 <th className="px-3 py-3 text-right font-medium">Accept to ready</th>
                 <th className="py-3 pl-3 pr-6 text-right font-medium">Rejected or missed</th>
@@ -100,7 +101,7 @@ export function Insights() {
                       {vendor.name}
                     </span>
                   </td>
-                  <td className="px-3 py-3.5 text-right tabular-nums text-ink-2">{stats.collected}</td>
+                  <td className="px-3 py-3.5 text-right tabular-nums text-ink-2">{stats.orders}</td>
                   <td className="px-3 py-3.5 text-right font-semibold tabular-nums text-ink">{formatPaise(stats.salesPaise)}</td>
                   <td className="px-3 py-3.5 text-right tabular-nums text-ink-2">
                     {stats.medianReadyMin === null ? 'No data yet' : `${Math.round(stats.medianReadyMin)} min`}

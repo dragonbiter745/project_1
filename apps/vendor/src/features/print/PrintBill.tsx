@@ -73,6 +73,8 @@ export function PrintBill({ sub, vendor }: { sub: SubOrder | null; vendor: Vendo
         <div className="text-center">
           <p className="text-[14px] font-bold uppercase tracking-wide">{vendor.name}</p>
           <p className="text-[10px] uppercase">REVA Food Court · Qrave</p>
+          {vendor.fssai && <p className="text-[9.5px]">FSSAI {vendor.fssai}</p>}
+          {vendor.gstin && <p className="text-[9.5px]">GSTIN {vendor.gstin}</p>}
           <p className="mt-0.5 text-[11px] font-bold uppercase tracking-wider">{formatPaymentLabel(sub)}</p>
         </div>
 
@@ -121,7 +123,7 @@ export function PrintBill({ sub, vendor }: { sub: SubOrder | null; vendor: Vendo
                 <span className="text-right tabular-nums">{fmtRs(item.pricePaise * item.qty)}</span>
               </div>
               {item.note && (
-                <p className="pl-1 text-[9.5px] italic">* {item.note}</p>
+                <p className="pl-1 text-[10.5px] font-bold">Customer note: {item.note}</p>
               )}
             </div>
           ))}

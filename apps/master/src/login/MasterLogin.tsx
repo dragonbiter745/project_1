@@ -1,6 +1,6 @@
 import { useState, type FormEvent } from 'react';
-import { staffSignIn } from '@foodcourt/firebase-client/staff';
-import { cx } from '@foodcourt/ui';
+import { staffResetPassword, staffSignIn } from '@foodcourt/firebase-client/staff';
+import { ForgotPassword, cx } from '@foodcourt/ui';
 
 const FIELD = 'h-[54px] w-full rounded-[14px] bg-surface px-4 text-[16px] text-ink outline-none ring-1 ring-inset ring-line-strong placeholder:text-ink-3 focus:ring-2 focus:ring-accent';
 
@@ -54,7 +54,7 @@ export default function MasterLogin() {
           <label htmlFor="master-password" className="mt-4 block text-[13.5px] font-bold text-ink-2">Password</label>
           <div className="relative mt-1.5">
             <input id="master-password" type={show ? 'text' : 'password'} autoComplete="current-password" value={password} onChange={(e) => setPassword(e.target.value)} className={cx(FIELD, 'pr-20')} />
-            <button type="button" onClick={() => setShow((s) => !s)} aria-label={show ? 'Hide password' : 'Show password'} className="pressable absolute right-2 top-1/2 h-9 -translate-y-1/2 rounded-[10px] bg-[#F1E4D6] px-3.5 text-[13px] font-extrabold text-accent-ink">
+            <button type="button" onClick={() => setShow((s) => !s)} aria-label={show ? 'Hide password' : 'Show password'} className="pressable absolute right-1.5 top-1/2 h-11 -translate-y-1/2 rounded-[10px] bg-[#F1E4D6] px-3.5 text-[13px] font-extrabold text-accent-ink">
               {show ? 'Hide' : 'Show'}
             </button>
           </div>
@@ -68,7 +68,8 @@ export default function MasterLogin() {
           <button type="submit" disabled={busy} className="pressable mt-5 inline-flex h-[56px] w-full items-center justify-center rounded-[14px] bg-accent text-[16px] font-extrabold text-ink disabled:opacity-60">
             {busy ? 'Signing in…' : 'Sign in'}
           </button>
-          <p className="mt-6 text-center text-[12.5px] text-ink-3">Shop owner or kitchen? Use your own site: shop admin or the kitchen app.</p>
+          <ForgotPassword email={email} onSend={staffResetPassword} help="No email after a few minutes? Ask a founder to send you a new link." />
+          <p className="mt-6 text-center text-[13.5px] text-ink-3">Shop owner or kitchen? Use your own site: shop admin or the kitchen app.</p>
         </form>
       </section>
     </main>

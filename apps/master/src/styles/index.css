@@ -31,7 +31,6 @@
   transition: transform 200ms var(--ease-out);
 }
 
-/* QR sheet: only the selected table cards print, three per row, with labels. */
 @media print {
   @page {
     size: A4;
@@ -42,6 +41,39 @@
   }
   [data-print='hide'] {
     display: none !important;
+  }
+  /* A page is a fixed width with no scrolling: tables shrink to fit it instead of being cut off at the edge. */
+  .overflow-x-auto,
+  .overflow-hidden {
+    overflow: visible !important;
+  }
+  table {
+    min-width: 0 !important;
+    width: 100% !important;
+    font-size: 8.5pt !important;
+  }
+  th,
+  td {
+    max-width: none !important;
+    padding: 4pt 5pt !important;
+    white-space: normal !important;
+    overflow: visible !important;
+  }
+  tr,
+  li,
+  dl > div {
+    break-inside: avoid;
+  }
+  thead {
+    display: table-header-group;
+  }
+  .enter-up {
+    animation: none !important;
+    opacity: 1 !important;
+    transform: none !important;
+  }
+  .shadow-card {
+    box-shadow: none !important;
   }
   [data-print='grid'] {
     display: grid !important;

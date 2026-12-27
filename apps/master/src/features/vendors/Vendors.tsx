@@ -1,18 +1,23 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
-import { AlertTriangle, CheckCircle2, KeyRound, Mail, Plus, Power, RefreshCw, Store, Trash2, UserPlus } from 'lucide-react';
-import { VENDOR_LOGIN_LABEL, VENDOR_LOGIN_ROLES, type Vendor, type VendorLoginRole, type VendorLoginRow } from '@foodcourt/shared';
-import { createShop, deleteShop, inviteVendorLogin, listVendorLogins, removeVendorLogin, resendVendorLogin, setVendorLoginEnabled } from '@foodcourt/firebase-client/vendor-access';
-import { Button, Monogram, Sheet, cx } from '@foodcourt/ui';
+import { FileText, RotateCcw, AlertTriangle, CheckCircle2, KeyRound, Mail, Plus, Power, RefreshCw, Store, Trash2, UserPlus } from 'lucide-react';
+import { VENDOR_LOGIN_LABEL, formatPaise, type ShopPrivate, type Vendor, type VendorLoginRole, type VendorLoginRow } from '@foodcourt/shared';
+import { createShop, deleteShop, getShopPrivate, inviteVendorLogin, listVendorLogins, removeVendorLogin, resendVendorLogin, restoreShop, saveShopDetails, setVendorLoginEnabled } from '@foodcourt/firebase-client/vendor-access';
+import { Button, ConfirmSheet, Monogram, Sheet, cx } from '@foodcourt/ui';
+import { isListed } from '../../lib/level';
+import { EMPTY_DETAILS, ShopLegalFields, detailsReady, type LegalValues } from './ShopLegalFields';
 import { jsonEqual, useLocal } from '../../lib/store';
 
+/** The two logins a shop needs. The older "kitchen head" role still works but is not offered any more: it opened the
+ * same screen as the kitchen login, and owners invited to it could not reach their menu or money. */
+const OFFERED: VendorLoginRole[] = ['vendorFinance', 'vendorStaff'];
 const ROLE_HELP: Record<VendorLoginRole, string> = {
-  vendorStaff: 'Kitchen display only: sees and updates orders.',
-  vendorAdmin: 'Kitchen display with the owner’s controls.',
-  vendorFinance: 'Shop admin site: menu, sales and payouts.',
+  vendorStaff: 'The order screen on the shop’s tablet. No menu prices, no money pages.',
+  vendorAdmin: 'The order screen on the shop’s tablet.',
+  vendorFinance: 'The shop owner’s site: menu, hours, sales, payouts, staff PINs.',
 };
 
 const inputClass =
-  'h-11 w-full rounded-field bg-surface px-3.5 text-sm text-ink ring-1 ring-inset ring-line-strong outline-none transition-shadow placeholder:text-ink-3 focus:ring-2 focus:ring-accent/60 disabled:bg-surface-2 disabled:text-ink-3';
+  'h-12 w-full rounded-field bg-surface px-3.5 text-sm text-ink ring-1 ring-inset ring-line-strong outline-none transition-shadow placeholder:text-ink-3 focus:ring-2 focus:ring-accent/60 disabled:bg-surface-2 disabled:text-ink-3';
 
 const ago = (ms: number) => {
   const mins = Math.round((Date.now() - ms) / 60000);
@@ -34,7 +39,12 @@ const initials = (name: string) =>
     .slice(0, 3);
 
 export function Vendors() {
-  const vendors = useLocal((s) => s.vendors, jsonEqual);
+  const everyShop = useLocal((s) => s.vendors, jsonEqual);
+  const vendors = everyShop.filter(isListed);
+  const removed = everyShop.filter((v) => !isListed(v));
+  const [editing, setEditing] = useState<Vendor | null>(null);
+  const [restoring, setRestoring] = useState<Vendor | null>(null);
+  const [restoreBusy, setRestoreBusy] = useState(false);
   const [logins, setLogins] = useState<VendorLoginRow[] | null>(null);
   const [loadError, setLoadError] = useState('');
   const [notice, setNotice] = useState('');
@@ -79,7 +89,7 @@ export function Vendors() {
   return (
     <div className="space-y-6">
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <p className="max-w-xl text-sm text-ink-3">Add a shop, then email its owner a link. They choose their own password. You never see or type it.</p>
+        <p className="max-w-xl text-sm text-ink-3">Add a shop, then email its owner a link. They choose their own password; you never see it.</p>
         <div className="flex gap-2">
           <Button variant="outline" onClick={() => setAdding(true)} icon={<Store className="h-4 w-4" />}>
             Add shop
@@ -136,6 +146,7 @@ export function Vendors() {
             logins={byShop.get(v.id) ?? []}
             loaded={logins !== null}
             onInvite={() => setInvite({ vendorId: v.id, shopName: v.name })}
+            onDetails={() => setEditing(v)}
             onRemoveShop={() => setRemovingShop(v)}
             onRemoveLogin={setRemovingLogin}
             onChanged={refresh}
@@ -144,6 +155,48 @@ export function Vendors() {
         ))}
       </div>
       {vendors.length === 0 && <p className="rounded-sheet bg-surface p-8 text-center text-sm text-ink-3 ring-1 ring-inset ring-line/70">No shops yet. Add the first one.</p>}
+
+      {removed.length > 0 && (
+        <section aria-labelledby="removed">
+          <h2 id="removed" className="text-lg font-semibold tracking-tight text-ink">Removed shops</h2>
+          <p className="mt-1 text-sm text-ink-3">Hidden from customers. Their past orders and money are kept.</p>
+          <ul className="mt-3 divide-y divide-line overflow-hidden rounded-card bg-surface ring-1 ring-inset ring-line">
+            {removed.map((v) => (
+              <li key={v.id} className="flex flex-wrap items-center justify-between gap-3 px-5 py-3.5">
+                <span className="min-w-0 text-base font-medium text-ink">
+                  {v.name}
+                  {v.archivedAt && <span className="block text-sm font-normal text-ink-3">Removed {ago(v.archivedAt)}</span>}
+                </span>
+                <Button size="sm" variant="outline" onClick={() => setRestoring(v)} icon={<RotateCcw className="h-4 w-4" />}>
+                  Bring back
+                </Button>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
+
+      <ConfirmSheet
+        open={restoring !== null}
+        busy={restoreBusy}
+        title={`Bring back ${restoring?.name ?? 'this shop'}?`}
+        body="It returns with its old menu, but paused. Its logins were deleted, so invite the owner and the kitchen again."
+        yes="Bring back"
+        onClose={() => setRestoring(null)}
+        onYes={() => {
+          if (!restoring) return;
+          const { id, name } = restoring;
+          setRestoreBusy(true);
+          restoreShop(id)
+            .then(() => say(`${name} is back and paused. Invite its owner next.`))
+            .catch((e: Error) => setLoadError(e.message))
+            .finally(() => {
+              setRestoreBusy(false);
+              setRestoring(null);
+            });
+        }}
+      />
+      <DetailsSheet vendor={editing} onClose={() => setEditing(null)} onSaved={(name) => { setEditing(null); say(`Saved the details of ${name}.`); }} />
 
       <InviteSheet
         open={invite !== null}
@@ -204,6 +257,7 @@ function ShopAccess(props: {
   logins: VendorLoginRow[];
   loaded: boolean;
   onInvite: () => void;
+  onDetails: () => void;
   onRemoveShop: () => void;
   onRemoveLogin: (l: VendorLoginRow) => void;
   onChanged: () => Promise<void>;
@@ -213,12 +267,13 @@ function ShopAccess(props: {
   const off = vendor.status !== 'active';
   return (
     <article className={cx('overflow-hidden rounded-sheet bg-surface shadow-card ring-1 ring-inset ring-line/70', off && 'opacity-70')}>
-      <header className="flex items-center justify-between gap-3 border-b border-line/70 px-5 py-4">
+      <header className="flex flex-wrap items-center justify-between gap-3 border-b border-line/70 px-5 py-4">
         <div className="flex min-w-0 items-center gap-3">
           <Monogram code={vendor.code} size="md" tone="solid" />
           <div className="min-w-0">
             <h2 className="truncate font-display text-xl font-bold text-ink">{vendor.name}</h2>
-            <p className="text-xs text-ink-3">{off ? 'Switched off' : `Tokens ${vendor.code}-001 onward`}</p>
+            <p className="text-xs text-ink-3">{off ? 'Switched off' : `Tokens start at ${vendor.code}-001`}</p>
+            {!vendor.fssai && !off && <p className="text-[13px] font-semibold text-prep">No food licence number yet</p>}
           </div>
         </div>
         <div className="flex shrink-0 gap-1.5">
@@ -227,6 +282,9 @@ function ShopAccess(props: {
               Invite
             </Button>
           )}
+          <Button size="sm" variant="ghost" onClick={props.onDetails} icon={<FileText className="h-4 w-4" />}>
+            Details
+          </Button>
           <Button size="sm" variant="danger" onClick={props.onRemoveShop} aria-label={`Remove ${vendor.name}`} icon={<Trash2 className="h-4 w-4" />} />
         </div>
       </header>
@@ -348,7 +406,7 @@ const ErrorLine = ({ text }: { text: string }) =>
 function InviteSheet({ open, initial, vendors, onClose, onSent }: { open: boolean; initial: { vendorId?: string; shopName?: string }; vendors: Vendor[]; onClose: () => void; onSent: (email: string) => void }) {
   const [email, setEmail] = useState('');
   const [vendorId, setVendorId] = useState('');
-  const [role, setRole] = useState<VendorLoginRole>('vendorAdmin');
+  const [role, setRole] = useState<VendorLoginRole>('vendorFinance');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
 
@@ -356,7 +414,7 @@ function InviteSheet({ open, initial, vendors, onClose, onSent }: { open: boolea
     if (!open) return;
     setEmail('');
     setError('');
-    setRole('vendorAdmin');
+    setRole('vendorFinance');
     setVendorId(initial.vendorId ?? '');
   }, [open, initial.vendorId]);
 
@@ -413,12 +471,12 @@ function InviteSheet({ open, initial, vendors, onClose, onSent }: { open: boolea
         <fieldset>
           <legend className="text-sm font-medium text-ink">What they can open</legend>
           <div className="mt-1.5 space-y-2">
-            {VENDOR_LOGIN_ROLES.map((r) => (
+            {OFFERED.map((r) => (
               <label key={r} className={cx('flex cursor-pointer items-start gap-3 rounded-field px-3.5 py-3 ring-1 ring-inset transition-colors', role === r ? 'bg-accent-tint ring-accent-line' : 'bg-surface ring-line-strong')}>
                 <input type="radio" name="role" checked={role === r} onChange={() => setRole(r)} className="mt-1 accent-[rgb(var(--accent-ink))]" />
                 <span>
                   <span className="block text-sm font-semibold text-ink">{VENDOR_LOGIN_LABEL[r]}</span>
-                  <span className="block text-xs text-ink-3">{ROLE_HELP[r]}</span>
+                  <span className="block text-[13px] text-ink-2">{ROLE_HELP[r]}</span>
                 </span>
               </label>
             ))}
@@ -439,6 +497,8 @@ function AddShopSheet({ open, onClose, onCreated }: { open: boolean; onClose: ()
   const [closeAt, setCloseAt] = useState('21:00');
   const [prep, setPrep] = useState('10');
   const [fee, setFee] = useState('3');
+  const [perOrder, setPerOrder] = useState('1');
+  const [legal, setLegal] = useState<LegalValues>(EMPTY_DETAILS);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const key = useRef('');
@@ -453,6 +513,8 @@ function AddShopSheet({ open, onClose, onCreated }: { open: boolean; onClose: ()
     setCloseAt('21:00');
     setPrep('10');
     setFee('3');
+    setPerOrder('1');
+    setLegal(EMPTY_DETAILS);
     setError('');
   }, [open]);
 
@@ -460,10 +522,13 @@ function AddShopSheet({ open, onClose, onCreated }: { open: boolean; onClose: ()
 
   const save = async () => {
     if (!ready || busy) return;
+    const wrong = detailsReady(legal);
+    if (wrong) return setError(wrong);
     setBusy(true);
     setError('');
     try {
-      const res = await createShop({ requestKey: key.current, name: name.trim(), code: code.toUpperCase(), open: openAt, close: closeAt, defaultPrepMin: Number(prep) || 10, feePct: Number(fee) || 0 });
+      const { fssai, gstin, ...details } = legal;
+      const res = await createShop({ requestKey: key.current, name: name.trim(), code: code.toUpperCase(), open: openAt, close: closeAt, defaultPrepMin: Number(prep) || 10, feePct: Number(fee) || 0, perOrderFeePaise: Math.round((Number(perOrder) || 0) * 100), fssai, gstin, details });
       onCreated(res.vendorId, name.trim());
     } catch (err) {
       setError((err as Error).message);
@@ -477,7 +542,7 @@ function AddShopSheet({ open, onClose, onCreated }: { open: boolean; onClose: ()
       open={open}
       onClose={onClose}
       title="Add a shop"
-      description="It starts paused with an empty menu, so diners cannot order until the owner is ready."
+      description="It starts paused with an empty menu, so customers cannot order until the owner is ready."
       footer={
         <Button variant="accent" size="lg" block loading={busy} disabled={!ready} onClick={() => void save()} icon={<Plus className="h-4 w-4" />}>
           Add shop
@@ -504,7 +569,7 @@ function AddShopSheet({ open, onClose, onCreated }: { open: boolean; onClose: ()
             placeholder="Dosa Corner"
           />
         </Field>
-        <Field label="Token code" hint="2 to 4 letters. Diners see tokens like DC-001.">
+        <Field label="Token code" hint="2 to 4 letters. Customers see tokens like DC-001.">
           <input
             value={code}
             maxLength={4}
@@ -522,13 +587,17 @@ function AddShopSheet({ open, onClose, onCreated }: { open: boolean; onClose: ()
           <Field label="Closes">
             <input type="time" value={closeAt} onChange={(e) => setCloseAt(e.target.value)} className={inputClass} />
           </Field>
-          <Field label="Usual prep (min)">
+          <Field label="Usually ready in (min)">
             <input inputMode="numeric" value={prep} onChange={(e) => setPrep(e.target.value.replace(/\D/g, ''))} className={inputClass} />
           </Field>
-          <Field label="Commission %" hint="Qrave’s cut of each order.">
+          <Field label="Commission (%)" hint="Qrave’s share of each order.">
             <input inputMode="decimal" value={fee} onChange={(e) => setFee(e.target.value.replace(/[^\d.]/g, ''))} className={inputClass} />
           </Field>
+          <Field label="Plus per order (₹)">
+            <input inputMode="decimal" value={perOrder} onChange={(e) => setPerOrder(e.target.value.replace(/[^\d.]/g, ''))} className={inputClass} />
+          </Field>
         </div>
+        <ShopLegalFields values={legal} onChange={setLegal} />
         <ErrorLine text={error} />
         <button type="submit" hidden />
       </form>
@@ -538,6 +607,7 @@ function AddShopSheet({ open, onClose, onCreated }: { open: boolean; onClose: ()
 
 function RemoveShopSheet({ vendor, logins, onClose, onDone }: { vendor: Vendor | null; logins: number; onClose: () => void; onDone: (msg: string) => void }) {
   const [typed, setTyped] = useState('');
+  const [owed, setOwed] = useState<number | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const last = useRef<Vendor | null>(null);
@@ -546,6 +616,7 @@ function RemoveShopSheet({ vendor, logins, onClose, onDone }: { vendor: Vendor |
 
   useEffect(() => {
     setTyped('');
+    setOwed(null);
     setError('');
   }, [vendor?.id]);
 
@@ -554,8 +625,86 @@ function RemoveShopSheet({ vendor, logins, onClose, onDone }: { vendor: Vendor |
     setBusy(true);
     setError('');
     try {
-      const res = await deleteShop(vendor.id, typed);
-      onDone(res.archived ? `${vendor.name} is switched off and hidden from diners. Its past orders and money are kept.` : `${vendor.name} was removed.`);
+      const res = await deleteShop(vendor.id, typed, owed !== null);
+      onDone(res.archived ? `${vendor.name} is removed and hidden from customers. Its past orders and money are kept; you can bring it back below.${owed ? ` Remember to pay the ${formatPaise(owed)} you owe it.` : ''}` : `${vendor.name} was removed.`);
+    } catch (err) {
+      // The court still owes this shop: show how much, and ask once more.
+      const due = ((err as { details?: { owedPaise?: number } }).details)?.owedPaise;
+      if (typeof due === 'number') setOwed(due);
+      else setError((err as Error).message);
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return (
+    <Sheet
+      open={vendor !== null}
+      onClose={onClose}
+      title={`Remove ${shown?.name ?? 'shop'}?`}
+      description="Customers stop seeing it, and every login for it is deleted."
+      footer={
+        <Button variant="accent" size="lg" block loading={busy} disabled={typed === '' || typed.trim().toLowerCase() !== (shown?.name ?? '').trim().toLowerCase()} onClick={() => void confirm()} icon={<Trash2 className="h-4 w-4" />}>
+          {owed === null ? 'Remove shop' : 'Remove it, pay later'}
+        </Button>
+      }
+    >
+      <div className="space-y-4">
+        <ul className="list-disc space-y-1.5 pl-5 text-sm text-ink-2">
+          <li>{logins === 0 ? 'It has no logins.' : `${logins} login${logins === 1 ? '' : 's'} will be deleted and signed out.`}</li>
+          <li>A shop that has taken orders is hidden, not deleted: its records are kept and you can bring it back.</li>
+          <li>A shop with no orders yet is deleted for good.</li>
+        </ul>
+        <Field label={`Type “${shown?.name ?? ''}” to confirm`}>
+          <input value={typed} onChange={(e) => setTyped(e.target.value)} className={inputClass} autoComplete="off" />
+        </Field>
+        {owed !== null && (
+          <p role="alert" className="rounded-field bg-prep-tint px-3.5 py-3 text-sm font-medium text-ink ring-1 ring-inset ring-prep/20">
+            You still owe this shop <strong>{formatPaise(owed, true)}</strong>. Pay it first in Finance, or press the button again to remove the shop now and pay later.
+          </p>
+        )}
+        <ErrorLine text={error} />
+      </div>
+    </Sheet>
+  );
+}
+
+function DetailsSheet({ vendor, onClose, onSaved }: { vendor: Vendor | null; onClose: () => void; onSaved: (name: string) => void }) {
+  const [values, setValues] = useState<LegalValues | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState('');
+  const last = useRef<Vendor | null>(null);
+  if (vendor) last.current = vendor;
+  const id = vendor?.id;
+
+  useEffect(() => {
+    if (!id) return;
+    let live = true;
+    setValues(null);
+    setError('');
+    getShopPrivate(id).then(
+      (p: ShopPrivate) => {
+        if (!live) return;
+        const v = last.current;
+        setValues({ fssai: v?.fssai ?? '', gstin: v?.gstin ?? '', ownerName: p.ownerName ?? '', ownerPhone: p.ownerPhone ?? '', legalName: p.legalName ?? '', address: p.address ?? '', bankHolder: p.bankHolder ?? '', bankAccount: p.bankAccount ?? '', ifsc: p.ifsc ?? '', upiId: p.upiId ?? '' });
+      },
+      (e: Error) => live && setError(e.message)
+    );
+    return () => {
+      live = false;
+    };
+  }, [id]);
+
+  const save = async () => {
+    if (!vendor || !values || busy) return;
+    const wrong = detailsReady(values);
+    if (wrong) return setError(wrong);
+    setBusy(true);
+    setError('');
+    try {
+      const { fssai, gstin, ...details } = values;
+      await saveShopDetails({ vendorId: vendor.id, fssai, gstin, details });
+      onSaved(vendor.name);
     } catch (err) {
       setError((err as Error).message);
     } finally {
@@ -567,23 +716,16 @@ function RemoveShopSheet({ vendor, logins, onClose, onDone }: { vendor: Vendor |
     <Sheet
       open={vendor !== null}
       onClose={onClose}
-      title={`Remove ${shown?.name ?? 'shop'}?`}
-      description="This switches the shop off for diners and removes every login for it."
+      title={`${last.current?.name ?? 'Shop'}: licence and bank`}
+      description="Only your team and this shop's owner can see the bank details."
       footer={
-        <Button variant="accent" size="lg" block loading={busy} disabled={typed === '' || typed.trim().toLowerCase() !== (shown?.name ?? '').trim().toLowerCase()} onClick={() => void confirm()} icon={<Trash2 className="h-4 w-4" />}>
-          Remove shop
+        <Button variant="accent" size="lg" block loading={busy} disabled={!values} onClick={() => void save()}>
+          Save
         </Button>
       }
     >
       <div className="space-y-4">
-        <ul className="list-disc space-y-1.5 pl-5 text-sm text-ink-2">
-          <li>{logins === 0 ? 'It has no logins.' : `${logins} login${logins === 1 ? '' : 's'} will be deleted and signed out.`}</li>
-          <li>A shop with no orders yet is deleted completely.</li>
-          <li>A shop that has taken orders is switched off and hidden instead, so past orders, payouts and reports still add up.</li>
-        </ul>
-        <Field label={`Type “${shown?.name ?? ''}” to confirm`}>
-          <input value={typed} onChange={(e) => setTyped(e.target.value)} className={inputClass} autoComplete="off" />
-        </Field>
+        {values ? <ShopLegalFields values={values} onChange={setValues} open /> : !error && <p className="text-sm text-ink-3">Loading…</p>}
         <ErrorLine text={error} />
       </div>
     </Sheet>

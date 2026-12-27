@@ -75,7 +75,7 @@ export function Transactions({ range }: PageProps) {
       allOrders(range.from, range.to, filter).then((list) =>
         downloadCsv(
           `qrave-transactions-${range.from}_to_${range.to}${filter === 'all' ? '' : `-${filter}`}.csv`,
-          ['Placed at', 'Order ID', 'Status', 'Payment', 'Method', 'Amount (Rs)', 'Table', 'Diner phone', 'Razorpay order', 'Razorpay payment', 'Paid at', 'Shops'],
+          ['Placed at', 'Order ID', 'Status', 'Payment', 'Method', 'Amount (Rs)', 'Customer phone (hidden)', 'Razorpay order', 'Razorpay payment', 'Paid at', 'Shops'],
           list.map((o) => [
             formatTime(o.createdAt),
             o.id,
@@ -83,8 +83,7 @@ export function Transactions({ range }: PageProps) {
             o.payment?.mode ?? '',
             methodLabel(o.payment?.mode, o.payment?.method),
             rupees(o.totals?.totalPaise),
-            o.tableLabel,
-            o.customerPhone ?? '',
+            o.customerPhone ? maskPhone(o.customerPhone) : '',
             o.payment?.rzpOrderId ?? '',
             o.payment?.rzpPaymentId ?? '',
             formatTime(o.payment?.paidAt),
@@ -114,7 +113,7 @@ export function Transactions({ range }: PageProps) {
                 setFilter(f.key);
               }}
               className={cx(
-                'h-9 shrink-0 rounded-full px-3.5 text-sm font-medium transition-colors duration-150',
+                'h-11 shrink-0 rounded-full px-3.5 text-sm font-medium transition-colors duration-150',
                 filter === f.key && !searched ? 'bg-accent-tint text-accent-ink ring-1 ring-inset ring-accent-line' : 'text-ink-2 hover:bg-surface-2'
               )}
             >
@@ -124,7 +123,7 @@ export function Transactions({ range }: PageProps) {
         </div>
         <form onSubmit={search} className="relative ml-auto w-full sm:w-72" role="search">
           <label htmlFor="tx-search" className="sr-only">
-            Find by order ID or phone
+            Find by token, phone or order ID
           </label>
           <Search className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-ink-3" strokeWidth={2} />
           <input
@@ -135,8 +134,8 @@ export function Transactions({ range }: PageProps) {
               setTerm(e.target.value);
               if (!e.target.value) setSearched(null);
             }}
-            placeholder="Order ID or phone, then Enter"
-            className="h-10 w-full rounded-full bg-surface-2 pl-10 pr-4 text-sm text-ink outline-none transition-[background-color,box-shadow] placeholder:text-ink-3 focus:bg-surface focus:ring-2 focus:ring-accent/40"
+            placeholder="Token (SC-001), phone or order ID"
+            className="h-11 w-full rounded-full bg-surface-2 pl-10 pr-4 text-sm text-ink outline-none transition-[background-color,box-shadow] placeholder:text-ink-3 focus:bg-surface focus:ring-2 focus:ring-accent/40"
           />
         </form>
         <Button variant="outline" size="sm" loading={exporting} disabled={rows.length === 0} onClick={() => void exportCsv()} icon={<Download className="h-4 w-4" />}>
@@ -167,8 +166,7 @@ export function Transactions({ range }: PageProps) {
             <tr>
               <th className="py-3 pl-5 pr-3 font-medium">Placed</th>
               <th className="px-3 py-3 font-medium">Order</th>
-              <th className="px-3 py-3 font-medium">Table</th>
-              <th className="px-3 py-3 font-medium">Diner</th>
+              <th className="px-3 py-3 font-medium">Customer</th>
               <th className="px-3 py-3 font-medium">Method</th>
               <th className="px-3 py-3 text-right font-medium">Amount</th>
               <th className="py-3 pl-3 pr-5 font-medium">Status</th>
@@ -178,20 +176,20 @@ export function Transactions({ range }: PageProps) {
             {loading && !searched ? (
               Array.from({ length: 6 }, (_, i) => (
                 <tr key={i}>
-                  <td colSpan={7} className="px-5 py-3">
+                  <td colSpan={6} className="px-5 py-3">
                     <Skeleton className="h-6" />
                   </td>
                 </tr>
               ))
             ) : shown.length === 0 ? (
               <tr>
-                <td colSpan={7} className="px-5 py-16">
+                <td colSpan={6} className="px-5 py-16">
                   <div className="flex flex-col items-center text-center">
                     <span className="grid h-14 w-14 place-items-center rounded-[18px] bg-accent-tint text-accent-ink ring-1 ring-inset ring-accent-line">
                       <Inbox className="h-6 w-6" strokeWidth={1.75} />
                     </span>
                     <p className="mt-4 text-base font-semibold text-ink">No transactions here</p>
-                    <p className="mt-1 max-w-sm text-sm text-ink-3">Try another period or payment state. Every order placed at a table shows up here.</p>
+                    <p className="mt-1 max-w-sm text-sm text-ink-3">Try another period or payment state. Every order placed in the app or at a counter shows up here.</p>
                   </div>
                 </td>
               </tr>
@@ -205,9 +203,6 @@ export function Transactions({ range }: PageProps) {
                       <button type="button" className="font-mono text-[13px] font-semibold text-ink hover:text-accent-ink" onClick={() => setOpen(o)}>
                         {o.id.slice(0, 12)}…
                       </button>
-                    </td>
-                    <td className="px-3 py-3.5">
-                      <span className="inline-flex h-7 items-center rounded-[8px] bg-surface-2 px-2.5 font-mono text-xs font-semibold text-ink-2">{o.tableLabel}</span>
                     </td>
                     <td className="px-3 py-3.5 tabular-nums text-ink-2">{maskPhone(o.customerPhone)}</td>
                     <td className="px-3 py-3.5 text-ink-2">{methodLabel(o.payment?.mode, o.payment?.method)}</td>

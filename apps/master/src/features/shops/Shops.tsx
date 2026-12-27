@@ -1,8 +1,9 @@
 import { useState, type ReactNode } from 'react';
 import { ChefHat, Clock3, IndianRupee, PackageCheck, PackageX, PauseCircle, PlayCircle, Timer } from 'lucide-react';
 import { closeByManager, pauseOrders, reopenByManager } from '@foodcourt/firebase-client/ops';
-import { formatPaise, todayStats, type Vendor } from '@foodcourt/shared';
+import { formatPaise, pauseText, todayStats, type Vendor } from '@foodcourt/shared';
 import { Button, Monogram, PauseSheet, cx, run, useNow } from '@foodcourt/ui';
+import { isListed } from '../../lib/level';
 import { jsonEqual, useLocal } from '../../lib/store';
 
 // A bad value in a shop document must never crash the manager's Shops page.
@@ -12,7 +13,7 @@ const formatTime = (iso: unknown) => {
 };
 
 export function Shops() {
-  const vendors = useLocal((s) => s.vendors, jsonEqual);
+  const vendors = useLocal((s) => s.vendors.filter(isListed), jsonEqual);
   const [pausing, setPausing] = useState<Vendor | null>(null);
 
   return (
@@ -26,9 +27,9 @@ export function Shops() {
         shopName={pausing?.name ?? ''}
         open={pausing !== null}
         onClose={() => setPausing(null)}
-        onPause={(until) => {
+        onPause={(until, reason) => {
           // No end time means closed by the manager: the kitchen cannot switch itself back on.
-          if (pausing) void run(until === null ? closeByManager(pausing.id) : pauseOrders(pausing.id, until));
+          if (pausing) void run(until === null ? closeByManager(pausing.id, reason) : pauseOrders(pausing.id, until, 'manager', reason));
           setPausing(null);
         }}
       />
@@ -55,7 +56,7 @@ function ShopCard({ vendor, onPause }: { vendor: Vendor; onPause: () => void }) 
           <div className="min-w-0">
             <h2 className="truncate font-display text-2xl font-bold text-ink">{vendor.name}</h2>
             <p className="mt-0.5 text-sm text-ink-3">
-              Tokens {vendor.code}-001 onward · usual prep {vendor.defaultPrepMin} min
+              Tokens start at {vendor.code}-001 · usually ready in {vendor.defaultPrepMin} min
             </p>
           </div>
         </div>
@@ -66,12 +67,13 @@ function ShopCard({ vendor, onPause }: { vendor: Vendor; onPause: () => void }) 
           )}
         >
           <span aria-hidden className={cx('h-2 w-2 rounded-full', paused ? 'bg-danger' : 'live-dot bg-ready')} />
-          {vendor.managerHold ? 'Closed by you' : paused ? (vendor.pausedUntil ? `Paused until ${formatTime(vendor.pausedUntil)}` : 'Paused') : 'Taking orders'}
+          {!paused ? 'Taking orders' : vendor.managerHold ? 'Closed' : vendor.pausedUntil ? `Until ${formatTime(vendor.pausedUntil)}` : 'Paused'}
         </span>
       </header>
+      {paused && <p className="border-b border-line bg-danger-tint/50 px-6 py-2.5 text-sm font-medium text-ink">{pauseText(vendor)}. Counter orders still work.</p>}
 
       <dl className="grid grid-cols-2 gap-px bg-line/70 sm:grid-cols-3">
-        <Metric icon={<ChefHat className="h-4 w-4" />} tone="text-prep" label="Active tickets" value={String(active)} />
+        <Metric icon={<ChefHat className="h-4 w-4" />} tone="text-prep" label="Active orders" value={String(active)} />
         <Metric
           icon={<Clock3 className="h-4 w-4" />}
           tone={waiting > 0 ? 'text-danger' : 'text-ink-3'}
@@ -79,8 +81,8 @@ function ShopCard({ vendor, onPause }: { vendor: Vendor; onPause: () => void }) 
           value={String(waiting)}
           warn={waiting > 0}
         />
-        <Metric icon={<PackageCheck className="h-4 w-4" />} tone="text-ready" label="Collected today" value={String(stats.collected)} />
-        <Metric icon={<IndianRupee className="h-4 w-4" />} tone="text-accent-ink" label="Collected sales" value={formatPaise(stats.salesPaise)} />
+        <Metric icon={<PackageCheck className="h-4 w-4" />} tone="text-ready" label="Orders today" value={String(stats.orders)} />
+        <Metric icon={<IndianRupee className="h-4 w-4" />} tone="text-accent-ink" label="Sales today" value={formatPaise(stats.salesPaise)} />
         <Metric
           icon={<Timer className="h-4 w-4" />}
           tone="text-accent-ink"
@@ -114,7 +116,7 @@ function ShopCard({ vendor, onPause }: { vendor: Vendor; onPause: () => void }) 
           </div>
         ) : (
           <Button variant="outline" onClick={onPause} icon={<PauseCircle className="h-4 w-4" strokeWidth={2} />}>
-            Pause orders
+            Pause online orders
           </Button>
         )}
       </footer>

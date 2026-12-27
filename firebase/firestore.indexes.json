@@ -4,6 +4,14 @@
       "collectionGroup": "subOrders",
       "queryScope": "COLLECTION",
       "fields": [
+        { "fieldPath": "token", "order": "ASCENDING" },
+        { "fieldPath": "ts.placed", "order": "DESCENDING" }
+      ]
+    },
+    {
+      "collectionGroup": "subOrders",
+      "queryScope": "COLLECTION",
+      "fields": [
         {
           "fieldPath": "vendorId",
           "order": "ASCENDING"

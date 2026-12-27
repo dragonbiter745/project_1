@@ -1,12 +1,13 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent, type ReactNode } from 'react';
-import { BellRing, CalendarClock, ChefHat, Inbox, Mail, Megaphone, Plus, Send, Store, Users, UtensilsCrossed, X } from 'lucide-react';
+import { BellRing, CalendarClock, Siren, Undo2, ChefHat, Inbox, Megaphone, Plus, Send, Store, Users, UtensilsCrossed, X } from 'lucide-react';
 import { MESSAGE_BODY_MAX, MESSAGE_TITLE_MAX, audienceLabel, maskPhone, type Campaign, type CampaignAudience, type Coupon, type CustomerRecord } from '@foodcourt/shared';
-import { Button, cx, showActionError } from '@foodcourt/ui';
+import { Button, ConfirmSheet, cx, showActionError } from '@foodcourt/ui';
 import { findCustomers } from '@foodcourt/firebase-client/customers';
 import { listCoupons } from '@foodcourt/firebase-client/coupons';
-import { cancelCampaign, estimateAudience, listCampaigns, sendCampaign } from '@foodcourt/firebase-client/messages';
+import { cancelCampaign, estimateAudience, listCampaigns, recallCampaign, sendCampaign } from '@foodcourt/firebase-client/messages';
 import { Drawer } from '../../components/Drawer';
 import { KpiTile } from '../../components/KpiTile';
+import { isListed } from '../../lib/level';
 import { jsonEqual, useLocal } from '../../lib/store';
 
 const dateTime = new Intl.DateTimeFormat('en-IN', { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit', timeZone: 'Asia/Kolkata' });
@@ -22,6 +23,7 @@ const STATUS: Record<Campaign['status'], { label: string; className: string }> =
   SENDING: { label: 'Sending', className: 'bg-accent-tint text-accent-ink' },
   CANCELLED: { label: 'Cancelled', className: 'bg-surface-2 text-ink-3' },
   FAILED: { label: 'Failed', className: 'bg-danger-tint text-danger' },
+  RECALLED: { label: 'Taken back', className: 'bg-surface-2 text-ink-3' },
 };
 
 type Names = { shops: Array<{ id: string; name: string }>; categories: Record<string, Array<{ id: string; name: string }>> };
@@ -29,7 +31,7 @@ type Names = { shops: Array<{ id: string; name: string }>; categories: Record<st
 function useNames(): Names {
   return useLocal(
     (s) => ({
-      shops: s.vendors.map((v) => ({ id: v.id, name: v.name })),
+      shops: s.vendors.filter(isListed).map((v) => ({ id: v.id, name: v.name })),
       categories: Object.fromEntries(s.vendors.map((v) => [v.id, (s.menus[v.id]?.categories ?? []).map((c) => ({ id: c.id, name: cleanName(c.name) }))])),
     }),
     jsonEqual
@@ -67,14 +69,21 @@ export function Messages() {
     }
   }, []);
 
-  const cancel = async (c: Campaign) => {
-    if (!window.confirm(`Cancel "${c.title}"? It will not be sent.`)) return;
+  // Before it goes out it is cancelled; after, it is taken back out of every inbox.
+  const [stopping, setStopping] = useState<Campaign | null>(null);
+  const [busy, setBusy] = useState(false);
+  const scheduled = stopping?.status === 'SCHEDULED';
+  const stop = async () => {
+    if (!stopping) return;
+    setBusy(true);
     try {
-      await cancelCampaign(c.id);
+      await (scheduled ? cancelCampaign(stopping.id) : recallCampaign(stopping.id));
     } catch (err) {
       // Usually the message went out moments ago; the reload below shows it as sent.
       showActionError((err as Error).message);
     }
+    setBusy(false);
+    setStopping(null);
     load();
   };
 
@@ -86,7 +95,7 @@ export function Messages() {
     <>
       <div className="flex flex-wrap items-center justify-between gap-3">
         <p className="max-w-[64ch] text-sm text-ink-2">
-          Messages go to signed-in diners' inboxes. Those who agreed to offers also get a phone alert. Kitchen announcements show on the kitchen displays.
+          Offers go only to customers who said yes to them. An urgent notice (food safety, sudden closing) goes to everyone and every kitchen.
         </p>
         <Button variant="accent" icon={<Plus className="h-4 w-4" />} onClick={() => setComposing({})}>
           New message
@@ -95,7 +104,7 @@ export function Messages() {
 
       <dl className="mt-5 grid gap-4 md:grid-cols-3">
         <KpiTile feature label="Sent in 30 days" value={campaigns ? String(recent.length) : '…'} icon={Send} tone="accent" />
-        <KpiTile label="Diners and kitchens reached" value={campaigns ? reached.toLocaleString('en-IN') : '…'} icon={Users} tone="ready" />
+        <KpiTile label="Customers and kitchens reached" value={campaigns ? reached.toLocaleString('en-IN') : '…'} icon={Users} tone="ready" />
         <KpiTile label="Phone alerts delivered" value={campaigns ? pushed.toLocaleString('en-IN') : '…'} icon={BellRing} tone="prep" />
       </dl>
 
@@ -120,7 +129,7 @@ export function Messages() {
               <Megaphone className="h-6 w-6" />
             </span>
             <p className="mt-4 text-base font-semibold text-ink">No messages yet</p>
-            <p className="mx-auto mt-1 max-w-[44ch] text-sm text-ink-3">Tell regulars about a new dish, win back lapsed diners with a coupon, or brief every kitchen at once.</p>
+            <p className="mx-auto mt-1 max-w-[44ch] text-sm text-ink-3">Tell regulars about a new dish, bring people back with a coupon, or brief every kitchen at once.</p>
           </div>
         ) : (
           <ul className="mt-3 divide-y divide-line">
@@ -137,7 +146,7 @@ export function Messages() {
                   </div>
                   <p className="mt-0.5 line-clamp-2 text-sm text-ink-2">{c.body}</p>
                   <p className="mt-1 text-xs text-ink-3">
-                    {label(c.audience)} · {c.status === 'SCHEDULED' ? `Goes out ${dateTime.format(c.sendAt)}` : dateTime.format(c.sentAt ?? c.createdAt)} · {c.createdBy}
+                    {label(c.audience)}{c.stats?.skipped ? ` · ${c.stats.skipped} never said yes to offers, so got nothing` : ''} · {c.status === 'SCHEDULED' ? `Goes out ${dateTime.format(c.sendAt)}` : dateTime.format(c.sentAt ?? c.createdAt)} · {c.createdBy}
                   </p>
                   {c.error && <p className="mt-1 text-xs text-danger">{c.error}</p>}
                 </div>
@@ -159,8 +168,13 @@ export function Messages() {
                   </dl>
                 )}
                 {c.status === 'SCHEDULED' && (
-                  <Button size="sm" variant="ghost" icon={<X className="h-4 w-4" />} onClick={() => void cancel(c)}>
+                  <Button size="sm" variant="ghost" icon={<X className="h-4 w-4" />} onClick={() => setStopping(c)}>
                     Cancel
+                  </Button>
+                )}
+                {c.status === 'SENT' && (
+                  <Button size="sm" variant="ghost" icon={<Undo2 className="h-4 w-4" />} onClick={() => setStopping(c)}>
+                    Take back
                   </Button>
                 )}
               </li>
@@ -168,6 +182,17 @@ export function Messages() {
           </ul>
         )}
       </section>
+
+      <ConfirmSheet
+        open={stopping !== null}
+        busy={busy}
+        danger
+        title={scheduled ? 'Cancel this message?' : 'Take this message back?'}
+        body={scheduled ? `“${stopping?.title ?? ''}” will not be sent.` : `“${stopping?.title ?? ''}” disappears from every inbox and screen. Alerts already on someone's phone, and anyone who has read it, cannot be undone.`}
+        yes={scheduled ? 'Cancel message' : 'Take back'}
+        onYes={() => void stop()}
+        onClose={() => setStopping(null)}
+      />
 
       <Composer
         open={composing !== null}
@@ -185,16 +210,16 @@ export function Messages() {
 
 // ─── Composer ────────────────────────────────────────────────────────────────
 
-type Target = 'MEMBERS' | 'REGULARS' | 'NEW' | 'LAPSED' | 'SHOP' | 'CATEGORY' | 'PEOPLE' | 'KITCHENS';
+type Target = 'EVERYONE' | 'MEMBERS' | 'REGULARS' | 'NEW' | 'LAPSED' | 'SHOP' | 'CATEGORY' | 'PEOPLE' | 'KITCHENS';
 
 const DINER_TARGETS: Array<{ key: Target; label: string; hint: string }> = [
-  { key: 'MEMBERS', label: 'Everyone signed in', hint: 'All diners with an account' },
+  { key: 'MEMBERS', label: 'Everyone who said yes', hint: 'All customers who agreed to offers' },
   { key: 'REGULARS', label: 'Regulars', hint: '3+ visits, seen in 30 days' },
   { key: 'NEW', label: 'New this week', hint: 'First visit in 7 days' },
-  { key: 'LAPSED', label: 'Lapsed', hint: 'Not back in 30+ days' },
+  { key: 'LAPSED', label: 'Not back lately', hint: 'Not back in 30+ days' },
   { key: 'SHOP', label: 'Ordered from a shop', hint: 'Pick the shop' },
   { key: 'CATEGORY', label: 'Ordered a category', hint: 'Pick shop and category' },
-  { key: 'PEOPLE', label: 'Chosen diners', hint: 'Find by mobile or email' },
+  { key: 'PEOPLE', label: 'Chosen customers', hint: 'Find by mobile or email' },
 ];
 
 const inputClass =
@@ -217,7 +242,7 @@ function Composer({ open, to, names, onClose, onSent }: { open: boolean; to?: { 
   const [coupons, setCoupons] = useState<Coupon[]>([]);
   const [when, setWhen] = useState<'now' | 'later'>('now');
   const [sendAt, setSendAt] = useState(() => toLocalInput(Date.now() + 3_600_000));
-  const [estimate, setEstimate] = useState<{ recipients: number; pushTargets: number } | null>(null);
+  const [estimate, setEstimate] = useState<{ recipients: number; skipped?: number; pushTargets: number } | null>(null);
   const [confirming, setConfirming] = useState(false);
   const [sending, setSending] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -285,6 +310,7 @@ function Composer({ open, to, names, onClose, onSent }: { open: boolean; to?: { 
   };
 
   const kitchensMode = target === 'KITCHENS';
+  const urgent = target === 'EVERYONE';
   const ready = Boolean(audience) && title.trim().length >= 3 && body.trim().length >= 3;
 
   const send = async () => {
@@ -292,14 +318,14 @@ function Composer({ open, to, names, onClose, onSent }: { open: boolean; to?: { 
     setSending(true);
     setError(null);
     try {
-      const at = when === 'later' ? new Date(sendAt).getTime() : undefined;
+      const at = when === 'later' && !urgent ? new Date(sendAt).getTime() : undefined;
       await sendCampaign({
         requestKey: requestKey.current,
         title: title.trim(),
         body: body.trim(),
         audience,
-        ...(couponCode && !kitchensMode ? { couponCode } : {}),
-        ...(at ? { sendAt: at } : {}),
+        ...(couponCode && !kitchensMode && !urgent ? { couponCode } : {}),
+        ...(at && !urgent ? { sendAt: at } : {}),
       });
       onSent();
     } catch (err) {
@@ -313,7 +339,9 @@ function Composer({ open, to, names, onClose, onSent }: { open: boolean; to?: { 
   const reachText = estimate
     ? kitchensMode
       ? `${estimate.recipients} ${estimate.recipients === 1 ? 'kitchen' : 'kitchens'}`
-      : `${estimate.recipients} signed-in ${estimate.recipients === 1 ? 'diner' : 'diners'} · ${estimate.pushTargets} get a phone alert`
+      : urgent
+        ? `Everyone with Qrave open, every kitchen, and ${estimate.pushTargets} phones`
+        : `${estimate.recipients} ${estimate.recipients === 1 ? 'customer' : 'customers'} · ${estimate.pushTargets} get a phone alert${estimate.skipped ? ` · ${estimate.skipped} left out: they never said yes to offers` : ''}`
     : audience
       ? 'Counting…'
       : 'Finish choosing who it is for';
@@ -322,7 +350,7 @@ function Composer({ open, to, names, onClose, onSent }: { open: boolean; to?: { 
     <Drawer
       open={open}
       title="New message"
-      description="Diners see it in their inbox; those who agreed to offers also get a phone alert."
+      description={urgent ? "Shown at the top of every open Qrave screen for 6 hours." : "Goes to customers who said yes to offers, in their inbox and as a phone alert."}
       width={620}
       onClose={onClose}
       footer={
@@ -336,12 +364,12 @@ function Composer({ open, to, names, onClose, onSent }: { open: boolean; to?: { 
                 Back
               </Button>
               <Button variant="accent" loading={sending} icon={<Send className="h-4 w-4" />} onClick={() => void send()}>
-                {when === 'later' ? 'Schedule it' : 'Send it now'}
+                {when === 'later' && !urgent ? 'Schedule it' : 'Send it now'}
               </Button>
             </div>
           ) : (
             <Button variant="accent" disabled={!ready} onClick={() => setConfirming(true)}>
-              {when === 'later' ? 'Review and schedule' : 'Review and send'}
+              {when === 'later' && !urgent ? 'Review and schedule' : 'Review and send'}
             </Button>
           )}
         </div>
@@ -350,11 +378,11 @@ function Composer({ open, to, names, onClose, onSent }: { open: boolean; to?: { 
       {confirming ? (
         <div className="space-y-5">
           <p className="text-base text-ink">
-            {when === 'later' ? 'Schedule' : 'Send'} <span className="font-semibold">“{title}”</span> to <span className="font-semibold">{reachText}</span>
-            {when === 'later' ? ` on ${dateTime.format(new Date(sendAt).getTime())}` : ' right now'}?
+            {when === 'later' && !urgent ? 'Schedule' : 'Send'} <span className="font-semibold">“{title}”</span> to <span className="font-semibold">{reachText}</span>
+            {when === 'later' && !urgent ? ` on ${dateTime.format(new Date(sendAt).getTime())}` : ' right now'}?
           </p>
-          <Preview title={title} body={body} couponCode={kitchensMode ? '' : couponCode} kitchens={kitchensMode} />
-          <p className="text-sm text-ink-3">Sent messages cannot be taken back. Scheduled ones can be cancelled until they go out.</p>
+          <Preview title={title} body={body} couponCode={kitchensMode || urgent ? '' : couponCode} kitchens={kitchensMode || urgent} />
+          <p className="text-sm text-ink-3">You can take a sent message back later, but not the alerts people have already seen.</p>
         </div>
       ) : (
         <div className="space-y-6">
@@ -364,8 +392,14 @@ function Composer({ open, to, names, onClose, onSent }: { open: boolean; to?: { 
               {DINER_TARGETS.map((p) => (
                 <Choice key={p.key} on={target === p.key} onClick={() => setTarget(p.key)} icon={<Users className="h-4 w-4" />} label={p.label} hint={p.hint} />
               ))}
-              <Choice on={kitchensMode} onClick={() => setTarget('KITCHENS')} icon={<ChefHat className="h-4 w-4" />} label="Kitchens" hint="Shows on the kitchen displays" />
+              <Choice on={kitchensMode} onClick={() => setTarget('KITCHENS')} icon={<ChefHat className="h-4 w-4" />} label="Kitchens" hint="Shows on the kitchen screens" />
+              <Choice on={urgent} onClick={() => setTarget('EVERYONE')} icon={<Siren className="h-4 w-4" />} label="Urgent: everyone" hint="Food safety and sudden closing only" />
             </div>
+            {urgent && (
+              <p className="rounded-card bg-danger-tint px-4 py-3 text-sm font-medium text-ink ring-1 ring-inset ring-danger/20">
+                Never use this for offers. It reaches people who said no to messages, which the law allows only for safety and service news.
+              </p>
+            )}
 
             {(target === 'SHOP' || target === 'CATEGORY') && (
               <div className="grid gap-3 sm:grid-cols-2">
@@ -419,7 +453,7 @@ function Composer({ open, to, names, onClose, onSent }: { open: boolean; to?: { 
                 </form>
                 {found && (
                   <ul className="divide-y divide-line overflow-hidden rounded-card ring-1 ring-inset ring-line">
-                    {found.length === 0 && <li className="px-4 py-3 text-sm text-ink-3">No diner with that mobile number or email.</li>}
+                    {found.length === 0 && <li className="px-4 py-3 text-sm text-ink-3">No customer with that mobile number or email.</li>}
                     {found.map((c) => {
                       const name = c.name || c.displayName || 'Guest';
                       const added = people.some((p) => p.uid === c.uid);
@@ -427,7 +461,7 @@ function Composer({ open, to, names, onClose, onSent }: { open: boolean; to?: { 
                         <li key={c.uid} className="flex items-center justify-between gap-3 px-4 py-2.5 text-sm">
                           <span className="min-w-0">
                             <span className="block truncate font-medium text-ink">{name}</span>
-                            <span className="block truncate text-xs text-ink-3">{[maskPhone(c.phone), c.email, c.member ? null : 'Guest: sees it once they sign in'].filter(Boolean).join(' · ')}</span>
+                            <span className="block truncate text-xs text-ink-3">{[maskPhone(c.phone), c.email, c.member ? null : 'Not signed in: gets it after signing in'].filter(Boolean).join(' · ')}</span>
                           </span>
                           <Button size="sm" variant={added ? 'ghost' : 'tint'} disabled={added} onClick={() => setPeople((list) => [...list, { uid: c.uid, name }])}>
                             {added ? 'Added' : 'Add'}
@@ -466,7 +500,7 @@ function Composer({ open, to, names, onClose, onSent }: { open: boolean; to?: { 
           <section className="space-y-3">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <p className="text-sm font-medium text-ink">Message</p>
-              <ChannelChips kitchens={kitchensMode} />
+              {!urgent && <ChannelChips kitchens={kitchensMode} />}
             </div>
             <label className="block">
               <span className="sr-only">Title</span>
@@ -489,7 +523,7 @@ function Composer({ open, to, names, onClose, onSent }: { open: boolean; to?: { 
                 {body.length}/{MESSAGE_BODY_MAX}
               </span>
             </label>
-            {!kitchensMode && (
+            {!kitchensMode && !urgent && (
               <label className="block">
                 <span className="block text-sm font-medium text-ink">Attach a coupon (optional)</span>
                 <select value={couponCode} onChange={(e) => setCouponCode(e.target.value)} className={cx(inputClass, 'mt-1.5')}>
@@ -505,7 +539,7 @@ function Composer({ open, to, names, onClose, onSent }: { open: boolean; to?: { 
             )}
           </section>
 
-          <section className="space-y-3">
+          {!urgent && <section className="space-y-3">
             <p className="text-sm font-medium text-ink">When</p>
             <div role="radiogroup" aria-label="When to send" className="inline-flex w-full rounded-full bg-surface-2 p-1">
               {(['now', 'later'] as const).map((w) => (
@@ -527,11 +561,11 @@ function Composer({ open, to, names, onClose, onSent }: { open: boolean; to?: { 
                 <input type="datetime-local" value={sendAt} onChange={(e) => setSendAt(e.target.value)} className={inputClass} aria-label="Send at" />
               </label>
             )}
-          </section>
+          </section>}
 
           <section className="space-y-2">
             <p className="text-sm font-medium text-ink">Preview</p>
-            <Preview title={title} body={body} couponCode={kitchensMode ? '' : couponCode} kitchens={kitchensMode} />
+            <Preview title={title} body={body} couponCode={kitchensMode || urgent ? '' : couponCode} kitchens={kitchensMode || urgent} />
           </section>
         </div>
       )}
@@ -573,9 +607,6 @@ function ChannelChips({ kitchens }: { kitchens: boolean }) {
       <span className={cx(chip, 'bg-ready-tint text-ready')}>
         <BellRing className="h-3.5 w-3.5" /> Phone alert
       </span>
-      <span className={cx(chip, 'bg-surface-2 text-ink-3')} title="Email comes in a later update">
-        <Mail className="h-3.5 w-3.5" /> Email later
-      </span>
     </span>
   );
 }
@@ -588,7 +619,7 @@ function Preview({ title, body, couponCode, kitchens }: { title: string; body: s
         <Megaphone className="mt-0.5 h-5 w-5 shrink-0 text-accent-ink" />
         <div className="min-w-0">
           <p className="text-base font-semibold text-ink">{title || 'Your title'}</p>
-          <p className="text-sm text-ink-2">{body || 'Your message to the kitchens.'}</p>
+          <p className="text-sm text-ink-2">{body || 'Your message.'}</p>
         </div>
       </div>
     );

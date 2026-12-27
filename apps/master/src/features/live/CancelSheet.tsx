@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { formatPaise, type SubOrder } from '@foodcourt/shared';
 import { Button, Sheet, cx } from '@foodcourt/ui';
 
-const REASONS = ['Shop cannot fulfil it', 'Diner asked to cancel', 'Duplicate order', 'Payment problem'] as const;
+const REASONS = ['Shop cannot fulfil it', 'Customer asked to cancel', 'Duplicate order', 'Payment problem'] as const;
 
 export function CancelSheet({
   sub,
@@ -25,7 +25,7 @@ export function CancelSheet({
       onClose={onClose}
       title={sub ? `Cancel ${sub.token}?` : 'Cancel order'}
       description={
-        sub ? `${sub.vendorName ?? 'The shop'} stops this ticket and ${formatPaise(sub.subtotalPaise)} is refunded to the diner.` : undefined
+        sub ? sub.paymentMode === 'COUNTER' ? `${sub.vendorName ?? 'The shop'} stops this order. It was paid at the counter, so the shop must hand back ${formatPaise(sub.subtotalPaise)}.` : `${sub.vendorName ?? 'The shop'} stops this order and ${formatPaise(sub.subtotalPaise)} goes back to the customer's UPI or card.` : undefined
       }
       footer={
         <div className="grid grid-cols-2 gap-2">
@@ -39,13 +39,13 @@ export function CancelSheet({
             onClick={() => sub && reason && onConfirm(sub, reason)}
             className="bg-danger-tint ring-1 ring-inset ring-danger/30"
           >
-            Cancel and refund
+            {sub?.paymentMode === 'COUNTER' ? 'Cancel order' : 'Cancel and refund'}
           </Button>
         </div>
       }
     >
       <fieldset>
-        <legend className="mb-3 text-sm font-medium text-ink">Reason (recorded and shown to the diner)</legend>
+        <legend className="mb-3 text-sm font-medium text-ink">Reason (the customer sees this)</legend>
         <div className="space-y-2">
           {REASONS.map((option) => (
             <label

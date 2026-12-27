@@ -2,12 +2,13 @@ import { useCallback, useEffect, useState, type ReactNode } from 'react';
 import { checkPayment, getMoneyHealth, resolveIssue, retryRefund, runReconcile, type MoneyHealthView } from '@foodcourt/firebase-client/finance';
 import { formatPaise, getIstDateKey } from '@foodcourt/shared';
 import { Button, cx, run } from '@foodcourt/ui';
+import { handlesMoney, useLevel } from '../../lib/level';
 
 const REASON: Record<string, string> = {
   refund_failed: 'Refund failed',
-  chargeback: 'Chargeback',
+  chargeback: 'Bank dispute (the customer asked their bank for the money back)',
   shop_unattended: 'Shop paused automatically',
-  ticket_stuck: 'Ticket never finished',
+  ticket_stuck: 'Order never finished',
 };
 
 const ago = (ms: number | null, now: number) => {
@@ -29,6 +30,7 @@ export function MoneyHealth() {
   const [data, setData] = useState<MoneyHealthView | null>(null);
   const [error, setError] = useState('');
   const [busy, setBusy] = useState<string | null>(null);
+  const canAct = handlesMoney(useLevel());
 
   const load = useCallback(async () => {
     try {
@@ -64,9 +66,10 @@ export function MoneyHealth() {
 
   return (
     <div className="max-w-4xl space-y-6">
+      {!canAct && <p className="rounded-card bg-surface-2 px-4 py-3 text-sm text-ink-2">You can see this page. Refund and check buttons work for finance and founder logins.</p>}
       <dl className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-        <Tile bad={sweeperLate} label="Safety net (sweeper)" value={sweeperLate ? 'Not running' : 'Running'} hint={`Last good run ${ago(data.sweeper.lastOkAt, now)}${data.sweeper.failedSteps.length ? ` · failing: ${data.sweeper.failedSteps.join(', ')}` : ''}`} />
-        <Tile bad={data.unpaid.length > 0 && now - (data.unpaid[0]?.createdAt ?? now) > 30 * 60_000} label="Unpaid orders over 5 min" value={String(data.unpaid.length)} hint="Normal: diners who closed the payment window." />
+        <Tile bad={sweeperLate} label="Automatic clean-up" value={sweeperLate ? 'Not running' : 'Running'} hint={`Last good run ${ago(data.sweeper.lastOkAt, now)}${data.sweeper.failedSteps.length ? ` · failing: ${data.sweeper.failedSteps.join(', ')}` : ''}`} />
+        <Tile bad={data.unpaid.length > 0 && now - (data.unpaid[0]?.createdAt ?? now) > 30 * 60_000} label="Unpaid orders over 5 min" value={String(data.unpaid.length)} hint="Normal: customers who closed the payment window." />
         <Tile bad={data.refunds.failed.length > 0} label="Refunds" value={`${data.refunds.failed.length} failed`} hint={`${data.refunds.due} due · ${data.refunds.pending} on their way`} />
         <Tile
           bad={Boolean(data.reconciliation && !data.reconciliation.ok)}
@@ -88,6 +91,7 @@ export function MoneyHealth() {
               <Button
                 variant="outline"
                 size="sm"
+                disabled={!canAct}
                 loading={busy === i.id}
                 onClick={() => {
                   const note = window.prompt('What was done? (kept in the audit log)');
@@ -111,7 +115,7 @@ export function MoneyHealth() {
                 </p>
                 <p className="mt-0.5 text-sm text-ink-3">{r.failReason ?? 'No reason given by Razorpay.'}</p>
               </div>
-              <Button variant="accent" size="sm" loading={busy === r.subOrderId} onClick={() => void act(r.subOrderId, () => retryRefund(r.subOrderId))}>
+              <Button variant="accent" size="sm" disabled={!canAct} loading={busy === r.subOrderId} onClick={() => void act(r.subOrderId, () => retryRefund(r.subOrderId))}>
                 Retry refund
               </Button>
             </Row>
@@ -132,7 +136,7 @@ export function MoneyHealth() {
         </Section>
       )}
 
-      <Section title="Unpaid orders" note="Usually a diner who closed the payment window; they expire by themselves. Check one if a diner says they paid.">
+      <Section title="Unpaid orders" note="Usually a customer who closed the payment window; they expire by themselves. Check one if a customer says they paid.">
         {data.unpaid.length === 0 ? (
           <Row>
             <p className="text-sm text-ink-3">None.</p>
@@ -143,7 +147,7 @@ export function MoneyHealth() {
               <p className="flex-1 text-sm text-ink">
                 {o.orderId.slice(0, 10)} · {formatPaise(o.totalPaise)} · since {time(o.createdAt)}
               </p>
-              <Button variant="outline" size="sm" loading={busy === o.orderId} disabled={!o.rzpOrderId} onClick={() => void act(o.orderId, () => checkPayment(o.orderId))}>
+              <Button variant="outline" size="sm" loading={busy === o.orderId} disabled={!canAct || !o.rzpOrderId} onClick={() => void act(o.orderId, () => checkPayment(o.orderId))}>
                 Check with Razorpay
               </Button>
             </Row>
@@ -157,14 +161,14 @@ export function MoneyHealth() {
             <p className="font-semibold">Payments vs our books</p>
             <p className="text-ink-3">
               {data.reconciliation
-                ? `${data.reconciliation.dateKey}: Razorpay ${formatPaise(data.reconciliation.gatewayPaise)}, books ${formatPaise(data.reconciliation.bookPaise)}${data.reconciliation.ok ? ' (match)' : ` · ${data.reconciliation.discrepancies} to look at in reconciliationReports`}`
+                ? `${data.reconciliation.dateKey}: Razorpay ${formatPaise(data.reconciliation.gatewayPaise)}, books ${formatPaise(data.reconciliation.bookPaise)}${data.reconciliation.ok ? ' (match)' : ` · ${data.reconciliation.discrepancies} to look at`}`
                 : 'No report yet.'}
             </p>
           </div>
-          <Button variant="outline" size="sm" loading={busy === 'recon-today'} onClick={() => void act('recon-today', () => runReconcile(getIstDateKey(new Date(now))))}>
+          <Button variant="outline" size="sm" disabled={!canAct} loading={busy === 'recon-today'} onClick={() => void act('recon-today', () => runReconcile(getIstDateKey(new Date(now))))}>
             Check today
           </Button>
-          <Button variant="outline" size="sm" loading={busy === 'recon-yday'} onClick={() => void act('recon-yday', () => runReconcile(yesterday))}>
+          <Button variant="outline" size="sm" disabled={!canAct} loading={busy === 'recon-yday'} onClick={() => void act('recon-yday', () => runReconcile(yesterday))}>
             Check yesterday
           </Button>
         </Row>

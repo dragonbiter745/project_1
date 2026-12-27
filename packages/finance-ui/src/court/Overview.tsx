@@ -23,7 +23,7 @@ const TREND: Array<{ key: Trend; label: string }> = [
 ];
 const rate = (s: ShopFinance) => [s.feePct ? `${s.feePct}%` : '', s.perOrderFeePaise ? `${formatPaise(s.perOrderFeePaise)}/order` : ''].filter(Boolean).join(' + ') || 'No commission';
 
-export function Overview({ range, report: { report, loading, error, reload } }: PageProps) {
+export function Overview({ range, canAct, report: { report, loading, error, reload } }: PageProps) {
   const [paying, setPaying] = useState<string | null>(null);
   const [editing, setEditing] = useState<ShopFinance | null>(null);
   const [trend, setTrend] = useState<Trend>('commission');
@@ -63,7 +63,18 @@ export function Overview({ range, report: { report, loading, error, reload } }: 
           }
         />
         <KpiTile label="Collected online" value={money(r.collectedPaise)} icon={IndianRupee} tone="ready" hint={<Delta now={r.collectedPaise} before={r.previous.collectedPaise} label={cmp} />} />
-        <KpiTile label="Paid orders" value={r.paidOrders.toLocaleString('en-IN')} icon={ShoppingBag} tone="prep" hint={<Delta now={r.paidOrders} before={r.previous.paidOrders} label={cmp} />} />
+        <KpiTile
+          label="Orders"
+          value={(r.shops.reduce((n, s) => n + s.orders, 0) + r.counterOrders).toLocaleString('en-IN')}
+          icon={ShoppingBag}
+          tone="prep"
+          hint={
+            <>
+              {r.shops.reduce((n, s) => n + s.orders, 0)} in the app, {r.counterOrders} at counters
+              <span className="mt-1 block">One order per shop. Refused and cancelled ones are left out.</span>
+            </>
+          }
+        />
         <KpiTile
           label="Refunded to diners"
           value={money(r.refundsPaise)}
@@ -119,9 +130,11 @@ export function Overview({ range, report: { report, loading, error, reload } }: 
                   <Monogram code={s.code || s.name} size="sm" />
                   <span className="min-w-0 flex-1 truncate text-sm font-medium text-ink">{s.name}</span>
                   <span className="text-sm font-semibold tabular-nums text-ink">{money(s.balanceDuePaise)}</span>
-                  <Button variant="tint" size="sm" onClick={() => setPaying(s.vendorId)}>
-                    Pay
-                  </Button>
+                  {canAct && (
+                    <Button variant="tint" size="sm" onClick={() => setPaying(s.vendorId)}>
+                      Pay
+                    </Button>
+                  )}
                 </li>
               ))
             )}
@@ -178,7 +191,7 @@ export function Overview({ range, report: { report, loading, error, reload } }: 
               <thead className="bg-bg/60 text-xs text-ink-3">
                 <tr>
                   <th className="py-3 pl-5 pr-3 font-medium">Shop</th>
-                  <Th>Orders</Th>
+                  <Th>App orders</Th>
                   <Th>Sales</Th>
                   <Th>Refunds</Th>
                   <Th>Commission</Th>
@@ -196,7 +209,7 @@ export function Overview({ range, report: { report, loading, error, reload } }: 
                         <Monogram code={s.code || s.name} size="sm" />
                         <div className="min-w-0">
                           <p className="truncate font-semibold text-ink">{s.name}</p>
-                          <button type="button" onClick={() => setEditing(s)} className="text-xs text-ink-3 underline decoration-line-strong underline-offset-2 hover:text-accent-ink">
+                          <button type="button" disabled={!canAct} onClick={() => setEditing(s)} className="text-xs text-ink-3 underline decoration-line-strong underline-offset-2 hover:text-accent-ink">
                             {rate(s)}
                           </button>
                         </div>
@@ -220,9 +233,11 @@ export function Overview({ range, report: { report, loading, error, reload } }: 
                       </span>
                     </td>
                     <td className="py-2 pl-3 pr-5 text-right">
-                      <Button variant="tint" size="sm" onClick={() => setPaying(s.vendorId)} icon={<HandCoins className="h-4 w-4" />}>
-                        Pay
-                      </Button>
+                      {canAct && (
+                        <Button variant="tint" size="sm" onClick={() => setPaying(s.vendorId)} icon={<HandCoins className="h-4 w-4" />}>
+                          Pay
+                        </Button>
+                      )}
                     </td>
                   </tr>
                 ))}
