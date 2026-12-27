@@ -1,6 +1,8 @@
 import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import { Minus, Plus, Search } from 'lucide-react';
-import { computeOrderTotals, formatPaise, thumbUrlOf } from '@foodcourt/shared';
+import { computeOrderTotals, formatPaise } from '@foodcourt/shared';
+import { DishPhoto } from '../home/DishPhoto';
+import { toneOfItem } from '../menu/tones';
 import { useAuth } from '../../lib/authStore';
 import { useCourt } from '../../lib/court';
 import { cleanLabel, cx } from '../../lib/format';
@@ -154,8 +156,7 @@ function Order() {
   const totals = useMemo(() => computeOrderTotals({ items: list, config }), [list, config]);
   const dishes = list.reduce((n, i) => n + i.qty, 0);
   const photo = (vendorId: string, itemId: string) => {
-    const url = menus[vendorId]?.categories.flatMap((c) => c.items).find((i) => i.id === itemId)?.imageUrl;
-    return url ? (thumbUrlOf(url) ?? url) : null;
+    return menus[vendorId]?.categories.flatMap((c) => c.items).find((i) => i.id === itemId)?.imageUrl;
   };
   return (
     <aside aria-label={t('Your order')} className="sticky top-[96px] self-start">
@@ -171,7 +172,7 @@ function Order() {
             <ul className="mt-3 space-y-3">
               {list.map((i) => (
                 <li key={i.id} className="flex items-center gap-3">
-                  {photo(i.vendorId, i.itemId) ? <img src={photo(i.vendorId, i.itemId)!} alt="" className="h-12 w-12 shrink-0 rounded-[10px] object-cover" /> : <span aria-hidden className="h-12 w-12 shrink-0 rounded-[10px] bg-surface-2" />}
+                  <DishPhoto url={photo(i.vendorId, i.itemId)} tone={toneOfItem(menus[i.vendorId]?.categories, i.itemId).tone} className="h-12 w-12 shrink-0 rounded-[10px]" />
                   <div className="min-w-0 flex-1">
                     <p className="text-[0.9062rem] font-extrabold leading-tight text-ink [overflow-wrap:anywhere]">{i.name}</p>
                     <p className="text-[0.8125rem] leading-tight text-ink-3 [overflow-wrap:anywhere]">{i.note || formatPaise(i.pricePaise)}</p>

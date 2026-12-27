@@ -38,7 +38,7 @@ test.describe('Journey O: website-only redesign', () => {
     await page.clock.setFixedTime(new Date('2026-12-09T23:59:30+05:30'));
     await openMenu(page);
     const shops = page.getByRole('region', { name: 'Shops at the court' });
-    await expect(shops.getByRole('button', { name: /Roll Me.*Closed/ })).toBeVisible();
+    await expect(shops.getByRole('button', { name: /Roll Me.*Opens tomorrow/ })).toBeVisible();
     await expect(shops.getByText('Open now')).toHaveCount(0);
     await expect(shops).toContainText('0 open');
   });
@@ -52,15 +52,24 @@ test.describe('Journey O: website-only redesign', () => {
     await expect(page.getByRole('button', { name: /Track/, includeHidden: true })).not.toBeInViewport();
   });
 
-  test('Kitchen: Today shows order counts and no money', async ({ page }) => {
+  test('Kitchen: Today shows order counts and no money totals', async ({ page }) => {
     await signIn(page, URLS.vendor, SEED_DATA.staff.kitchenRollMe);
     await page.getByRole('button', { name: 'Start service' }).click();
     await page.getByRole('button', { name: 'Today', exact: true }).click();
     const sheet = page.getByRole('dialog', { name: 'Today' });
     await expect(sheet).toContainText('Orders collected');
     await expect(sheet).toContainText('App vs counter');
-    await expect(sheet).not.toContainText('₹');
+    // One order's refund amount may show; the day's takings may not.
+    await expect(sheet).not.toContainText(/Money today|Cash in the drawer|Paid online/);
     await expect(sheet).not.toContainText(/sales/i);
+  });
+
+  test("Kitchen: the owner's login does see cash, UPI and online apart", async ({ page }) => {
+    await signIn(page, URLS.vendor, SEED_DATA.staff.ownerRollMe);
+    await page.getByRole('button', { name: 'Start service' }).click();
+    await page.getByRole('button', { name: 'Today', exact: true }).click();
+    const sheet = page.getByRole('dialog', { name: 'Today' });
+    for (const label of ['Cash in the drawer', 'UPI at your counter', 'Paid online on Qrave']) await expect(sheet).toContainText(label);
   });
 
   test('Console: add a stock item, send one out, and the history records both', async ({ page }) => {
@@ -157,10 +166,13 @@ test.describe('Journey O: website-only redesign', () => {
     test('Diner: Shops at the court lists Taamara live and five shops coming soon', async ({ page }) => {
       test.setTimeout(120_000);
       await expect.poll(served, { timeout: 90_000 }).toBe('vendor-taamara:true | vendor-taamara@00:00');
-      await page.goto(URLS.customer, { waitUntil: 'domcontentloaded' });
       const shops = page.getByRole('region', { name: 'Shops at the court' });
-      await expect(shops).toContainText('1 open · 5 coming soon', { timeout: 30_000 });
-      await expect(shops.getByRole('button', { name: /Taamara.*Open now/ })).toBeVisible();
+      // Each server copy keeps the status for 10 s, so an early load can still show the old line-up.
+      await expect(async () => {
+        await page.goto(URLS.customer, { waitUntil: 'domcontentloaded' });
+        await expect(shops).toContainText('1 open · 5 coming soon', { timeout: 5_000 });
+      }).toPass({ timeout: 60_000 });
+      await expect(shops.getByRole('button', { name: /Taamara.*Open till/ })).toBeVisible();
       for (const name of COMING_SOON) await expect(shops.getByRole('button', { name: new RegExp(`${name}.*Coming soon`) })).toBeVisible();
 
       await shops.getByRole('button', { name: /Basil.*Coming soon/ }).click();

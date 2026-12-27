@@ -40,8 +40,7 @@ test.describe('Journey C: Payment Edge Cases & Security', () => {
     const cartSheet = page.getByRole('dialog', { name: 'Your order' });
     await cartSheet.getByRole('button', { name: /^Pay /i }).click();
 
-    await page.waitForTimeout(2000);
-    expect(createdOrderId).toBeTruthy();
+    await expect.poll(() => createdOrderId, { timeout: 15000 }).toBeTruthy();
 
     const res = await sendPaymentSuccessWebhook({
       orderId: createdOrderId!,
@@ -79,8 +78,7 @@ test.describe('Journey C: Payment Edge Cases & Security', () => {
     const cartSheet = page.getByRole('dialog', { name: 'Your order' });
     await cartSheet.getByRole('button', { name: /^Pay /i }).click();
 
-    await page.waitForTimeout(2000);
-    expect(createdOrderId).toBeTruthy();
+    await expect.poll(() => createdOrderId, { timeout: 15000 }).toBeTruthy();
 
     // Diner tries to pay only ₹1.00 (100 paise) instead of full order amount
     const mismatchRes = await sendPaymentSuccessWebhook({
@@ -135,8 +133,7 @@ test.describe('Journey C: Payment Edge Cases & Security', () => {
     const cartSheet = page.getByRole('dialog', { name: 'Your order' });
     await cartSheet.getByRole('button', { name: /^Pay /i }).click();
 
-    await page.waitForTimeout(2000);
-    expect(createdOrderId).toBeTruthy();
+    await expect.poll(() => createdOrderId, { timeout: 15000 }).toBeTruthy();
 
     // 1st delivery
     const res1 = await sendPaymentSuccessWebhook({

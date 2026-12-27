@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import { getShopReport } from '@foodcourt/firebase-client/finance';
 import { pauseOrders, resumeOrders } from '@foodcourt/firebase-client/ops';
 import { listOpenIssues, type ShopIssue } from '@foodcourt/firebase-client/shop-admin';
-import { formatPaise, getIstDateKey, isSpecialLive, nextOpening, pauseText, thumbUrlOf, type ShopReport, type SubOrder } from '@foodcourt/shared';
+import { formatPaise, getIstDateKey, isSpecialLive, nextOpening, pauseText, thumbUrlOf, todayStats, type ShopReport, type SubOrder } from '@foodcourt/shared';
 import { Monogram, PauseSheet, Skeleton, cx, run } from '@foodcourt/ui';
 import { useLocal } from '../lib/store';
 
@@ -41,6 +41,8 @@ export function Home({ vendorId, onOpenMoney, onOpenMenu, onOpenSpecial }: { ven
   );
   const dishes = useMemo(() => menu?.categories.flatMap((c) => c.items) ?? [], [menu]);
   const stats = useMemo(() => dayStats(live, dishes), [live, dishes]);
+  // Only what the drawer and the UPI app should show tonight: the day so far, from tickets already on screen.
+  const till = useMemo(() => todayStats(live, Date.now()), [live]);
   const soldOutNames = useMemo(() => {
     const names = new Map(dishes.map((i) => [i.id, i.name]));
     return soldOutIds.map((id) => names.get(id)).filter((n): n is string => Boolean(n));
@@ -113,7 +115,7 @@ export function Home({ vendorId, onOpenMoney, onOpenMenu, onOpenSpecial }: { ven
         </div>
       </header>
       <section className={cx('flex items-center gap-3 rounded-[20px] p-4 md:hidden', open ? 'bg-ready-tint' : 'bg-prep-tint')} aria-live="polite">
-        <span className={cx('h-2.5 w-2.5 rounded-full', open ? 'bg-ready' : 'bg-prep')} aria-hidden />
+        <span className={cx('h-2.5 w-2.5 shrink-0 rounded-full', open ? 'bg-ready' : 'bg-prep')} aria-hidden />
         <div>
           <p className={cx('text-[1.0625rem] font-bold leading-tight', open ? 'text-ready' : 'text-prep')}>{vendor ? (opens ? 'Closed now' : open ? 'Taking orders' : 'Online orders paused') : 'Loading shop…'}</p>
           <p className="text-[0.8125rem] text-ink-2">{vendor ? (opens ? `Opens ${opens}` : open ? `Open ${hoursText}` : pausedText) : ' '}</p>
@@ -140,6 +142,20 @@ export function Home({ vendorId, onOpenMoney, onOpenMenu, onOpenSpecial }: { ven
           <Mini label="Avg order" value={today ? formatPaise(average) : '—'} />
           <Mini label="Ready in" value={stats.readyTime ?? '—'} />
         </div>
+      </section>
+
+      <section aria-label="How customers paid today" className="rounded-[20px] bg-surface p-4 shadow-card ring-1 ring-inset ring-line/70 md:p-5">
+        <h2 className="text-[1.0625rem] font-bold text-ink">How customers paid today</h2>
+        <dl className="mt-3 grid gap-x-5 gap-y-3 sm:grid-cols-3">
+          <Paid label="Cash in the drawer" orders={till.cash.orders} paise={till.cash.paise} />
+          <Paid label="UPI at your counter" orders={till.upi.orders} paise={till.upi.paise} />
+          <Paid label="Online on Qrave" orders={till.online.orders} paise={till.online.paise} />
+        </dl>
+        {till.givenBack.orders > 0 && (
+          <p className="mt-3 text-[0.8125rem] text-ink-3">
+            Not counted: {formatPaise(till.givenBack.paise)} from {till.givenBack.orders} cancelled counter {till.givenBack.orders === 1 ? 'order' : 'orders'}, handed back.
+          </p>
+        )}
       </section>
 
       <div className="grid gap-4 md:grid-cols-[1fr_minmax(280px,360px)] md:gap-5">
@@ -339,6 +355,17 @@ function Card({ title, aside, sub, className, children }: { title: string; aside
       {sub && <p className="-mt-2 mb-3 text-[0.8125rem] text-ink-3 md:hidden">{sub}</p>}
       {children}
     </section>
+  );
+}
+
+function Paid({ label, orders, paise }: { label: string; orders: number; paise: number }) {
+  return (
+    <div className="flex items-baseline justify-between gap-3 sm:block">
+      <dt className="text-[0.875rem] text-ink-2">
+        {label} <span className="block text-[0.8125rem] text-ink-3">{orders} {orders === 1 ? 'order' : 'orders'}</span>
+      </dt>
+      <dd className="font-display text-[1.375rem] font-bold tabular-nums text-ink sm:mt-1">{formatPaise(paise)}</dd>
+    </div>
   );
 }
 

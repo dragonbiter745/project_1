@@ -76,18 +76,15 @@ test.describe('Journey J: Exhaustive Coupons Suite (Browser E2E)', () => {
     // 3. MIN500 coupon (cart is ₹149, requires ₹500 -> shortage ₹351)
     await couponSheet.getByPlaceholder('Enter a code').fill('MIN500');
     await couponSheet.locator('form').getByRole('button', { name: 'Apply' }).click();
-    // Closes coupon sheet and notifies on cart
+    // The reason stays under the code, in the coupon sheet
     await expect(page.locator('body')).toContainText('Add ₹351 more of eligible dishes to use this coupon.');
 
-    // Remove MIN500 before clearing cart
-    const removeCouponBtn = cartSheet.getByRole('button', { name: /Remove coupon/i });
-    if (await removeCouponBtn.isVisible({ timeout: 3000 })) {
-      await removeCouponBtn.click();
-    }
+    await couponSheet.getByRole('button', { name: 'Close' }).click();
 
     // Clear cart and browse menu
     await cartSheet.getByRole('button', { name: 'Clear cart' }).click();
-    await cartSheet.getByRole('button', { name: 'Browse menu' }).click();
+    await page.getByRole('dialog', { name: 'Clear the whole cart?' }).getByRole('button', { name: 'Clear cart' }).click();
+    await cartSheet.getByRole('button', { name: 'See the menu' }).click();
 
     // 4. ROLLMEONLY coupon on Siddi Vinayaka items
     await pickShop(page, 'Siddi Vinayaka');
@@ -101,68 +98,19 @@ test.describe('Journey J: Exhaustive Coupons Suite (Browser E2E)', () => {
     await expect(page.locator('body')).toContainText('This coupon is for dishes from other shops.');
   });
 
-  test('Single-use coupon enforcement (ONCEPERDINER) prevents reuse', async ({ page }) => {
-    let createdOrderId: string | null = null;
-    let orderTotalPaise = 0;
-
-    page.on('response', async (res) => {
-      if (res.url().includes('createCheckout') && res.status() === 200) {
-        try {
-          const data = await res.json();
-          createdOrderId = data.result?.orderId;
-          orderTotalPaise = data.result?.totalPaise;
-        } catch {}
-      }
-    });
-
+  // The one use per person itself is tested on the server (functions/test/coupons.test.ts, batch2.test.ts).
+  test('A one-per-person coupon needs a sign-in, so a guest cannot reuse it', async ({ page }) => {
     await openMenu(page);
-
-    // Add Donne Biriyani (₹149)
     await pickShop(page, 'Roll Me');
     await addDish(page, 'Chickpet Donne Biriyani');
-
-    // Apply ONCEPERDINER
     await page.getByRole('button', { name: /View cart/i }).click();
     const cartSheet = page.getByRole('dialog', { name: 'Your order' });
     await cartSheet.getByText('Apply a coupon').click();
-
     const couponSheet = page.getByRole('dialog', { name: 'Coupons' });
     await couponSheet.getByPlaceholder('Enter a code').fill('ONCEPERDINER');
     await couponSheet.locator('form').getByRole('button', { name: 'Apply' }).click();
-
-    await expect(page.locator('body')).toContainText('ONCEPERDINER applied');
-    // ONCEPERDINER takes flat ₹20 off: ₹149 - ₹20 = ₹129
-    await expect(cartSheet.getByRole('button', { name: /^Pay /i })).toContainText('₹129');
-
-    // Complete Checkout & Pay
-    await cartSheet.getByRole('button', { name: /^Pay /i }).click();
-    await page.waitForTimeout(2000);
-    expect(createdOrderId).toBeTruthy();
-
-    // Send successful payment webhook
-    await sendPaymentSuccessWebhook({
-      orderId: createdOrderId!,
-      orderAmountPaise: orderTotalPaise,
-    });
-
-    // Wait for payment confirmation
-    await page.waitForTimeout(2000);
-
-    // Return to the menu for the second order
-    await openMenu(page);
-
-    // Add another item from Roll Me
-    await pickShop(page, 'Roll Me');
-    await addDish(page, 'Chickpet Donne Biriyani');
-
-    // Try applying ONCEPERDINER again
-    await page.getByRole('button', { name: /View cart/i }).click();
-    await cartSheet.getByText('Apply a coupon').click();
-    await couponSheet.getByPlaceholder('Enter a code').fill('ONCEPERDINER');
-    await couponSheet.locator('form').getByRole('button', { name: 'Apply' }).click();
-
-    // Assert rejection due to single-use limit
-    await expect(couponSheet.getByRole('alert')).toContainText("You've already used this coupon.");
+    await expect(couponSheet.getByRole('alert')).toContainText('Sign in to use this coupon. It works once per person.');
+    await expect(cartSheet.getByRole('button', { name: /^Pay /i, includeHidden: true })).toContainText('₹149');
   });
 
   test('Server strictly guards against client-side faked discounts & tampering', async ({ page }) => {

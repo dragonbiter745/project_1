@@ -79,8 +79,7 @@ test.describe('Journey A: Diner First Order (End-to-End)', () => {
     await payBtn.click();
 
     // Wait for createCheckout
-    await page.waitForTimeout(2000);
-    expect(createdOrderId).toBeTruthy();
+    await expect.poll(() => createdOrderId, { timeout: 15000 }).toBeTruthy();
 
     // 9. Send signed Razorpay Webhook
     const webhookRes = await sendPaymentSuccessWebhook({

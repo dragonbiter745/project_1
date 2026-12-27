@@ -19,7 +19,8 @@ const OUTCOME: Record<string, { label: string; tone: string }> = {
   CANCELLED: { label: 'Cancelled', tone: 'text-danger' },
 };
 
-export function TodaySheet({ vendor, pins, open, onClose, onPrint }: { vendor: Vendor; pins: boolean; open: boolean; onClose: () => void; onPrint?: (sub: SubOrder) => void }) {
+/** `money`: the day's totals, for the owner's and the manager's login only. Kitchen staff see order counts (ADR 031). */
+export function TodaySheet({ vendor, money, pins, open, onClose, onPrint }: { vendor: Vendor; money: boolean; pins: boolean; open: boolean; onClose: () => void; onPrint?: (sub: SubOrder) => void }) {
   const subs = useLocal((s) => Object.values(s.subOrders).filter((sub) => sub.vendorId === vendor.id), jsonEqual);
   const now = useNow(60_000, open);
   const stats = todayStats(subs, now);
@@ -39,7 +40,7 @@ export function TodaySheet({ vendor, pins, open, onClose, onPrint }: { vendor: V
         {stats.notCollected > 0 && <Stat label="Nobody came for" value={String(stats.notCollected)} />}
       </dl>
 
-      <section aria-labelledby="till-title" className="mt-3 rounded-[18px] border border-line bg-surface p-4">
+      {money && <section aria-labelledby="till-title" className="mt-3 rounded-[18px] border border-line bg-surface p-4">
         <h3 id="till-title" className="text-[0.9375rem] font-extrabold text-ink">
           Money today
         </h3>
@@ -49,7 +50,7 @@ export function TodaySheet({ vendor, pins, open, onClose, onPrint }: { vendor: V
           <Money label="Paid online on Qrave" m={stats.online} hint="Comes to you in your payout" />
           {stats.givenBack.orders > 0 && <Money label="Cancelled at the counter" m={stats.givenBack} hint="Handed back to customers; not counted above" />}
         </dl>
-      </section>
+      </section>}
 
       <section aria-labelledby="source-split-title" className="mt-3 rounded-[18px] border border-line bg-surface p-4">
         <h3 id="source-split-title" className="text-[0.9375rem] font-extrabold text-ink">

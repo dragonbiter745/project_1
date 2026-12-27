@@ -31,8 +31,7 @@ test.describe('Journey B: Kitchen Actions & Failure Handling', () => {
     const cartSheet = page.getByRole('dialog', { name: 'Your order' });
     await cartSheet.getByRole('button', { name: /^Pay /i }).click();
 
-    await page.waitForTimeout(2000);
-    expect(createdOrderId).toBeTruthy();
+    await expect.poll(() => createdOrderId, { timeout: 15000 }).toBeTruthy();
 
     // Replay payment webhook
     await sendPaymentSuccessWebhook({
@@ -82,11 +81,14 @@ test.describe('Journey B: Kitchen Actions & Failure Handling', () => {
     const reasonModal = kitchenPage.locator('[role="dialog"]:has-text("Reject")');
     await reasonModal.waitFor({ state: 'visible', timeout: 5000 });
     await reasonModal.locator('label:has-text("Ran out of this dish")').click();
+    // Left ticked, this would mark the dish sold out for the rest of the day, and every later journey orders it.
+    await reasonModal.getByRole('checkbox', { name: 'Chickpet Donne Biriyani' }).uncheck();
     await reasonModal.getByRole('button', { name: 'Reject and refund' }).click();
     await reasonModal.waitFor({ state: 'hidden', timeout: 5000 });
 
     // Verify ticket was removed from kitchen board
-    await kitchenPage.waitForTimeout(1000);
+    // The rejection waits 8 s on the kitchen screen so it can be undone, then it is sent.
+    await kitchenPage.waitForTimeout(10_000);
     await kitchenContext.close();
 
     // 3. Verify Refund document in Firestore

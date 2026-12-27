@@ -183,7 +183,7 @@ All money in paise. All timestamps server timestamps. `dateKey` = `YYYY-MM-DD` i
 **Composite indexes (minimum):** `subOrders(vendorId, status, ts.placed desc)`, `subOrders(vendorId, dateKey, ts.placed desc)`, `orders(sessionId, createdAt desc)`, `orders(uid, createdAt desc)`, `pointsLedger(uid, createdAt desc)`.
 
 ### 7.1 Customer number & name
-`startSession()` (callable): reuse this uid's live pickup session, else transaction on `counters/{dateKey}` to get `dailyNo` → pick name from curated list (adjectives × foods, no offensive combos, ~2,500 combos) → create session. Returns `{sessionId, displayName, dailyNo, tableLabel}`.
+`startSession({mode:'pickup'})` (callable): reuse this uid's live pickup session, else transaction on `counters/{dateKey}` to get `dailyNo` → pick name from curated list (adjectives × foods, no offensive combos, ~2,500 combos) → create session. Returns `{sessionId, displayName, dailyNo, tableLabel}`.
 
 ### 7.2 Pricing & tax
 Server computes: Σ(item price × qty) + tax. Menu prices are treated as **GST‑inclusive MRP by default** (open question §16); config flag `taxInclusive`. Optional `platformFee` line (off by default).

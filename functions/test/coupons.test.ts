@@ -162,6 +162,20 @@ describe('coupons at checkout', () => {
     await expect(call(createCheckout, { sessionId, checkoutKey: 'coupon-key-05b', items: rollAndDosa, customerPhone: '9123456780', couponCode: 'ONCE', allowRepeat: true }, uid, google)).rejects.toMatchObject({ message: "You've already used this coupon." });
   });
 
+  it('stays used for the same person on a new account, and is closed to guests', async () => {
+    await createCoupon({ code: 'ONCE2', kind: 'FLAT', flatPaise: 1000 });
+    const me = { firebase: { sign_in_provider: 'google.com' }, email: 'diner.one@gmail.com' };
+    const order = (who: string, token: object, key: string) =>
+      call<any>(startSession, { mode: 'pickup' }, who, token).then((s) => call<any>(createCheckout, { sessionId: s.sessionId, checkoutKey: key, items: rollAndDosa, customerPhone: '9123456780', couponCode: 'ONCE2' }, who, token));
+    const first = await order('person-a', me, 'coupon-person-01');
+    await pay(first.orderId, FULL - 1000);
+    // The same inbox written another way, on a different account.
+    await expect(order('person-b', { ...me, email: 'DinerOne+two@gmail.com' }, 'coupon-person-02')).rejects.toMatchObject({ message: "You've already used this coupon." });
+    await expect(order('person-c', { firebase: { sign_in_provider: 'anonymous' } }, 'coupon-person-03')).rejects.toMatchObject({ code: 'failed-precondition' });
+    // Someone else can still use it.
+    expect((await order('person-d', { ...me, email: 'other@gmail.com' }, 'coupon-person-04')).totalPaise).toBe(FULL - 1000);
+  });
+
   it('moves the coupon to a changed cart by closing the first payment, so two payable orders never share it', async () => {
     await createCoupon({ code: 'MOVES', kind: 'FLAT', flatPaise: 1000 });
     const first = await checkout('coupon-move-01', 'MOVES');

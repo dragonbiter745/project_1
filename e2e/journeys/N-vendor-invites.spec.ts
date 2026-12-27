@@ -53,10 +53,10 @@ test.describe('Journey N: the court manager emails vendors their login', () => {
     expect(token.length).toBeGreaterThan(30);
     expect(new URL(link).pathname).toBe('/set-password');
 
-    // The vendor opens the link (the local vendor app stands in for the deployed one).
+    // The owner opens the link (the local shop admin stands in for the deployed one).
     const vendor = await browser.newContext();
     const vp = await vendor.newPage();
-    await vp.goto(`${URLS.vendor}/set-password?t=${token}`, { waitUntil: 'domcontentloaded' });
+    await vp.goto(`${URLS.admin}/set-password?t=${token}`, { waitUntil: 'domcontentloaded' });
     await expect(vp.getByRole('heading', { name: 'Choose your password' })).toBeVisible();
     await expect(vp.locator('body')).toContainText('Roll Me');
     await expect(vp.locator('body')).toContainText(email);
@@ -73,23 +73,33 @@ test.describe('Journey N: the court manager emails vendors their login', () => {
     await expect(save).toBeEnabled();
     await save.click();
 
-    // Signed in straight away, in their own shop's kitchen, with the token gone from the address bar.
+    // Signed in straight away, in their own shop's admin, with the token gone from the address bar.
     await expect(vp.getByRole('heading', { name: 'Choose your password' })).toHaveCount(0, { timeout: 20000 });
     await expect(vp.locator('body')).toContainText('Roll Me', { timeout: 20000 });
     expect(vp.url()).not.toContain('set-password');
     expect(vp.url()).not.toContain(token);
 
+    // The same login in the kitchen app is told where it belongs.
+    const wrong = await browser.newContext();
+    const wp = await wrong.newPage();
+    await wp.goto(URLS.vendor, { waitUntil: 'domcontentloaded' });
+    await wp.fill('input[type="email"]', email);
+    await wp.fill('input[type="password"]', 'Roll-Me-Owner-42');
+    await wp.click('button[type="submit"]');
+    await expect(wp.getByRole('heading', { name: 'This login is for Shop admin' })).toBeVisible({ timeout: 20000 });
+    await wrong.close();
+
     // The link now refuses: it works once.
     const again = await browser.newContext();
     const ap = await again.newPage();
-    await ap.goto(`${URLS.vendor}/set-password?t=${token}`, { waitUntil: 'domcontentloaded' });
+    await ap.goto(`${URLS.admin}/set-password?t=${token}`, { waitUntil: 'domcontentloaded' });
     await expect(ap.getByText('This link no longer works')).toBeVisible();
     await expect(ap.getByText('expired or was already used')).toBeVisible();
 
     // And the new password is the one that signs in.
     const fresh = await browser.newContext();
     const fp = await fresh.newPage();
-    await fp.goto(URLS.vendor, { waitUntil: 'domcontentloaded' });
+    await fp.goto(URLS.admin, { waitUntil: 'domcontentloaded' });
     await fp.fill('input[type="email"]', email);
     await fp.fill('input[type="password"]', 'Roll-Me-Owner-42');
     await fp.click('button[type="submit"]');
@@ -109,7 +119,7 @@ test.describe('Journey N: the court manager emails vendors their login', () => {
     await expect(active).toContainText('Switched off');
     const blocked = await browser.newContext();
     const bp = await blocked.newPage();
-    await bp.goto(URLS.vendor, { waitUntil: 'domcontentloaded' });
+    await bp.goto(URLS.admin, { waitUntil: 'domcontentloaded' });
     await bp.fill('input[type="email"]', email);
     await bp.fill('input[type="password"]', 'Roll-Me-Owner-42');
     await bp.click('button[type="submit"]');

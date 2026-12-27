@@ -31,8 +31,7 @@ test.describe('Journey I: Diner Notifications & In-App Inbox', () => {
     const cartSheet = page.getByRole('dialog', { name: 'Your order' });
     await cartSheet.getByRole('button', { name: /^Pay /i }).click();
 
-    await page.waitForTimeout(2000);
-    expect(createdOrderId).toBeTruthy();
+    await expect.poll(() => createdOrderId, { timeout: 15000 }).toBeTruthy();
 
     // Replay payment webhook
     await sendPaymentSuccessWebhook({

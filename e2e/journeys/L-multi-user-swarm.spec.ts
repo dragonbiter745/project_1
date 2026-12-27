@@ -101,7 +101,7 @@ test.describe('Journey L: Multi-User Browser Swarm (20 Concurrent Diners)', () =
     // Wait for all 20 diners' browsers to show tracking confirmation
     await Promise.all(
       results.map(async (r) => {
-        const trackingDialog = r.page.getByRole('dialog', { name: /Order #/i });
+        const trackingDialog = r.page.getByRole('dialog', { name: /^Token / });
         await expect(trackingDialog).toBeVisible({ timeout: 25000 });
         await expect(trackingDialog).toContainText('Roll Me', { timeout: 45000 });
         await r.context.close();

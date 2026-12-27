@@ -60,7 +60,7 @@ test.describe('Journey K: Real Browser Resilience Suite', () => {
     });
 
     // Tracking sheet appears with exactly 1 order
-    const trackingDialog = page.getByRole('dialog', { name: /Order #/i });
+    const trackingDialog = page.getByRole('dialog', { name: /^Token / });
     await expect(trackingDialog).toBeVisible({ timeout: 10000 });
     await expect(trackingDialog).toContainText('Chickpet Donne Biriyani');
   });
@@ -78,7 +78,7 @@ test.describe('Journey K: Real Browser Resilience Suite', () => {
 
     // Verify cart has 2 items before reload
     const viewCartBtn = page.getByRole('button', { name: /View cart/i });
-    await expect(viewCartBtn).toContainText('2 items');
+    await expect(viewCartBtn).toContainText('₹214');
 
     // Simulate diner closing the tab and reopening the website
     await page.reload({ waitUntil: 'domcontentloaded' });
@@ -86,7 +86,7 @@ test.describe('Journey K: Real Browser Resilience Suite', () => {
 
     // Assert cart state is preserved after reload (2 items, correct price)
     await expect(viewCartBtn).toBeVisible();
-    await expect(viewCartBtn).toContainText('2 items');
+    await expect(viewCartBtn).toContainText('₹214');
 
     // Open cart and assert both items and total are intact
     await viewCartBtn.click();
@@ -123,8 +123,7 @@ test.describe('Journey K: Real Browser Resilience Suite', () => {
     const cartSheet = page.getByRole('dialog', { name: 'Your order' });
     await cartSheet.getByRole('button', { name: /^Pay /i }).click();
 
-    await page.waitForTimeout(2000);
-    expect(createdOrderId).toBeTruthy();
+    await expect.poll(() => createdOrderId, { timeout: 15000 }).toBeTruthy();
 
     await sendPaymentSuccessWebhook({
       orderId: createdOrderId!,
@@ -132,19 +131,19 @@ test.describe('Journey K: Real Browser Resilience Suite', () => {
     });
 
     // Tracking sheet opens
-    const trackingDialog = page.getByRole('dialog', { name: /Order #/i });
+    const trackingDialog = page.getByRole('dialog', { name: /^Token / });
     await expect(trackingDialog).toBeVisible({ timeout: 10000 });
 
     // Reload the page while order is active
     await page.reload({ waitUntil: 'domcontentloaded' });
 
     // Active order tracking bar is restored from Firestore
-    const trackBtn = page.locator('.float-bar').getByRole('button', { name: /Track|Order in progress/i });
+    const trackBtn = page.locator('.float-bar').getByRole('button', { name: /Track|order/i });
     await expect(trackBtn).toBeVisible({ timeout: 15000 });
 
     // Clicking Track reopens Tracking Sheet with active ticket details
     await trackBtn.click();
-    const trackingDialogAfterReload = page.getByRole('dialog', { name: /Order #/i });
+    const trackingDialogAfterReload = page.getByRole('dialog', { name: /^Token / });
     await expect(trackingDialogAfterReload).toBeVisible({ timeout: 10000 });
     await expect(trackingDialogAfterReload).toContainText('Chickpet Donne Biriyani');
   });

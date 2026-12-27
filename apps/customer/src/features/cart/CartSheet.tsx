@@ -368,7 +368,7 @@ export function CartSheet() {
           </>
         )}
       </Sheet>
-      <ConfirmSheet open={asking} danger title={t('Clear the whole cart?')} body={t('This takes out all {n}.', { n: count(dishes, 'item', 'items') })} yes={t('Clear cart')} no={t('Keep it')} onYes={clearAll} onClose={() => setAsking(false)} />
+      <ConfirmSheet open={asking} danger title={t('Clear the whole cart?')} body={dishes > 1 ? t('This takes out all {n}.', { n: count(dishes, 'item', 'items') }) : ''} yes={t('Clear cart')} no={t('Keep it')} onYes={clearAll} onClose={() => setAsking(false)} />
     </>
   );
 }

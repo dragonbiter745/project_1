@@ -72,19 +72,19 @@ function Main() {
   if (!staff) return <KitchenLogin />;
   // Kitchen roles only: a shop's finance login has a vendorId too but must not run the kitchen.
   const kitchen = staff.role === 'master' || ((staff.role === 'vendorAdmin' || staff.role === 'vendorStaff') && staff.vendorId);
-  if (!kitchen) return <NoAccess email={staff.email} />;
+  if (!kitchen) return <NoAccess email={staff.email} owner={staff.role === 'vendorFinance'} />;
   return <Kitchen staff={staff} />;
 }
 
-function NoAccess({ email }: { email: string | null }) {
+function NoAccess({ email, owner }: { email: string | null; owner: boolean }) {
   return (
     <main className="grain ambient grid min-h-[100dvh] place-items-center px-6">
       <div className="max-w-sm text-center">
         <span className="mx-auto grid h-14 w-14 place-items-center rounded-full bg-danger-tint text-danger">
           <ShieldAlert className="h-6 w-6" />
         </span>
-        <h1 className="mt-5 text-xl font-semibold tracking-tight text-ink">This account has no kitchen</h1>
-        <p className="mt-2 text-sm text-ink-3">{email} is signed in but not linked to a shop. Ask the court manager to set it up.</p>
+        <h1 className="mt-5 text-xl font-semibold tracking-tight text-ink">{owner ? 'This login is for Shop admin' : 'This account has no kitchen'}</h1>
+        <p className="mt-2 text-sm text-ink-3">{owner ? `${email} runs the shop's menu, hours and money. Open Shop admin to use it, and sign in here with the kitchen's own login.` : `${email} is signed in but not linked to a shop. Ask the court manager to set it up.`}</p>
         <Button variant="outline" className="mt-6" onClick={() => void staffSignOut()} icon={<LogOut className="h-4 w-4" />}>
           Sign out
         </Button>
@@ -255,7 +255,7 @@ function Kitchen({ staff }: { staff: StaffUser }) {
 
       <StockSheet vendorId={vendor.id} open={sheet === 'stock'} onClose={() => setSheet(null)} />
       <SoundSheet open={sheet === 'sound'} onClose={() => setSheet(null)} alarmOn={alarmOn} onToggleAlarm={() => setAlarmOn((on) => !on)} wake={wake} />
-      <TodaySheet vendor={vendor} pins={Boolean(vendor.staffPins) && !isMaster} open={sheet === 'today'} onClose={() => setSheet(null)} onPrint={triggerPrint} />
+      <TodaySheet vendor={vendor} money={staff.role !== 'vendorStaff'} pins={Boolean(vendor.staffPins) && !isMaster} open={sheet === 'today'} onClose={() => setSheet(null)} onPrint={triggerPrint} />
       <CounterOrderSheet vendor={vendor} open={sheet === 'counter'} onClose={() => setSheet(null)} onPrint={triggerPrint} />
       <Sheet open={sheet === 'complaints'} onClose={() => setSheet(null)} title="Complaints" description="Check what went wrong, then reply or refund">
         {sheet === 'complaints' && <Complaints vendorId={vendor.id} pins={Boolean(vendor.staffPins) && !isMaster} />}

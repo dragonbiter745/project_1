@@ -437,12 +437,13 @@ Protection (E-Commerce) Rules 2020 apply. Decisions:
 - **`shopPrivate/{vendorId}`** holds licence, GST and bank details, outside the public shop document.
 - **Removing a shop hides it** and keeps its records; it can be restored.
 - **Settings are checked in the rules** (tax 0 to 28%, fee ₹0 to ₹20, order limit ₹100 to ₹50,000), and the activity log takes the name from the login.
+- **The day's cash, UPI and online totals** show for the owner's and the manager's login. Kitchen staff still see order counts only (ADR 031).
 
 ## ADR 038: Table codes removed (2026-12-27)
 - Every online order is a pickup order. `tables`, table sessions and QR printing are gone from the apps and functions. Old orders keep their table label (`placeName`). An old table link opens the normal shop list.
 
 ## ADR 039: Offers, blocks and notices (2026-12-27)
-- **One-per-person offers** are recorded in `couponPeople` against a hash of the verified phone or email, so a new account does not reopen a used offer.
+- **One-per-person offers** are recorded in `couponPeople` against a one-way code of the confirmed email (Gmail dots and +tags count as one address), so a new account with the same address does not reopen a used offer. Guests cannot use them.
 - **Offers go only to people who said yes.** Urgent notices go to everybody, last six hours, and can be recalled.
 - **Blocking a diner** (`blockedDiners`) is a manager's decision about repeated false complaints or bank disputes. It stops new online orders only.
 - **App Check stays off** until a reCAPTCHA site key exists; until then scripted orders are slowed by the per-user and per-address limits.
